@@ -494,7 +494,7 @@ async def get_public_page(
 
 
 @admin_router.put("/{page_id}/", response_model=PublicPageResponse)
-async def update_public_page(
+def update_public_page(
     request: Request,
     page_id: UUID,
     page_in: PublicPageUpdate,
@@ -658,7 +658,7 @@ def restore_page_version(
 
 
 @admin_router.delete("/{page_id}/", status_code=status.HTTP_200_OK)
-async def delete_public_page(
+def delete_public_page(
     request: Request,
     page_id: UUID,
     db: Session = Depends(get_db),
@@ -697,7 +697,7 @@ async def delete_public_page(
 
 
 @admin_router.post("/reorder/", status_code=status.HTTP_200_OK)
-async def reorder_public_pages(
+def reorder_public_pages(
     request: Request,
     reorder_in: PageReorderRequest,
     db: Session = Depends(get_db),
