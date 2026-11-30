@@ -27,9 +27,12 @@ from app.schemas.public_pages import (
     PublicPageAdminListItem,
     PublicPageListItem,
     PublicPagePublicResponse,
+    EditorialWorkflow,
+    PublicPageChangesRequest,
     PublicPageDraftResponse,
     PublicPageDraftUpdate,
     PublicPagePublish,
+    PublicPageReview,
     PublicPageVersionItem,
     PublicPageVersionResponse,
     PublicPageNavResponse,
@@ -40,20 +43,24 @@ from app.schemas.public_pages import (
     PublicFormReplyResponse,
 )
 from app.models.public_page import PublicPage
-from app.models.public_page_version import PublicPageVersion
+from app.models.public_page_version import VERSION_APPROVED, VERSION_DRAFT, VERSION_IN_REVIEW, PublicPageVersion
 from app.models.public_form_submission import PublicFormSubmission
 from app.models.public_form_reply import REPLY_FAILED, REPLY_SENT, PublicFormReply
 from app.models.tenant import Tenant
 from app.services.public_page_versions import (
+    SETTINGS_KEY,
     SNAPSHOT_FIELDS,
     current_draft,
     is_stale,
     keep_previous_version,
     lock_page,
+    member_id,
+    needs_review,
     publish_draft,
     restore_to_draft,
     revision_of,
     save_draft,
+    workflow_enabled,
 )
 
 
@@ -192,7 +199,9 @@ async def create_public_page(
             primary_color=page_in.primary_color,
             secondary_color=page_in.secondary_color,
             # PAGES-PUBLISH-01 (D1) : le personnel crée uniquement des brouillons.
-            is_published=page_in.is_published and _may_publish(current_user),
+            # Relecture activée : toute nouvelle page passe par une validation.
+            is_published=(page_in.is_published and _may_publish(current_user)
+                          and not workflow_enabled(db, tenant_id)),
             sort_order=page_in.sort_order,
             meta_title=page_in.meta_title,
             meta_description=page_in.meta_description,
@@ -259,6 +268,48 @@ async def list_public_pages(
 
     pages = query.order_by(PublicPage.sort_order, PublicPage.created_at).all()
     return pages
+
+
+@admin_router.get("/editorial-workflow/", response_model=EditorialWorkflow)
+def get_editorial_workflow(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Relecture des pages publiques activée ou non."""
+    _require_staff_min(current_user)
+    return {"enabled": workflow_enabled(db, _get_tenant_id(request, current_user, db))}
+
+
+@admin_router.put("/editorial-workflow/", response_model=EditorialWorkflow)
+def set_editorial_workflow(
+    request: Request,
+    body: EditorialWorkflow,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Active ou désactive la relecture : administration de l'établissement seulement."""
+    if not any(r in ("TENANT_ADMIN", "SUPER_ADMIN") for r in current_user.get("roles", [])):
+        raise HTTPException(status_code=403, detail="Accès réservé à l'administration de l'établissement")
+    tenant_id = _get_tenant_id(request, current_user, db)
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).populate_existing().with_for_update().first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Établissement non trouvé")
+    settings_now = tenant.settings if isinstance(tenant.settings, dict) else {}
+    section = settings_now.get(SETTINGS_KEY) if isinstance(settings_now.get(SETTINGS_KEY), dict) else {}
+    tenant.settings = {**settings_now, SETTINGS_KEY: {**section, "editorialWorkflow": body.enabled}}
+    flag_modified(tenant, "settings")
+    log_audit(
+        db,
+        user_id=current_user.get("id"),
+        tenant_id=tenant_id,
+        action="SET_EDITORIAL_WORKFLOW",
+        resource_type="TENANT",
+        resource_id=tenant_id,
+        details={"enabled": body.enabled},
+    )
+    db.commit()
+    return {"enabled": body.enabled}
 
 
 @admin_router.get("/submissions/", response_model=List[PublicFormSubmissionResponse])
@@ -557,6 +608,9 @@ def update_public_page(
         # Build update dict from non-None fields
         update_data = page_in.model_dump(exclude_unset=True)
 
+        if needs_review(page, update_data) and workflow_enabled(db, tenant_id):
+            raise HTTPException(status_code=409, detail="La relecture est activée : passez par un brouillon validé")
+
         # Check slug uniqueness if slug is being changed
         new_slug = update_data.get("slug")
         if new_slug and new_slug != page.slug:
@@ -694,7 +748,7 @@ def restore_page_version(
 def _draft_response(db: Session, tenant_id, page_id, draft_id) -> dict:
     draft, author_name = _page_version_or_404(db, tenant_id, page_id, draft_id)
     return {**_version_item(draft, author_name), "snapshot": draft.snapshot,
-            "revision": revision_of(draft.snapshot), "is_stale": is_stale(db, draft)}
+            "revision": revision_of(draft.snapshot), "is_stale": is_stale(db, draft), "note": draft.note}
 
 
 @admin_router.get("/{page_id}/draft/", response_model=PublicPageDraftResponse)
@@ -747,6 +801,83 @@ def save_page_draft(
     return _draft_response(db, tenant_id, page_id, draft_id)
 
 
+def _review_step(db: Session, request: Request, current_user: dict, page_id, revision: str, *,
+                 expected: tuple, status_after: str, action: str, note: Optional[str] = None, approve: bool = False) -> dict:
+    """Étape de relecture sur une page verrouillée, auditée. 409 si elle n'est pas possible."""
+    _require_admin_or_director(current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    page = _editable_page(db, page_id, tenant_id)
+    if not workflow_enabled(db, tenant_id):
+        raise HTTPException(status_code=409, detail="La relecture n'est pas activée")
+    draft = current_draft(db, page_id, tenant_id)
+    if not draft or revision != revision_of(draft.snapshot):
+        raise HTTPException(status_code=409, detail="Le brouillon a changé entre-temps ; rechargez avant de continuer")
+    if draft.status not in expected:
+        raise HTTPException(status_code=409, detail="Cette étape n'est pas possible pour ce brouillon")
+    reviewer_id = None
+    if approve:
+        reviewer_id = member_id(db, tenant_id, current_user.get("id"))
+        if reviewer_id is None or reviewer_id == draft.author_id:
+            raise HTTPException(
+                status_code=403,
+                detail="La validation revient à une autre personne de l'établissement que la dernière à avoir modifié le brouillon",
+            )
+    draft.status = status_after
+    draft.reviewer_id = reviewer_id
+    draft.note = note
+    log_audit(
+        db,
+        user_id=current_user.get("id"),
+        tenant_id=tenant_id,
+        action=action,
+        resource_type="PUBLIC_PAGE",
+        resource_id=page.id,
+        details={"draft_number": draft.number},
+    )
+    draft_id = draft.id
+    db.commit()
+    return _draft_response(db, tenant_id, page_id, draft_id)
+
+
+@admin_router.post("/{page_id}/draft/submit/", response_model=PublicPageDraftResponse)
+def submit_page_draft(
+    request: Request,
+    page_id: UUID,
+    body: PublicPageReview,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Soumet le brouillon à la relecture."""
+    return _review_step(db, request, current_user, page_id, body.revision, expected=(VERSION_DRAFT,),
+                        status_after=VERSION_IN_REVIEW, action="SUBMIT_PUBLIC_PAGE_DRAFT")
+
+
+@admin_router.post("/{page_id}/draft/request-changes/", response_model=PublicPageDraftResponse)
+def request_page_draft_changes(
+    request: Request,
+    page_id: UUID,
+    body: PublicPageChangesRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Renvoie le brouillon avec une explication."""
+    return _review_step(db, request, current_user, page_id, body.revision, expected=(VERSION_IN_REVIEW, VERSION_APPROVED),
+                        status_after=VERSION_DRAFT, action="REQUEST_PUBLIC_PAGE_CHANGES", note=body.note)
+
+
+@admin_router.post("/{page_id}/draft/approve/", response_model=PublicPageDraftResponse)
+def approve_page_draft(
+    request: Request,
+    page_id: UUID,
+    body: PublicPageReview,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Valide le brouillon : jamais la dernière personne à l'avoir modifié."""
+    return _review_step(db, request, current_user, page_id, body.revision, expected=(VERSION_IN_REVIEW,),
+                        status_after=VERSION_APPROVED, action="APPROVE_PUBLIC_PAGE_DRAFT", approve=True)
+
+
 @admin_router.post("/{page_id}/publish/", response_model=PublicPageResponse)
 def publish_page_draft(
     request: Request,
@@ -763,6 +894,8 @@ def publish_page_draft(
     draft = current_draft(db, page_id, tenant_id)
     if not draft or publish_in.revision != revision_of(draft.snapshot):
         raise HTTPException(status_code=409, detail="Le brouillon a changé entre-temps ; rechargez avant de continuer")
+    if draft.status != VERSION_APPROVED and workflow_enabled(db, tenant_id):
+        raise HTTPException(status_code=409, detail="Ce brouillon doit être validé avant publication")
     if is_stale(db, draft) and not publish_in.replace_newer:
         raise HTTPException(status_code=409, detail="La page en ligne a changé depuis la création du brouillon")
     if _address_taken(db, tenant_id, draft.snapshot.get("slug"), page.id):

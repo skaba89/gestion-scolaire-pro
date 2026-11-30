@@ -481,7 +481,8 @@ async def update_tenant_settings(
     tenant = db.query(Tenant).filter(Tenant.id == tid_uuid).first()
 
     current_settings = tenant.settings or {}
-    updated_settings = {**current_settings, **settings_update}
+    from app.services.public_page_versions import keep_protected_settings
+    updated_settings = keep_protected_settings(current_settings, {**current_settings, **settings_update})
     tenant.settings = updated_settings
     tenant.updated_at = datetime.now()
     flag_modified(tenant, 'settings')
@@ -2007,6 +2008,11 @@ async def update_tenant(
         if collision:
             raise HTTPException(status_code=409, detail="Ce slug est déjà utilisé par un autre établissement.")
         tenant_updates["slug"] = new_slug
+
+    # Relecture des pages publiques : ni modifiable ni effaçable par un remplacement des réglages.
+    if "settings" in tenant_updates:
+        from app.services.public_page_versions import keep_protected_settings
+        tenant_updates["settings"] = keep_protected_settings(tenant.settings, tenant_updates["settings"])
 
     for key, value in tenant_updates.items():
         setattr(tenant, key, value)

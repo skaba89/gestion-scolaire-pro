@@ -8,7 +8,14 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.models.public_page import PublicPage
-from app.models.public_page_version import VERSION_ARCHIVED, VERSION_DRAFT, VERSION_PUBLISHED, PublicPageVersion
+from app.models.public_page_version import (
+    ACTIVE_STATUSES,
+    VERSION_ARCHIVED,
+    VERSION_DRAFT,
+    VERSION_PUBLISHED,
+    PublicPageVersion,
+)
+from app.models.tenant import Tenant
 from app.models.user import User
 
 # Contenu éditorial d'une page ; ni l'état publié ni l'ordre, qui ne s'écrasent pas.
@@ -29,13 +36,40 @@ def snapshot_of(page: PublicPage) -> dict:
     return {field: getattr(page, field) for field in SNAPSHOT_FIELDS}
 
 
+# Réglages des pages publiques : modifiables seulement par leur route dédiée.
+SETTINGS_KEY = "publicPages"
+
+
+def keep_protected_settings(current, new) -> dict:
+    """Nouveaux réglages d'un établissement, sans toucher à ceux que protège leur route dédiée."""
+    current = current if isinstance(current, dict) else {}
+    merged = {key: value for key, value in (new if isinstance(new, dict) else {}).items() if key != SETTINGS_KEY}
+    return {**merged, SETTINGS_KEY: current[SETTINGS_KEY]} if SETTINGS_KEY in current else merged
+
+
+def member_id(db: Session, tenant_id, actor_id):
+    """Compte de l'établissement, ou None (compte plateforme) plutôt qu'une modification refusée."""
+    return db.query(User.id).filter(User.id == actor_id, User.tenant_id == tenant_id).scalar() if actor_id else None
+
+
+def workflow_enabled(db: Session, tenant_id) -> bool:
+    """Relecture activée par l'établissement (désactivée par défaut)."""
+    settings = db.query(Tenant.settings).filter(Tenant.id == tenant_id).scalar()
+    section = settings.get(SETTINGS_KEY) if isinstance(settings, dict) else None
+    return isinstance(section, dict) and section.get("editorialWorkflow") is True
+
+
+def needs_review(page: PublicPage, changes: dict) -> bool:
+    """Vrai si une modification directe changerait le contenu ou mettrait la page en ligne."""
+    before = snapshot_of(page)
+    return (any(field in before and before[field] != value for field, value in changes.items())
+            or (changes.get("is_published") is True and not page.is_published))
+
+
 def add_version(db: Session, page: PublicPage, *, snapshot: dict, status: str, actor_id, base_number=None) -> PublicPageVersion:
     """Ajoute une version à une page verrouillée (``lock_page``), sans valider la transaction."""
     last = db.query(func.max(PublicPageVersion.number)).filter(PublicPageVersion.page_id == page.id).scalar() or 0
-    # Compte plateforme ou hors de l'établissement : auteur vide plutôt qu'une modification refusée.
-    author_id = (
-        db.query(User.id).filter(User.id == actor_id, User.tenant_id == page.tenant_id).scalar() if actor_id else None
-    )
+    author_id = member_id(db, page.tenant_id, actor_id)
     version = PublicPageVersion(tenant_id=page.tenant_id, page_id=page.id, number=last + 1, status=status,
                                 snapshot=snapshot, base_number=base_number, author_id=author_id)
     db.add(version)
@@ -54,7 +88,7 @@ def current_draft(db: Session, page_id, tenant_id) -> PublicPageVersion | None:
     return (
         db.query(PublicPageVersion)
         .filter(PublicPageVersion.page_id == page_id, PublicPageVersion.tenant_id == tenant_id,
-                PublicPageVersion.status == VERSION_DRAFT)
+                PublicPageVersion.status.in_(ACTIVE_STATUSES))
         .populate_existing().first()
     )
 
@@ -79,6 +113,10 @@ def save_draft(db: Session, page: PublicPage, draft: PublicPageVersion | None, c
         return add_version(db, page, snapshot={**snapshot_of(page), **changes}, status=VERSION_DRAFT, actor_id=actor_id)
     draft.snapshot = {**draft.snapshot, **changes}
     flag_modified(draft, "snapshot")
+    # Toute modification annule la relecture ; la dernière personne à modifier ne peut pas valider.
+    draft.status = VERSION_DRAFT
+    draft.reviewer_id = None
+    draft.author_id = member_id(db, page.tenant_id, actor_id)
     db.flush()
     return draft
 
@@ -102,7 +140,7 @@ def publish_draft(db: Session, page: PublicPage, draft: PublicPageVersion, actor
 def restore_to_draft(db: Session, page: PublicPage, version: PublicPageVersion, actor_id) -> PublicPageVersion:
     """Copie une version dans un nouveau brouillon ; le brouillon précédent reste dans l'historique."""
     db.query(PublicPageVersion).filter(
-        PublicPageVersion.page_id == page.id, PublicPageVersion.status == VERSION_DRAFT,
+        PublicPageVersion.page_id == page.id, PublicPageVersion.status.in_(ACTIVE_STATUSES),
     ).update({"status": VERSION_ARCHIVED}, synchronize_session="fetch")
     db.flush()
     return add_version(db, page, snapshot=dict(version.snapshot), status=VERSION_DRAFT, actor_id=actor_id,

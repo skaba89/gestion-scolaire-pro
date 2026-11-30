@@ -165,6 +165,25 @@ class PublicPagePublish(BaseModel):
     replace_newer: bool = False
 
 
+class PublicPageReview(BaseModel):
+    revision: str
+
+
+class PublicPageChangesRequest(PublicPageReview):
+    note: str = Field(max_length=2000)
+
+    @field_validator("note")
+    @classmethod
+    def note_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Une explication est nécessaire")
+        return v.strip()
+
+
+class EditorialWorkflow(BaseModel):
+    enabled: bool
+
+
 class PageReorderItem(BaseModel):
     """Single item in a reorder request."""
     page_id: UUID
@@ -253,6 +272,7 @@ class PublicPageVersionResponse(PublicPageVersionItem):
 class PublicPageDraftResponse(PublicPageVersionResponse):
     revision: str
     is_stale: bool
+    note: Optional[str] = None
 
 
 class PublicPagePublicResponse(BaseModel):
