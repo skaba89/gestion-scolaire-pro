@@ -1,0 +1,138 @@
+name: Image scan
+
+# IMAGE-SCAN-01 : la production (VPS) construit elle-même ses images ; aucune
+# n'était analysée, build-images.yml (Azure) étant manuel. Ce workflow
+# construit les mêmes Dockerfiles que deploy/vps et analyse aussi les images
+# tierces de docker-compose.yml.
+#
+# NON BLOQUANT par décision du 2026-11-30 : une faille trouvée ne fait pas
+# échouer le job (exit-code 0). Une construction ou une analyse impossible, si.
+# Limite : les images du VPS sont construites à un autre moment ; leurs paquets
+# de base peuvent différer de ceux analysés ici.
+
+on:
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - "backend/Dockerfile"
+      - "backend/requirements*.txt"
+      - "package-lock.json"
+      - "docker-compose.yml"
+      - "deploy/vps/docker-compose.vps.yml"
+      - ".github/workflows/image-scan.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - "backend/Dockerfile"
+      - "backend/requirements*.txt"
+      - "package-lock.json"
+      - "docker-compose.yml"
+      - "deploy/vps/docker-compose.vps.yml"
+      - ".github/workflows/image-scan.yml"
+  schedule:
+    - cron: "17 5 * * 1" # chaque lundi : de nouvelles failles paraissent sans changement de code
+  workflow_dispatch:
+
+concurrency:
+  group: image-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write # envoi SARIF (hors PR)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: api-worker, context: ./backend, dockerfile: ./backend/Dockerfile }
+          - { name: frontend, context: ., dockerfile: ./Dockerfile }
+          - { name: postgres, service: postgres }
+          - { name: redis, service: redis }
+          - { name: minio, service: minio }
+          - { name: db-backup, service: db-backup }
+    steps:
+      - uses: actions/checkout@v4
+
+      # `persist-credentials: false` échoue ici : l'arbre git contient un
+      # sous-module sans .gitmodules. Le jeton est donc retiré à la main avant
+      # toute construction ou action tierce.
+      - name: Drop the git token
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          ! git config --local --get-all http.https://github.com/.extraheader
+
+      # Mêmes Dockerfiles et arguments que deploy/vps/deploy.sh. Aucune image
+      # n'est publiée.
+      - name: Build
+        if: matrix.dockerfile
+        env:
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        run: docker build --pull --build-arg RELEASE_SHA="$GITHUB_SHA" --build-arg VITE_API_URL=/api -f "$DOCKERFILE" -t scan-target "$CONTEXT"
+
+      # L'image est lue dans docker-compose.yml : jamais recopiée ici.
+      - name: Pull third-party image
+        if: matrix.service
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          set -euo pipefail
+          IMAGE="$(python3 -c 'import os,yaml; print(yaml.safe_load(open("docker-compose.yml"))["services"][os.environ["SERVICE"]]["image"])')"
+          echo "$IMAGE"
+          docker pull "$IMAGE"
+          docker tag "$IMAGE" scan-target
+
+      # Épinglée par SHA (= 0.35.0) : un tag peut être déplacé.
+      - name: Scan (Trivy)
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        with:
+          image-ref: scan-target
+          scanners: vuln
+          format: json
+          output: trivy.json
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Summary
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          jq -r --arg n "$NAME" '
+            [.Results[]?.Vulnerabilities[]?] as $v
+            | "### \($n)\n\n| Gravité | Total | Corrigeables |\n|---|---:|---:|",
+              (("CRITICAL","HIGH") as $s | [$v[] | select(.Severity==$s)]
+               | "| \($s) | \(length) | \([.[] | select((.FixedVersion // "") != "")] | length) |"),
+              "",
+              ([$v[] | select(.Severity=="CRITICAL" and (.FixedVersion // "") != "")]
+               | unique_by(.VulnerabilityID, .PkgName)[:20][]
+               | "- \(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) → \(.FixedVersion)")
+          ' trivy.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-${{ matrix.name }}
+          path: trivy.json
+          retention-days: 30
+
+      # Sur une PR, la référence de main manque : l'onglet Security n'est
+      # alimenté que depuis main.
+      - name: Convert to SARIF
+        if: github.ref == 'refs/heads/main'
+        run: trivy convert --format sarif --output trivy.sarif trivy.json
+
+      - name: Upload to code scanning
+        if: github.ref == 'refs/heads/main'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-vps-${{ matrix.name }}
