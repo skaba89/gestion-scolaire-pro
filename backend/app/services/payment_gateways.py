@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import math
 import secrets
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -37,6 +38,21 @@ class GatewayResult:
     transaction_id: str        # our internal reference (PAY-XXXXXX)
     gateway_ref: Optional[str] # gateway's own reference token
     error: Optional[str] = None
+
+
+class GatewayUnavailable(Exception):
+    """L'opérateur n'a pas pu confirmer l'état du paiement : à réessayer."""
+
+
+@dataclass
+class GatewayCheck:
+    """État d'un paiement lu chez l'opérateur (jamais dans la notification)."""
+    status: str                # COMPLETED | PENDING | FAILED
+    amount: Optional[float]
+    currency: Optional[str]
+
+
+FRACTIONAL_AMOUNT_ERROR = "Le montant d'un paiement Mobile Money doit être un nombre entier."
 
 
 # ─── Base class ───────────────────────────────────────────────────────────────
@@ -80,11 +96,12 @@ class CinetPayGateway(PaymentGateway):
     API_URL = "https://api-checkout.cinetpay.com/v2/payment"
     CHECK_URL = "https://api-checkout.cinetpay.com/v2/payment/check"
 
-    def __init__(self, api_key: str, site_id: str):
+    def __init__(self, api_key: str, site_id: str, secret_key: str = ""):
         if not api_key or not site_id:
             raise ValueError("CinetPay requires api_key and site_id")
         self.api_key = api_key
         self.site_id = site_id
+        self.secret_key = secret_key or ""
 
     def initiate(
         self,
@@ -100,6 +117,10 @@ class CinetPayGateway(PaymentGateway):
         customer_phone: Optional[str] = None,
         customer_email: Optional[str] = None,
     ) -> GatewayResult:
+        if amount != int(amount):
+            # Arrondir débiterait un autre montant que le paiement attendu.
+            return GatewayResult(success=False, payment_url=None, transaction_id="",
+                                 gateway_ref=None, error=FRACTIONAL_AMOUNT_ERROR)
         # CinetPay requires integer amounts
         amount_int = int(round(amount))
         # transaction_id must be unique and max 40 chars
@@ -172,46 +193,62 @@ class CinetPayGateway(PaymentGateway):
                 error=str(e),
             )
 
-    def verify_webhook(self, payload: dict, headers: dict) -> bool:
-        """
-        CinetPay webhook verification.
-        CinetPay sends POST with cpm_trans_id, cpm_site_id, signature, etc.
-        We verify by calling the /check endpoint with our credentials.
-        """
-        cpm_trans_id = payload.get("cpm_trans_id") or payload.get("transaction_id")
-        if not cpm_trans_id:
-            return False
-        try:
-            check_payload = {
-                "apikey": self.api_key,
-                "site_id": self.site_id,
-                "transaction_id": cpm_trans_id,
-            }
-            response = httpx.post(self.CHECK_URL, json=check_payload, timeout=10.0)
-            data = response.json()
-            # code "00" = paid successfully
-            return str(data.get("code")) == "00"
-        except Exception as e:
-            logger.error("CinetPay webhook check failed: %s", e)
-            return False
+    # Champs signés par l'en-tête x-token, dans l'ordre de la documentation
+    # CinetPay (checkout/hmac).
+    HMAC_FIELDS = (
+        "cpm_site_id", "cpm_trans_id", "cpm_trans_date", "cpm_amount", "cpm_currency", "signature",
+        "payment_method", "cel_phone_num", "cpm_phone_prefixe", "cpm_language", "cpm_version",
+        "cpm_payment_config", "cpm_page_action", "cpm_custom", "cpm_designation", "cpm_error_message",
+    )
+    PENDING_CODES = {"623", "662", "663"}
+    FAILED_STATUSES = {"REFUSED", "CANCELLED"}
 
-    def parse_webhook_status(self, payload: dict) -> str:
-        """Return 'COMPLETED' | 'FAILED' based on webhook payload."""
-        code = str(payload.get("cpm_result", payload.get("cpm_error_message", "")))
-        payment_status = payload.get("cpm_trans_status", "")
-        if payment_status == "ACCEPTED" or code in ("00", "0"):
-            return "COMPLETED"
-        return "FAILED"
+    def verify_webhook(self, payload: dict, headers: dict) -> bool:
+        """Contrôle x-token, si l'établissement a saisi sa clé secrète
+        (`cinetPaySecretKey`). Défense en profondeur : dans tous les cas, seul
+        check_transaction() décide du statut et du montant."""
+        if not self.secret_key:
+            return True
+        message = "".join(str(payload.get(field) or "") for field in self.HMAC_FIELDS)
+        expected = hmac.new(self.secret_key.encode(), message.encode(), hashlib.sha256).hexdigest()
+        received = str(headers.get("x-token") or "").strip().lower()
+        return hmac.compare_digest(expected.encode(), received.encode())
+
+    def check_transaction(self, transaction_id: str) -> GatewayCheck:
+        """État réel du paiement. La notification CinetPay ne contient pas de
+        statut (documentation checkout/notification) : l'interpréter
+        classait tout vrai paiement en échec (CINETPAY-STATUS-01)."""
+        try:
+            response = httpx.post(self.CHECK_URL, timeout=10.0, json={
+                "apikey": self.api_key, "site_id": self.site_id, "transaction_id": transaction_id,
+            })
+            body = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise GatewayUnavailable(f"check failed: {type(exc).__name__}") from exc
+        if not isinstance(body, dict) or response.status_code >= 500:
+            raise GatewayUnavailable(f"unexpected check response (HTTP {response.status_code})")
+
+        code = str(body.get("code") or "")
+        data = body.get("data") if isinstance(body.get("data"), dict) else {}
+        state = str(data.get("status") or "").upper()
+        if code == "00" and state == "ACCEPTED":
+            try:
+                amount = float(data.get("amount"))
+            except (TypeError, ValueError):
+                amount = None
+            if amount is not None and not math.isfinite(amount):
+                amount = None
+            return GatewayCheck("COMPLETED", amount, str(data.get("currency") or "").upper() or None)
+        if code in self.PENDING_CODES or state.startswith("WAITING"):
+            return GatewayCheck("PENDING", None, None)
+        if state in self.FAILED_STATUSES:
+            return GatewayCheck("FAILED", None, None)
+        # Identifiants refusés, code inconnu : l'état réel reste inconnu.
+        raise GatewayUnavailable(f"unrecognized check answer (code={code[:20]})")
 
     def extract_transaction_id(self, payload: dict) -> Optional[str]:
         """Our internal transaction_id from the webhook."""
         return payload.get("cpm_trans_id") or payload.get("transaction_id")
-
-    def extract_amount(self, payload: dict) -> Optional[float]:
-        try:
-            return float(payload.get("cpm_amount", 0))
-        except (TypeError, ValueError):
-            return None
 
 
 # ─── PayTech ──────────────────────────────────────────────────────────────────
@@ -244,6 +281,10 @@ class PayTechGateway(PaymentGateway):
         customer_phone: Optional[str] = None,
         customer_email: Optional[str] = None,
     ) -> GatewayResult:
+        if amount != int(amount):
+            # Arrondir débiterait un autre montant que le paiement attendu.
+            return GatewayResult(success=False, payment_url=None, transaction_id="",
+                                 gateway_ref=None, error=FRACTIONAL_AMOUNT_ERROR)
         transaction_id = f"PT-{secrets.token_hex(8).upper()}"
         payload = {
             "item_name": f"Frais scolaires — {tenant_name}",

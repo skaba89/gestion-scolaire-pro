@@ -177,7 +177,9 @@ class TestPaymentGateways:
         gw = CinetPayGateway(api_key="k", site_id="s")
         assert hasattr(gw, "initiate")
         assert hasattr(gw, "verify_webhook")
-        assert hasattr(gw, "parse_webhook_status")
+        # Le statut vient de /payment/check, jamais de la notification.
+        assert hasattr(gw, "check_transaction")
+        assert not hasattr(gw, "parse_webhook_status")
 
     def test_paytech_gateway_has_required_methods(self):
         from app.services.payment_gateways import PayTechGateway

@@ -352,7 +352,7 @@ async def list_tenants(
 # sole prior user get_tenant_settings) and reused by both endpoints so
 # every route returning tenant.settings applies the same redaction.
 _TENANT_SETTINGS_SECRET_KEYS = {
-    "cinetPayApiKey", "paytechApiKey", "paytechSecretKey",
+    "cinetPayApiKey", "cinetPaySecretKey", "paytechApiKey", "paytechSecretKey",
     "smtpPass", "resendApiKey",
     "whatsappAccessToken", "whatsappVerifyToken", "whatsappAppSecret",
     "oneSignalApiKey", "androidSmsGatewayToken", "africastalkingApiKey",
