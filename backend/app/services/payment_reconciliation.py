@@ -41,17 +41,7 @@ _CANDIDATES_SQL = text("""
      ORDER BY random() LIMIT :limit
 """)
 
-# Même ordre de verrouillage que le webhook (paiement puis facture).
-_LOCK_PAYMENT_SQL = (
-    "SELECT invoice_id, created_at FROM payments WHERE reference = :ref AND tenant_id = :tid AND status = 'PENDING'"
-)
-_LOCK_INVOICE_SQL = "SELECT id FROM invoices WHERE id = :iid AND tenant_id = :tid"
-_MANUAL_PAYMENT_SQL = text("""
-    SELECT 1 FROM payments
-     WHERE tenant_id = :tid AND invoice_id = :iid AND status = 'COMPLETED' AND created_at >= :since
-       AND COALESCE(reference, '') NOT LIKE :cinetpay AND COALESCE(reference, '') NOT LIKE :paytech
-     LIMIT 1
-""")
+_PENDING_SQL = "SELECT 1 FROM payments WHERE reference = :ref AND tenant_id = :tid AND status = 'PENDING'"
 
 
 def enabled_tenants() -> list[tuple[str, dict]]:
@@ -76,29 +66,13 @@ def _candidates(tenant_id: str) -> list[str]:
 
 
 def _settle(tenant_id: str, reference: str, check, alerts: BackgroundTasks) -> str:
-    from app.api.v1.endpoints.operational.parents import _log_webhook_event, _settle_gateway_payment
+    from app.api.v1.endpoints.operational.parents import _settle_gateway_payment
 
     lock = "" if settings.is_sqlite else " FOR UPDATE"
     with worker_db_session(tenant_id) as db:
-        payment = db.execute(text(_LOCK_PAYMENT_SQL + lock), {"ref": reference, "tid": tenant_id}).first()
-        if payment is None:
+        if db.execute(text(_PENDING_SQL + lock), {"ref": reference, "tid": tenant_id}).first() is None:
             return "already_settled"
-        # Facture verrouillée : aucun encaissement manuel ne peut s'intercaler
-        # entre ce contrôle et le crédit.
-        db.execute(text(_LOCK_INVOICE_SQL + lock), {"iid": str(payment.invoice_id), "tid": tenant_id})
-        manual = db.execute(_MANUAL_PAYMENT_SQL, {
-            "tid": tenant_id, "iid": str(payment.invoice_id), "since": payment.created_at,
-            "cinetpay": "CP-" + "_" * 16, "paytech": "PT-" + "_" * 16,
-        }).first()
-        if manual:
-            # Peut-être ce même paiement, saisi par le personnel : ne jamais le compter deux fois.
-            db.rollback()
-            _log_webhook_event(
-                db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=reference, outcome="rejected",
-                reason=f"{REVIEW_REASON} : un encaissement a été saisi sur la facture depuis, "
-                       "vérification manuelle requise", background_tasks=alerts,
-            )
-            return "manual_review"
+        # Refuse aussi tout crédit si un encaissement a été saisi sur la facture depuis.
         result = _settle_gateway_payment(
             db, alerts, gateway="cinetpay", tenant_id=tenant_id, transaction_id=reference,
             amount=check.amount, currency=check.currency or "?",

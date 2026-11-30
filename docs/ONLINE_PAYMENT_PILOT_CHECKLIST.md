@@ -44,8 +44,9 @@ dont `tenant.settings.cinetPayReconciliation` vaut `true`. **À n'activer qu'apr
 
 - Facture annulée, solde dépassé, montant ou devise différents : rien n'est crédité, alerte unique.
 - Encaissement saisi par l'établissement sur la facture après l'ouverture du paiement : rien n'est
-  crédité, alerte (ce pourrait être le même argent). Contrôle absent du webhook, qui ne garantit
-  que le plafond du solde.
+  crédité, alerte unique (ce pourrait être le même argent). Même contrôle dans les webhooks CinetPay
+  et PayTech (PAY-MANUAL-01, non déployé). Le paiement reste `PENDING` : après vérification,
+  l'établissement saisit lui-même l'encaissement s'il s'agit d'un second versement.
 - Non couverts : PayTech, paiements de plus de 7 jours, et annulation des paiements refusés.
 - Bilan de chaque passe dans `jobs` (`reconcile_pending_payments`).
 
