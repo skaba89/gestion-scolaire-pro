@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { SectionsBuilder } from "@/components/public-pages/SectionsBuilder";
+import { PublicPageHistory, PublicPagePreview } from "@/components/public-pages/PublicPageHistory";
 import type { PublicPageSection } from "@/hooks/usePublicPages";
 import { getTenantTemplateGroup } from "@/lib/tenantTemplateGroup";
 import { getPageTemplatesFor, type PageTemplate } from "@/lib/publicPageTemplates";
@@ -33,6 +34,7 @@ import {
   Pencil,
   Eye,
   Copy,
+  History,
   Trash2,
   ChevronUp,
   ChevronDown,
@@ -237,6 +239,10 @@ export default function PublicPagesManager() {
   // Delete state
   const [deleteTarget, setDeleteTarget] = useState<PublicPageItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Aperçu privé et historique (CMS-1c)
+  const [previewTarget, setPreviewTarget] = useState<PublicPageItem | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<PublicPageItem | null>(null);
 
   // Form state
   const [form, setForm] = useState<PageFormData>(EMPTY_FORM);
@@ -505,6 +511,11 @@ export default function PublicPagesManager() {
     // 404'd. The real public page route is /:tenantSlug/pages/:pageSlug
     // (see PublicPageView.tsx / routes/PublicRoutes.tsx).
     if (!tenant?.slug) return;
+    // Page non publiée : aucune adresse publique, aperçu privé (PAGES-PREVIEW-01).
+    if (!page.is_published) {
+      setPreviewTarget(page);
+      return;
+    }
     window.open(`/${tenant.slug}/pages/${page.slug}`, "_blank");
   };
 
@@ -754,6 +765,7 @@ export default function PublicPagesManager() {
                       onMoveDown={handleMoveDown}
                       onEdit={openEditDialog}
                       onPreview={handlePreview}
+                      onHistory={setHistoryTarget}
                       onDuplicate={handleDuplicate}
                       onDelete={setDeleteTarget}
                     />
@@ -1180,6 +1192,19 @@ export default function PublicPagesManager() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {previewTarget && tenant?.slug && (
+        <PublicPagePreview
+          title={previewTarget.title}
+          queryKey={[previewTarget.id]}
+          load={() => fetchFullPage(previewTarget.id)}
+          tenantSlug={tenant.slug}
+          onClose={() => setPreviewTarget(null)}
+        />
+      )}
+      {historyTarget && tenant?.slug && (
+        <PublicPageHistory page={historyTarget} tenantSlug={tenant.slug} onClose={() => setHistoryTarget(null)} />
+      )}
     </div>
   );
 }
@@ -1204,6 +1229,7 @@ interface SortablePageRowProps {
   onMoveDown: (page: PublicPageItem) => void;
   onEdit: (page: PublicPageItem) => void;
   onPreview: (page: PublicPageItem) => void;
+  onHistory: (page: PublicPageItem) => void;
   onDuplicate: (page: PublicPageItem) => void;
   onDelete: (page: PublicPageItem) => void;
 }
@@ -1223,6 +1249,7 @@ function SortablePageRow({
   onMoveDown,
   onEdit,
   onPreview,
+  onHistory,
   onDuplicate,
   onDelete,
 }: SortablePageRowProps) {
@@ -1362,6 +1389,15 @@ function SortablePageRow({
             >
               <Eye className="h-4 w-4 mr-2" />
               {t("publicPages.preview")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                onHistory(page);
+              }}
+            >
+              <History className="h-4 w-4 mr-2" />
+              {t("publicPages.history")}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={(e) => {
