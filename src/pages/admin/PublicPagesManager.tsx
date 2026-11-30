@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
@@ -126,6 +126,13 @@ interface PublicPage {
   updated_at: string;
 }
 
+// La liste (PublicPageListItem) ne contient ni sections, ni SEO, ni couleurs :
+// toute modification ou copie part de la page complète (PAGES-WIPE-01).
+type PublicPageItem = Omit<
+  PublicPage,
+  "content" | "meta_title" | "meta_description" | "primary_color" | "secondary_color" | "tenant_id"
+>;
+
 interface PageFormData {
   title: string;
   slug: string;
@@ -171,6 +178,11 @@ const EMPTY_FORM: PageFormData = {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+async function fetchFullPage(id: string): Promise<PublicPage> {
+  const { data } = await apiClient.get<PublicPage>(`/public-pages/${id}/`);
+  return data;
+}
+
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -214,6 +226,8 @@ export default function PublicPagesManager() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPage, setEditingPage] = useState<PublicPage | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  // Dernière ouverture demandée : une lecture lente ne remplace jamais un formulaire ouvert après elle.
+  const openRequest = useRef(0);
 
   // Template picker state
   const [isTemplatePickerOpen, setIsTemplatePickerOpen] = useState(false);
@@ -221,7 +235,7 @@ export default function PublicPagesManager() {
   const [isCreatingFromTemplates, setIsCreatingFromTemplates] = useState(false);
 
   // Delete state
-  const [deleteTarget, setDeleteTarget] = useState<PublicPage | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PublicPageItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Form state
@@ -237,7 +251,7 @@ export default function PublicPagesManager() {
       if (filterType !== "all") params.page_type = filterType;
       if (filterStatus === "published") params.is_published = "true";
       if (filterStatus === "draft") params.is_published = "false";
-      const response = await apiClient.get<PublicPage[]>("/public-pages/", { params });
+      const response = await apiClient.get<PublicPageItem[]>("/public-pages/", { params });
       return response.data;
     },
     staleTime: 60 * 1000,
@@ -274,7 +288,8 @@ export default function PublicPagesManager() {
       const updated = { ...prev, [key]: value };
       // Auto-generate slug from title
       if (key === "title") {
-        updated.slug = slugify(value as string);
+        // L'adresse d'une page existante ne change que si on modifie le champ Slug.
+        if (!editingPage) updated.slug = slugify(value as string);
         // Auto-fill nav_label from title
         if (!prev.nav_label || prev.nav_label === prev.title) {
           updated.nav_label = value as string;
@@ -285,6 +300,7 @@ export default function PublicPagesManager() {
   };
 
   const openCreateDialog = () => {
+    openRequest.current += 1;
     setEditingPage(null);
     setForm(EMPTY_FORM);
     setSections([]);
@@ -355,7 +371,16 @@ export default function PublicPagesManager() {
     }
   };
 
-  const openEditDialog = (page: PublicPage) => {
+  const openEditDialog = async (item: PublicPageItem) => {
+    const request = ++openRequest.current;
+    let page: PublicPage;
+    try {
+      page = await fetchFullPage(item.id);
+    } catch {
+      if (request === openRequest.current) toast.error(t("publicPages.loadError"));
+      return;
+    }
+    if (request !== openRequest.current) return;
     setEditingPage(page);
     setForm({
       title: page.title,
@@ -376,6 +401,7 @@ export default function PublicPagesManager() {
   };
 
   const closeForm = () => {
+    openRequest.current += 1;
     setIsFormOpen(false);
     setEditingPage(null);
     setSections([]);
@@ -390,6 +416,10 @@ export default function PublicPagesManager() {
     }
 
     setIsSaving(true);
+    // Sans couleur propre, la page suit celles de l'établissement : la valeur
+    // par défaut du sélecteur ne doit pas être enregistrée à sa place.
+    const colorOf = (key: "primary_color" | "secondary_color") =>
+      editingPage && !editingPage[key] && form[key] === EMPTY_FORM[key] ? null : form[key] || null;
     try {
       const payload = {
         title: form.title,
@@ -402,8 +432,8 @@ export default function PublicPagesManager() {
         nav_label: form.nav_label || null,
         meta_title: form.meta_title || null,
         meta_description: form.meta_description || null,
-        primary_color: form.primary_color || null,
-        secondary_color: form.secondary_color || null,
+        primary_color: colorOf("primary_color"),
+        secondary_color: colorOf("secondary_color"),
         sort_order: form.sort_order,
       };
 
@@ -443,8 +473,9 @@ export default function PublicPagesManager() {
     }
   };
 
-  const handleDuplicate = async (page: PublicPage) => {
+  const handleDuplicate = async (item: PublicPageItem) => {
     try {
+      const page = await fetchFullPage(item.id);
       const payload = {
         title: `${page.title} ${t("publicPages.copyLabel")}`,
         slug: `${page.slug}-${t("publicPages.copySlug")}`,
@@ -468,7 +499,7 @@ export default function PublicPagesManager() {
     }
   };
 
-  const handlePreview = (page: PublicPage) => {
+  const handlePreview = (page: PublicPageItem) => {
     // Was `/p/${page.slug}` — that route has never existed anywhere in the
     // router (grep confirms zero matches), so every single "Aperçu" click
     // 404'd. The real public page route is /:tenantSlug/pages/:pageSlug
@@ -477,7 +508,7 @@ export default function PublicPagesManager() {
     window.open(`/${tenant.slug}/pages/${page.slug}`, "_blank");
   };
 
-  const handleMoveUp = async (page: PublicPage) => {
+  const handleMoveUp = async (page: PublicPageItem) => {
     const sorted = [...pages].sort((a, b) => a.sort_order - b.sort_order);
     const idx = sorted.findIndex((p) => p.id === page.id);
     if (idx <= 0) return;
@@ -502,7 +533,7 @@ export default function PublicPagesManager() {
     }
   };
 
-  const handleMoveDown = async (page: PublicPage) => {
+  const handleMoveDown = async (page: PublicPageItem) => {
     const sorted = [...pages].sort((a, b) => a.sort_order - b.sort_order);
     const idx = sorted.findIndex((p) => p.id === page.id);
     if (idx < 0 || idx >= sorted.length - 1) return;
@@ -545,7 +576,7 @@ export default function PublicPagesManager() {
 
   const [togglingPublishId, setTogglingPublishId] = useState<string | null>(null);
 
-  const handleTogglePublish = async (page: PublicPage) => {
+  const handleTogglePublish = async (page: PublicPageItem) => {
     setTogglingPublishId(page.id);
     try {
       await apiClient.put(`/public-pages/${page.id}/`, { is_published: !page.is_published });
@@ -1159,7 +1190,7 @@ export default function PublicPagesManager() {
 // draggable), not once for the whole table.
 
 interface SortablePageRowProps {
-  page: PublicPage;
+  page: PublicPageItem;
   idx: number;
   isFirst: boolean;
   isLast: boolean;
@@ -1168,13 +1199,13 @@ interface SortablePageRowProps {
   PAGE_TYPES: Record<string, string>;
   TEMPLATES: Record<string, string>;
   togglingPublishId: string | null;
-  onTogglePublish: (page: PublicPage) => void;
-  onMoveUp: (page: PublicPage) => void;
-  onMoveDown: (page: PublicPage) => void;
-  onEdit: (page: PublicPage) => void;
-  onPreview: (page: PublicPage) => void;
-  onDuplicate: (page: PublicPage) => void;
-  onDelete: (page: PublicPage) => void;
+  onTogglePublish: (page: PublicPageItem) => void;
+  onMoveUp: (page: PublicPageItem) => void;
+  onMoveDown: (page: PublicPageItem) => void;
+  onEdit: (page: PublicPageItem) => void;
+  onPreview: (page: PublicPageItem) => void;
+  onDuplicate: (page: PublicPageItem) => void;
+  onDelete: (page: PublicPageItem) => void;
 }
 
 function SortablePageRow({
@@ -1228,11 +1259,6 @@ function SortablePageRow({
         <div className="flex items-center gap-2">
           <div>
             <div className="font-medium">{page.title}</div>
-            {page.meta_title && (
-              <div className="text-xs text-muted-foreground truncate max-w-[220px]">
-                SEO: {page.meta_title}
-              </div>
-            )}
           </div>
         </div>
       </TableCell>
