@@ -122,3 +122,109 @@ certificats TLS côté proxy et une vérification DNS automatisée.
   horaires fixes (8 h – 17 h) et n'envoyait pas le message (CONTACT-FAKE-SEND-01 — corrigé le
   2026-11-25, avec la réponse aux messages depuis « Messages reçus »).
 
+
+## 8. Plans soumis à validation (2026-11-30, aucun code écrit)
+
+Principe commun : un lot = une PR = une validation humaine ; tests rouges avant, verts après ; aucune
+migration existante modifiée ; aucun droit ajouté par défaut ; isolation testée sous le rôle restreint.
+
+### 8.0 Préalables (bloquants)
+
+| Identifiant | Constat (lecture du code) | Correction proposée |
+|---|---|---|
+| PAGES-RLS-01 | Les quatre routes publiques de `core/public_pages.py` (pages, navigation, page, formulaire) lisent des tables sous RLS **sans poser le contexte de l'établissement**, contrairement au profil public. Aucun test ne les exerçait sous le rôle restreint ; preuve en cours par tests. Production non vérifiée. | `enter_tenant_context_or_404(db, tenant.id)` après la résolution de l'établissement actif. Aucune politique RLS modifiée. |
+| CONSENT-WITHDRAW-01 | `POST /consent/record/` : `ON CONFLICT DO NOTHING` sans contrainte d'unicité trouvée, donc chaque choix insère une ligne. Après un retrait, l'ancienne ligne « accordé » subsiste, reste comptée et est relue comme valable par `ConsentManager`. | Retrait effectif des lignes précédentes, lecture du dernier choix, sans supprimer l'historique. **Ne pas réutiliser cette table pour les enseignants avant correction.** |
+| PAGES-PUBLISH-01 | STAFF peut créer une page déjà publiée. | Création par STAFF forcée en brouillon (décision D1). |
+
+### 8.1 CMS-1 — brouillon, aperçu privé, versions, restauration
+
+Principe : `public_pages` **reste la version en ligne**. Le travail en cours est stocké à part : les
+lectures publiques ne peuvent donc pas exposer un brouillon.
+
+**Migration additive** `public_page_versions` (après `20261125_0001`, `backward_compatible`) :
+`id`, `tenant_id` (FK CASCADE), `page_id` (FK CASCADE), `number` (unique par page), `status`
+(`DRAFT`, `IN_REVIEW`, `APPROVED`, `PUBLISHED`, `ARCHIVED`), `snapshot` JSON (titre, adresse, type,
+sections, modèle, couleurs, SEO, navigation), `base_number`, `author_id`, `reviewer_id` (FK SET NULL),
+`note`, `created_at`, `updated_at`, `published_at`. RLS ENABLE + FORCE. Un seul brouillon actif par page
+(index unique partiel). Aucune donnée existante réécrite : la première modification capture d'abord la
+version en ligne. La suppression d'une page emporterait son historique : proposer l'archivage (D4).
+
+**Étapes** (une PR chacune) :
+
+| PR | Contenu | Migration |
+|---|---|---|
+| CMS-1a | Table, capture automatique de la version précédente à chaque `PUT` (même transaction), liste et restauration **vers un brouillon**. Le contrat `PUT` est inchangé. | Oui |
+| CMS-1b | Brouillon : `GET/PUT /public-pages/{id}/draft/`, publication `POST /{id}/publish/`. Verrou optimiste : publier sur une version périmée renvoie 409. | Non |
+| CMS-1c | Aperçu privé authentifié dans l'administration, rendu par `PublicPageView`, `noindex`. Ni lien public ni jeton d'URL. | Non |
+| CMS-1d | Relecture : soumettre, demander des corrections, valider, publier, archiver ; journal d'audit. | Non |
+
+**Droits** (aucun rôle ni permission nouveaux) :
+
+| Action | STAFF | Administration, direction |
+|---|---|---|
+| Créer une page (brouillon), lire, prévisualiser | Oui (déjà) | Oui |
+| Modifier le brouillon d'une page | **Non** (D2) | Oui |
+| Publier, valider, restaurer, archiver | Non | Oui |
+
+**Activation** : réglage `settings.landing.editorial_workflow`, **désactivé par défaut**. La capture des
+versions (CMS-1a) est, elle, toujours active : c'est le filet de sécurité qui manquait à PAGES-WIPE-01.
+
+**Tests** : restauration à l'identique ; brouillon absent des routes publiques ; isolation A/B ;
+publications concurrentes (une gagne, l'autre reçoit 409) ; STAFF refusé ; retour arrière de l'image ;
+migration aller-retour ; parcours E2E.
+
+**Retour arrière** : l'ancienne image ignore la table et continue de lire `public_pages`. Le `downgrade`
+supprimerait l'historique : jamais en production sans sauvegarde.
+
+### 8.2 ANN-1 — annuaire national des formations
+
+Les filières, niveaux et facultés sont sous RLS, établissement par établissement. Deux options :
+
+- **A (recommandée)** : table `public_program_entries`, catalogue **publié volontairement**, sans donnée
+  personnelle : `tenant_id`, `source_type`, `source_id`, nom, niveau ou cycle, description, dates.
+  RLS FORCE en écriture par établissement ; lecture publique par une fonction `SECURITY DEFINER` bornée
+  (méthode de `20261007_0001`), limitée aux établissements actifs ayant donné leur accord.
+- B : agrégation établissement par établissement à chaque requête. Pas de migration, mais coût
+  proportionnel au nombre d'établissements sur une route anonyme : écartée.
+
+| PR | Contenu | Migration |
+|---|---|---|
+| ANN-1a | Table, fonction, réglage `show_in_program_directory` (**désactivé par défaut**), alimentation à l'activation et retrait immédiat à la désactivation. | Oui |
+| ANN-1b | `GET /public/programs/` : recherche, région, type, niveau ; pagination plafonnée, limite de débit. Page `/formations` en 5 langues. | Non |
+| ANN-1c | Filtre par cycle dans `/annuaire` ; statut public ou privé si la donnée existe (aucune valeur inventée). | À établir |
+
+**Tests** : établissement inactif ou non volontaire invisible ; retrait immédiat ; aucune autre colonne
+accessible par la fonction ; pagination ; isolation A/B sous rôle restreint.
+
+### 8.3 ANN-2 — annuaire des enseignants (consentement)
+
+**Préalable : CONSENT-WITHDRAW-01 corrigé, et textes validés par une personne compétente en droit** (D5).
+
+- Trois conditions cumulées : activation par l'établissement, **consentement personnel** de l'enseignant
+  depuis son propre compte, compte actif. L'administration ne peut jamais consentir à sa place.
+- Table dédiée `teacher_public_profiles` (RLS FORCE) : profil, champs choisis un à un, version du texte
+  accepté, dates d'accord et de retrait. Les données publiques sont **copiées**, jamais lues dans `users`.
+- Champs possibles : nom d'usage, discipline, présentation, photo publique dédiée. **Exclus** : e-mail,
+  téléphone, adresse, date de naissance, données RH, horaires, classes, identifiants de compte.
+- Retrait immédiat ; compte désactivé ou supprimé : profil invisible. Page `noindex` par défaut.
+- Aucun mineur : seuls les comptes au rôle TEACHER, jamais un élève.
+
+| PR | Contenu | Migration |
+|---|---|---|
+| ANN-2a | Table, consentement et retrait par l'enseignant, journal d'audit, effacement RGPD. | Oui |
+| ANN-2b | Page publique par établissement, sans annuaire national. | Non |
+
+### 8.4 Décisions demandées
+
+| N° | Question | Recommandation |
+|---|---|---|
+| D0 | Corriger PAGES-RLS-01 (contexte RLS) ? | Oui, en premier |
+| D1 | STAFF crée uniquement des brouillons ? | Oui |
+| D2 | STAFF peut modifier un brouillon (droit nouveau) ? | Non |
+| D3 | Nombre de versions gardées par page ? | Toutes au départ ; purge à décider après mesure |
+| D4 | Supprimer une page devient-il archiver ? | Oui |
+| D5 | Qui valide les textes de consentement ? | Personne désignée par vous ; ANN-2 bloqué d'ici là |
+| D6 | Annuaire des formations : option A ? | Oui |
+| D7 | Corriger CONSENT-WITHDRAW-01 ? | Oui, lot séparé |
+
+**Ordre** : PAGES-RLS-01 → CMS-1a → 1b → 1c → 1d → ANN-1a → 1b → 1c → CONSENT-WITHDRAW-01 → ANN-2a → 2b.
