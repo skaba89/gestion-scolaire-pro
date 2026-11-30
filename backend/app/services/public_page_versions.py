@@ -1,9 +1,14 @@
 """Historique des pages publiques (CMS-1a)."""
+import hashlib
+import json
+from datetime import datetime
+
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.models.public_page import PublicPage
-from app.models.public_page_version import VERSION_ARCHIVED, VERSION_DRAFT, PublicPageVersion
+from app.models.public_page_version import VERSION_ARCHIVED, VERSION_DRAFT, VERSION_PUBLISHED, PublicPageVersion
 from app.models.user import User
 
 # Contenu éditorial d'une page ; ni l'état publié ni l'ordre, qui ne s'écrasent pas.
@@ -43,6 +48,55 @@ def keep_previous_version(db: Session, page: PublicPage, changes: dict, actor_id
     before = snapshot_of(page)
     if any(field in before and before[field] != value for field, value in changes.items()):
         add_version(db, page, snapshot=before, status=VERSION_ARCHIVED, actor_id=actor_id)
+
+
+def current_draft(db: Session, page_id, tenant_id) -> PublicPageVersion | None:
+    return (
+        db.query(PublicPageVersion)
+        .filter(PublicPageVersion.page_id == page_id, PublicPageVersion.tenant_id == tenant_id,
+                PublicPageVersion.status == VERSION_DRAFT)
+        .populate_existing().first()
+    )
+
+
+def revision_of(snapshot: dict) -> str:
+    """Empreinte d'un contenu : sert de verrou optimiste entre deux enregistrements."""
+    encoded = json.dumps(snapshot, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()[:32]
+
+
+def is_stale(db: Session, draft: PublicPageVersion) -> bool:
+    """Vrai si la page en ligne a changé depuis la création du brouillon : chaque changement ajoute
+    une version, de numéro supérieur (page verrouillée)."""
+    return db.query(PublicPageVersion.id).filter(
+        PublicPageVersion.page_id == draft.page_id, PublicPageVersion.number > draft.number,
+    ).first() is not None
+
+
+def save_draft(db: Session, page: PublicPage, draft: PublicPageVersion | None, changes: dict, actor_id) -> PublicPageVersion:
+    """Crée le brouillon depuis la page en ligne, ou met à jour celui qui existe (page verrouillée)."""
+    if draft is None:
+        return add_version(db, page, snapshot={**snapshot_of(page), **changes}, status=VERSION_DRAFT, actor_id=actor_id)
+    draft.snapshot = {**draft.snapshot, **changes}
+    flag_modified(draft, "snapshot")
+    db.flush()
+    return draft
+
+
+def publish_draft(db: Session, page: PublicPage, draft: PublicPageVersion, actor_id) -> None:
+    """Met le brouillon en ligne ; l'état remplacé rejoint l'historique (page verrouillée)."""
+    snapshot = {field: draft.snapshot[field] for field in SNAPSHOT_FIELDS if field in draft.snapshot}
+    if not isinstance(snapshot.get("content", []), list):
+        snapshot["content"] = []  # ancien format « {} » : aucune section
+    keep_previous_version(db, page, snapshot, actor_id)
+    for field, value in snapshot.items():
+        setattr(page, field, value)
+    flag_modified(page, "content")
+    page.is_published = True
+    page.updated_at = datetime.now()
+    draft.status = VERSION_PUBLISHED
+    draft.published_at = datetime.now()
+    db.flush()
 
 
 def restore_to_draft(db: Session, page: PublicPage, version: PublicPageVersion, actor_id) -> PublicPageVersion:

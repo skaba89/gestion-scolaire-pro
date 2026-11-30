@@ -64,7 +64,8 @@ Données publiques : `GET /tenants/public/` (annuaire), `GET /tenants/public/{sl
 | PAGES-WIPE-01 (P0) | L'éditeur se remplissait depuis la liste, qui ne contient ni sections, ni SEO, ni couleurs : enregistrer une page effaçait son contenu ; la dupliquer créait une copie vide ; changer le titre changeait l'adresse publiée. | Corrigé en dev (`PublicPagesManager.content.test.tsx`), non déployé. Pages déjà vidées en production : non vérifié, aucun historique pour les restaurer. |
 | PAGES-RLS-01 (P1) | Sous le rôle restreint : listes et menu des pages vides, page publiée introuvable, message envoyé depuis une page refusé (404). Prouvé par 4 tests PostgreSQL rouges ; aucune donnée exposée. | Corrigé en dev (`test_public_routes_rls_restricted_role.py`), non déployé. Production non vérifiée. |
 | PAGES-LOCK-01 (P1) | Introduit par CMS-1a (#623) : attendre le verrou d'une page figeait un processus de l'API. Prouvé par 3 tests PostgreSQL rouges. | Corrigé en dev (`test_public_pages_lock.py`), non déployé. Ne pas déployer #623 sans ce correctif. |
-| PAGES-PUBLISH-01 (P2) | STAFF peut créer une page déjà publiée par l'API, alors que modifier et publier exigent administration ou direction. | Ouvert — décision humaine (droits). |
+| PAGES-PUBLISH-01 (P2) | STAFF peut créer une page déjà publiée par l'API, alors que modifier et publier exigent administration ou direction. | Corrigé en dev (D1 : `test_public_page_drafts.py`), non déployé. |
+| STAFF-CYCLES-LOCK-01 (P2) | Hors site public : `PUT /education/staff-cycles/{user_id}/`, seule autre route `async` repérée qui attend un verrou dans la boucle (analyse du code ; les trois imports prennent leur verrou hors de la boucle, sans attente). | Ouvert — accord requis. |
 | PAGES-LINK-01 (P3) | Liens des sections, site web et réseaux sociaux (Primary School) sans filtre d'affichage. Filtre serveur sur les réseaux sociaux ; la CSP limite `javascript:`. | Ouvert. |
 | PAGES-CSV-01 (P2) | Export CSV des messages : un visiteur peut y placer une formule exécutée par le tableur. | Corrigé en dev (`test_public_form_csv_injection.py`), non déployé. Reste : autres exports CSV à auditer. |
 | PAGES-PREVIEW-01 (P2) | « Prévisualiser » un brouillon ouvre une page introuvable. | Ouvert — lot CMS. |
@@ -85,12 +86,12 @@ certificats TLS côté proxy et une vérification DNS automatisée.
 | Pages publiques et design premium | 15 | 8 | 3 modèles premium + 4 historiques, sections partagées ; textes non traduits ; site d'établissement cassé en production avant déploiement de #600. |
 | Modularité multi-établissements | 15 | 6 | Modèle par type d'établissement ; pas de modules publics par cycle ni par abonnement. |
 | Annuaires et recherche | 10 | 5 | Annuaire des établissements filtré côté serveur (région, préfecture, ville, type, nom) ; offre et implantations par établissement ; pas d'annuaire national des formations ni des enseignants. |
-| CMS et constructeur de pages | 15 | 6 | Pages libres, sections, ordre, publication ; perte de contenu et routes publiques corrigées en dev (PAGES-WIPE-01, PAGES-RLS-01) ; aperçu de brouillon et modèles de page sans effet ; historique non comptabilisé avant fusion de CMS-1a ; ni relecture. |
+| CMS et constructeur de pages | 15 | 7 | Pages libres, sections, ordre, publication ; perte de contenu et routes publiques corrigées en dev (PAGES-WIPE-01, PAGES-RLS-01) ; aperçu de brouillon et modèles de page sans effet ; historique et restauration (CMS-1a), sans écran ; ni relecture. |
 | Admissions et parcours visiteurs | 10 | 7 | Candidature, statut, réinscription, contact, protections anti-spam. |
 | Sécurité et isolation multi-tenant | 15 | 11 | Isolation testée sous rôle restreint ; domaines personnalisés à construire. |
 | SEO, accessibilité et performance | 10 | 2 | `robots.txt`, métadonnées partielles ; adresse canonique et zoom corrigés en dev ; pas de sitemap ni de mesure Lighthouse. |
 | Tests, qualité et déploiement | 10 | 6 | Tests unitaires et PostgreSQL des routes publiques ; aucun parcours E2E du constructeur de pages en CI. |
-| **Total** | **100** | **≈ 51** | Objectif 99/100 non atteint. |
+| **Total** | **100** | **≈ 52** | Objectif 99/100 non atteint. |
 
 ## 6. Feuille de route proposée (chaque lot : plan validé, PR, CI verte)
 
@@ -155,8 +156,8 @@ version en ligne. La suppression d'une page emporterait son historique : propose
 
 | PR | Contenu | Migration |
 |---|---|---|
-| CMS-1a (codé, à fusionner) | Table, capture automatique de la version précédente à chaque `PUT` qui change le contenu (même transaction), liste et restauration **vers un brouillon**. Le contrat `PUT` est inchangé. Sans écran. | Oui |
-| CMS-1b | Brouillon : `GET/PUT /public-pages/{id}/draft/`, publication `POST /{id}/publish/`. Verrou optimiste : publier sur une version périmée renvoie 409. | Non |
+| CMS-1a (fusionné, #623 et #624) | Table, capture automatique de la version précédente à chaque `PUT` qui change le contenu (même transaction), liste et restauration **vers un brouillon**. Le contrat `PUT` est inchangé. Sans écran. | Oui |
+| CMS-1b (codé, à fusionner) | Brouillon : `GET/PUT /public-pages/{id}/draft/`, publication `POST /{id}/publish/`. Verrou optimiste : publier sur une version périmée renvoie 409. | Non |
 | CMS-1c | Aperçu privé authentifié dans l'administration, rendu par `PublicPageView`, `noindex`. Ni lien public ni jeton d'URL. | Non |
 | CMS-1d | Relecture : soumettre, demander des corrections, valider, publier, archiver ; journal d'audit. | Non |
 

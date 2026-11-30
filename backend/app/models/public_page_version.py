@@ -6,6 +6,7 @@ from app.models.base import Base, GUID, TenantMixin, TimestampMixin, UUIDMixin
 
 VERSION_DRAFT = "DRAFT"
 VERSION_ARCHIVED = "ARCHIVED"
+VERSION_PUBLISHED = "PUBLISHED"
 
 
 class PublicPageVersion(Base, UUIDMixin, TimestampMixin, TenantMixin):

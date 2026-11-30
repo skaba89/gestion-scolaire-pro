@@ -142,6 +142,29 @@ class PublicPageUpdate(BaseModel):
         return v
 
 
+class PublicPageDraftUpdate(PublicPageUpdate):
+    """Brouillon : champs modifiés et révision lue (absente pour créer le brouillon)."""
+    title: Optional[str] = Field(default=None, max_length=200)
+    slug: Optional[str] = Field(default=None, max_length=200)
+    template: Optional[str] = Field(default=None, max_length=50)
+    meta_title: Optional[str] = Field(default=None, max_length=200)
+    nav_label: Optional[str] = Field(default=None, max_length=100)
+    revision: Optional[str] = None
+
+    @field_validator("title", "slug", "page_type", "show_in_nav", "content")
+    @classmethod
+    def required_when_sent(cls, v):
+        # Valeur absente : champ inchangé (validateur non appelé). Envoyée : jamais vide.
+        if v is None or (isinstance(v, str) and not v.strip()):
+            raise ValueError("Ce champ ne peut pas être vide")
+        return v
+
+
+class PublicPagePublish(BaseModel):
+    revision: str
+    replace_newer: bool = False
+
+
 class PageReorderItem(BaseModel):
     """Single item in a reorder request."""
     page_id: UUID
@@ -219,6 +242,11 @@ class PublicPageVersionItem(BaseModel):
 
 class PublicPageVersionResponse(PublicPageVersionItem):
     snapshot: Dict[str, Any]
+
+
+class PublicPageDraftResponse(PublicPageVersionResponse):
+    revision: str
+    is_stale: bool
 
 
 class PublicPagePublicResponse(BaseModel):

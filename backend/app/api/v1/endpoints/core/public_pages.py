@@ -26,6 +26,9 @@ from app.schemas.public_pages import (
     PublicPageResponse,
     PublicPageListItem,
     PublicPagePublicResponse,
+    PublicPageDraftResponse,
+    PublicPageDraftUpdate,
+    PublicPagePublish,
     PublicPageVersionItem,
     PublicPageVersionResponse,
     PublicPageNavResponse,
@@ -40,7 +43,17 @@ from app.models.public_page_version import PublicPageVersion
 from app.models.public_form_submission import PublicFormSubmission
 from app.models.public_form_reply import REPLY_FAILED, REPLY_SENT, PublicFormReply
 from app.models.tenant import Tenant
-from app.services.public_page_versions import keep_previous_version, lock_page, restore_to_draft
+from app.services.public_page_versions import (
+    SNAPSHOT_FIELDS,
+    current_draft,
+    is_stale,
+    keep_previous_version,
+    lock_page,
+    publish_draft,
+    restore_to_draft,
+    revision_of,
+    save_draft,
+)
 
 
 def _hash_ip(ip: str, tenant_slug: str) -> str:
@@ -77,6 +90,10 @@ def _require_admin_or_director(current_user: dict):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Accès réservé aux TENANT_ADMIN ou DIRECTOR",
         )
+
+
+def _may_publish(current_user: dict) -> bool:
+    return any(r in ("TENANT_ADMIN", "DIRECTOR", "SUPER_ADMIN") for r in current_user.get("roles", []))
 
 
 def _require_staff_min(current_user: dict):
@@ -153,7 +170,8 @@ async def create_public_page(
             template=page_in.template or "default",
             primary_color=page_in.primary_color,
             secondary_color=page_in.secondary_color,
-            is_published=page_in.is_published,
+            # PAGES-PUBLISH-01 (D1) : le personnel crée uniquement des brouillons.
+            is_published=page_in.is_published and _may_publish(current_user),
             sort_order=page_in.sort_order,
             meta_title=page_in.meta_title,
             meta_description=page_in.meta_description,
@@ -655,6 +673,106 @@ def restore_page_version(
     db.commit()
     draft, author_name = _page_version_or_404(db, tenant_id, page_id, draft.id)
     return {**_version_item(draft, author_name), "snapshot": draft.snapshot}
+
+
+def _draft_response(db: Session, tenant_id, page_id, draft_id) -> dict:
+    draft, author_name = _page_version_or_404(db, tenant_id, page_id, draft_id)
+    return {**_version_item(draft, author_name), "snapshot": draft.snapshot,
+            "revision": revision_of(draft.snapshot), "is_stale": is_stale(db, draft)}
+
+
+def _locked_page_or_404(db: Session, page_id, tenant_id) -> PublicPage:
+    page = lock_page(db, page_id, tenant_id)
+    if not page:
+        raise HTTPException(status_code=404, detail="Page non trouvée")
+    return page
+
+
+@admin_router.get("/{page_id}/draft/", response_model=PublicPageDraftResponse)
+def get_page_draft(
+    request: Request,
+    page_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Brouillon en cours (mêmes droits que la lecture d'une page) ; 404 s'il n'y en a pas."""
+    _require_staff_min(current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    draft = current_draft(db, page_id, tenant_id)
+    if not draft:
+        raise HTTPException(status_code=404, detail="Aucun brouillon pour cette page")
+    return _draft_response(db, tenant_id, page_id, draft.id)
+
+
+# Fonctions synchrones (PAGES-LOCK-01) : elles attendent un verrou de ligne hors de la boucle.
+@admin_router.put("/{page_id}/draft/", response_model=PublicPageDraftResponse)
+def save_page_draft(
+    request: Request,
+    page_id: UUID,
+    draft_in: PublicPageDraftUpdate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Crée ou met à jour le brouillon. La page en ligne n'est pas modifiée ; 409 si un autre
+    enregistrement a eu lieu depuis la révision lue."""
+    _require_admin_or_director(current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    page = _locked_page_or_404(db, page_id, tenant_id)
+    draft = current_draft(db, page_id, tenant_id)
+    if draft_in.revision != (revision_of(draft.snapshot) if draft else None):
+        raise HTTPException(status_code=409, detail="Le brouillon a changé entre-temps ; rechargez avant de continuer")
+    sent = draft_in.model_dump(exclude_unset=True)
+    changes = {field: sent[field] for field in SNAPSHOT_FIELDS if field in sent}
+    draft = save_draft(db, page, draft, changes, current_user.get("id"))
+    log_audit(
+        db,
+        user_id=current_user.get("id"),
+        tenant_id=tenant_id,
+        action="SAVE_PUBLIC_PAGE_DRAFT",
+        resource_type="PUBLIC_PAGE",
+        resource_id=page.id,
+        details={"draft_number": draft.number, "updated_fields": list(changes)},
+    )
+    draft_id = draft.id
+    db.commit()
+    return _draft_response(db, tenant_id, page_id, draft_id)
+
+
+@admin_router.post("/{page_id}/publish/", response_model=PublicPageResponse)
+def publish_page_draft(
+    request: Request,
+    page_id: UUID,
+    publish_in: PublicPagePublish,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Met le brouillon en ligne. 409 si le brouillon ou la page en ligne a changé ; pour la page,
+    ``replace_newer`` confirme le remplacement (la version remplacée reste dans l'historique)."""
+    _require_admin_or_director(current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    page = _locked_page_or_404(db, page_id, tenant_id)
+    draft = current_draft(db, page_id, tenant_id)
+    if not draft or publish_in.revision != revision_of(draft.snapshot):
+        raise HTTPException(status_code=409, detail="Le brouillon a changé entre-temps ; rechargez avant de continuer")
+    if is_stale(db, draft) and not publish_in.replace_newer:
+        raise HTTPException(status_code=409, detail="La page en ligne a changé depuis la création du brouillon")
+    if db.query(PublicPage.id).filter(
+        PublicPage.tenant_id == tenant_id, PublicPage.slug == draft.snapshot.get("slug"), PublicPage.id != page.id,
+    ).first():
+        raise HTTPException(status_code=400, detail="Ce slug est déjà utilisé pour une autre page")
+    publish_draft(db, page, draft, current_user.get("id"))
+    log_audit(
+        db,
+        user_id=current_user.get("id"),
+        tenant_id=tenant_id,
+        action="PUBLISH_PUBLIC_PAGE_DRAFT",
+        resource_type="PUBLIC_PAGE",
+        resource_id=page.id,
+        details={"draft_number": draft.number, "replace_newer": publish_in.replace_newer},
+    )
+    db.commit()
+    db.refresh(page)
+    return page
 
 
 @admin_router.delete("/{page_id}/", status_code=status.HTTP_200_OK)
