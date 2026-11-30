@@ -1623,3 +1623,13 @@ La règle métier de l’auto-pointage reste à valider.
   (sous-lot T3a). Non déployé.** Textes de l'interface seulement : le contenu saisi par chaque
   établissement reste tel quel. Reste : T3b (4 modèles historiques), T4 (pages légales).
 
+- **2026-11-30 — imports CSV sans doublon ni donnée inventée (LOT-01 : IMPORT-DUP-01,
+  IMPORT-DOB-01, IMPORT-LIMIT-01, IMPORT-REPLAY-01, JOB-SCOPE-01). Non déployé.** Réimporter un
+  fichier recréait chaque élève sous un nouveau matricule : la ligne est désormais refusée et
+  expliquée. Sans matricule, un élève de mêmes nom, prénom et date de naissance est refusé (un
+  homonyme s'importe en indiquant un matricule). Une date de naissance absente ou invalide n'est
+  plus remplacée par 2000-01-01, même avec « ignorer les erreurs ». Un import rejoué n'écrit ses
+  lignes qu'une fois ; 5 Mo au plus à la confirmation aussi. Aucune migration ni permission
+  ajoutée. Non vérifié : doublons et dates inventées déjà présents en production. Reste : le
+  texte de l'écran « l'import s'arrête sur la première erreur » est inexact (les lignes en erreur
+  sont ignorées dans tous les cas).

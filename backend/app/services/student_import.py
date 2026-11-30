@@ -21,6 +21,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.schemas.student import StudentCreate
 
 logger = logging.getLogger(__name__)
@@ -158,10 +159,20 @@ def parse_csv_bytes(content: bytes) -> tuple[list[str], list[dict]]:
     semicolons = sample.count(";")
     commas = sample.count(",")
     delim = ";" if semicolons > commas else ","
-    reader = csv.DictReader(io.StringIO(decoded), delimiter=delim)
+    # restval : une ligne plus courte que l'en-tête donne des champs vides, pas None.
+    reader = csv.DictReader(io.StringIO(decoded), delimiter=delim, restval="")
     headers = reader.fieldnames or []
     rows = [dict(r) for r in reader]
     return list(headers), rows
+
+
+def identity_key(first_name: str, last_name: str, dob) -> tuple[str, str, str]:
+    """Identité d'un élève sans matricule (espaces et casse ignorés)."""
+    return (
+        " ".join(first_name.split()).casefold(),
+        " ".join(last_name.split()).casefold(),
+        str(dob)[:10],
+    )
 
 
 def run_student_import(
@@ -175,17 +186,33 @@ def run_student_import(
 ) -> dict:
     """Write every row to the students table. Returns
     {created, skipped, error_rows} — the same shape the endpoint has
-    always returned, now shared with the async job path."""
+    always returned, now shared with the async job path.
+
+    Réimporter un fichier ne crée jamais de doublon (IMPORT-DUP-01) : un
+    matricule déjà pris est refusé, jamais remplacé ; sans matricule, un
+    élève de mêmes nom, prénom et date de naissance est refusé."""
     from app.services.education_modules import require_tenant_module
     require_tenant_module(db, tenant_id, "academics")
     mapping = detect_columns(headers, STUDENT_COLUMN_MAP)
 
-    existing_regs = set(
-        r[0] for r in db.execute(
-            text("SELECT registration_number FROM students WHERE tenant_id = :tid"),
-            {"tid": tenant_id}
-        ).fetchall()
-    )
+    # Un seul import d'élèves à la fois par établissement : sans ce verrou,
+    # deux imports simultanés ne verraient pas leurs lignes respectives.
+    # Libéré à la fin de la transaction.
+    if not settings.is_sqlite:
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext('student_import'), hashtext(:tid))"),
+            {"tid": str(tenant_id)},
+        )
+
+    existing_regs = set()
+    existing_identities = set()
+    for reg_number, first, last, birth in db.execute(
+        text("SELECT registration_number, first_name, last_name, date_of_birth "
+             "FROM students WHERE tenant_id = :tid"),
+        {"tid": tenant_id},
+    ).fetchall():
+        existing_regs.add(reg_number)
+        existing_identities.add(identity_key(first or "", last or "", birth))
 
     created = 0
     skipped = 0
@@ -207,18 +234,29 @@ def run_student_import(
             dob_str = get("date_of_birth")
             dob = parse_date(dob_str) if dob_str else None
             if not dob:
-                if not skip_errors:
-                    error_rows.append({"row": i, "error": f"Date naissance invalide: '{dob_str}'", "data": dict(row)})
-                    skipped += 1
-                    continue
-                dob = date(2000, 1, 1)  # Default fallback
+                # Jamais de date inventée, même avec skip_errors (IMPORT-DOB-01).
+                error_rows.append({"row": i, "error": f"Date naissance invalide: '{dob_str}'", "data": dict(row)})
+                skipped += 1
+                continue
 
             gender = parse_gender(get("gender")) if get("gender") else "OTHER"
             reg = get("registration_number")
-            if not reg or reg in existing_regs:
+            identity = identity_key(first_name, last_name, dob)
+            if reg and reg in existing_regs:
+                skipped += 1
+                error_rows.append({"row": i, "error": f"Matricule déjà utilisé : '{reg}'", "data": dict(row)})
+                continue
+            if not reg:
+                if identity in existing_identities:
+                    skipped += 1
+                    error_rows.append({
+                        "row": i,
+                        "error": "Élève déjà présent (mêmes nom, prénom et date de naissance) : "
+                                 "indiquez un matricule s'il s'agit d'un homonyme",
+                        "data": dict(row),
+                    })
+                    continue
                 reg = generate_registration(existing_regs)
-            else:
-                existing_regs.add(reg)
 
             bad_emails = [
                 f"{label} invalide '{value}' : {reason}"
@@ -301,6 +339,8 @@ def run_student_import(
                 skipped += 1
                 error_rows.append({"row": i, "error": f"Matricule déjà utilisé : '{reg}'", "data": dict(row)})
                 continue
+            existing_regs.add(reg)
+            existing_identities.add(identity)
             created += 1
 
         except Exception as exc:
