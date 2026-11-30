@@ -86,12 +86,12 @@ certificats TLS côté proxy et une vérification DNS automatisée.
 | Pages publiques et design premium | 15 | 8 | 3 modèles premium + 4 historiques, sections partagées ; textes non traduits ; site d'établissement cassé en production avant déploiement de #600. |
 | Modularité multi-établissements | 15 | 6 | Modèle par type d'établissement ; pas de modules publics par cycle ni par abonnement. |
 | Annuaires et recherche | 10 | 5 | Annuaire des établissements filtré côté serveur (région, préfecture, ville, type, nom) ; offre et implantations par établissement ; pas d'annuaire national des formations ni des enseignants. |
-| CMS et constructeur de pages | 15 | 8 | Pages libres, sections, ordre, publication ; perte de contenu et routes publiques corrigées en dev (PAGES-WIPE-01, PAGES-RLS-01) ; aperçu de brouillon et modèles de page sans effet ; historique, restauration, brouillon et publication (CMS-1a, 1b), sans écran fusionné ; ni relecture. |
+| CMS et constructeur de pages | 15 | 9 | Pages libres, sections, ordre, publication ; perte de contenu et routes publiques corrigées en dev (PAGES-WIPE-01, PAGES-RLS-01) ; modèles de page sans effet ; historique, restauration, brouillon et publication (CMS-1a, 1b, 1c), aperçu privé ; ni enregistrement en brouillon depuis l'éditeur, ni relecture. |
 | Admissions et parcours visiteurs | 10 | 7 | Candidature, statut, réinscription, contact, protections anti-spam. |
 | Sécurité et isolation multi-tenant | 15 | 11 | Isolation testée sous rôle restreint ; domaines personnalisés à construire. |
 | SEO, accessibilité et performance | 10 | 2 | `robots.txt`, métadonnées partielles ; adresse canonique et zoom corrigés en dev ; pas de sitemap ni de mesure Lighthouse. |
 | Tests, qualité et déploiement | 10 | 6 | Tests unitaires et PostgreSQL des routes publiques ; aucun parcours E2E du constructeur de pages en CI. |
-| **Total** | **100** | **≈ 53** | Objectif 99/100 non atteint. |
+| **Total** | **100** | **≈ 54** | Objectif 99/100 non atteint. |
 
 ## 6. Feuille de route proposée (chaque lot : plan validé, PR, CI verte)
 
@@ -157,8 +157,8 @@ version en ligne. La suppression d'une page emporterait son historique : propose
 | PR | Contenu | Migration |
 |---|---|---|
 | CMS-1a (fusionné, #623 et #624) | Table, capture automatique de la version précédente à chaque `PUT` qui change le contenu (même transaction), liste et restauration **vers un brouillon**. Le contrat `PUT` est inchangé. Sans écran. | Oui |
-| CMS-1b (fusionné, #625 ; enregistrement en brouillon depuis l'éditeur : à faire) | Brouillon : `GET/PUT /public-pages/{id}/draft/`, publication `POST /{id}/publish/`. Verrou optimiste : publier sur une version périmée renvoie 409. | Non |
-| CMS-1c (codé, à fusionner) | Écran d'historique. Aperçu privé authentifié dans l'administration, rendu par `PublicPageView`, `noindex`. Ni lien public ni jeton d'URL. | Non |
+| CMS-1b (fusionné, #625 ; enregistrement depuis l'éditeur : codé, à fusionner) | Brouillon : `GET/PUT /public-pages/{id}/draft/`, publication `POST /{id}/publish/`. Verrou optimiste : publier sur une version périmée renvoie 409. | Non |
+| CMS-1c (fusionné, #626) | Écran d'historique. Aperçu privé authentifié dans l'administration, rendu par `PublicPageView`, `noindex`. Ni lien public ni jeton d'URL. | Non |
 | CMS-1d | Relecture : soumettre, demander des corrections, valider, publier, archiver ; journal d'audit. | Non |
 
 **Droits** (aucun rôle ni permission nouveaux) :
