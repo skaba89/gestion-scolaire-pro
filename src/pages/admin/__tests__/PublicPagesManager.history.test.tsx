@@ -60,6 +60,7 @@ describe("Pages publiques — aperçu privé et historique", () => {
     responses = {
       "/public-pages/": () => [item("p1", "Présentation", true), item("p2", DRAFT_PAGE, false)],
       "/public-pages/p2/": () => ({ ...item("p2", DRAFT_PAGE, false), ...snapshot(DRAFT_PAGE) }),
+      "/public-pages/p1/": () => ({ ...item("p1", "Présentation", true), ...snapshot("En ligne") }),
       "/public-pages/p1/versions/": () => [version(2, "DRAFT", "Brouillon"), version(1, "ARCHIVED", "Ancienne")],
       "/public-pages/p1/versions/v1/": () => ({ ...version(1, "ARCHIVED", "Ancienne"), snapshot: snapshot("Ancienne") }),
       "/public-pages/p1/draft/": () => ({

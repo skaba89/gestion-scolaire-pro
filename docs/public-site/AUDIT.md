@@ -87,12 +87,12 @@ certificats TLS côté proxy et une vérification DNS automatisée.
 | Pages publiques et design premium | 15 | 8 | 3 modèles premium + 4 historiques, sections partagées ; textes non traduits ; site d'établissement cassé en production avant déploiement de #600. |
 | Modularité multi-établissements | 15 | 6 | Modèle par type d'établissement ; pas de modules publics par cycle ni par abonnement. |
 | Annuaires et recherche | 10 | 5 | Annuaire des établissements filtré côté serveur (région, préfecture, ville, type, nom) ; offre et implantations par établissement ; pas d'annuaire national des formations ni des enseignants. |
-| CMS et constructeur de pages | 15 | 11 | Pages libres, sections, ordre, publication ; perte de contenu et routes publiques corrigées en dev (PAGES-WIPE-01, PAGES-RLS-01) ; modèles de page sans effet ; historique, restauration, brouillon et publication (CMS-1a, 1b, 1c), aperçu privé, éditeur de brouillon, archivage ; relecture fusionnée côté API, sans écran. |
+| CMS et constructeur de pages | 15 | 12 | Pages libres, sections, ordre, publication ; perte de contenu et routes publiques corrigées en dev (PAGES-WIPE-01, PAGES-RLS-01) ; modèles de page sans effet ; historique, restauration, brouillon et publication (CMS-1a, 1b, 1c), aperçu privé, éditeur de brouillon, archivage ; relecture (désactivée par défaut, sans notification). |
 | Admissions et parcours visiteurs | 10 | 7 | Candidature, statut, réinscription, contact, protections anti-spam. |
 | Sécurité et isolation multi-tenant | 15 | 11 | Isolation testée sous rôle restreint ; domaines personnalisés à construire. |
 | SEO, accessibilité et performance | 10 | 2 | `robots.txt`, métadonnées partielles ; adresse canonique et zoom corrigés en dev ; pas de sitemap ni de mesure Lighthouse. |
 | Tests, qualité et déploiement | 10 | 6 | Tests unitaires et PostgreSQL des routes publiques ; aucun parcours E2E du constructeur de pages en CI. |
-| **Total** | **100** | **≈ 56** | Objectif 99/100 non atteint. |
+| **Total** | **100** | **≈ 57** | Objectif 99/100 non atteint. |
 
 ## 6. Feuille de route proposée (chaque lot : plan validé, PR, CI verte)
 
@@ -163,7 +163,7 @@ version en ligne. La suppression d'une page emporterait son historique : propose
 | CMS-1d | Relecture : soumettre, demander des corrections, valider, publier, archiver ; journal d'audit. | Non |
 
 CMS-1d est livré en deux lots. **Archivage** (fusionné, #628) : colonne additive `archived_at`
-(migration `20261130_0002`, non prévue au plan initial). **Relecture** : API fusionnée (#629) ; écran codé, à fusionner. Réglage
+(migration `20261130_0002`, non prévue au plan initial). **Relecture** : API fusionnée (#629) ; écran fusionné (#630) ; différences avant validation codées, à fusionner. Réglage
 `settings.publicPages.editorialWorkflow`, hors de `settings.landing` qui est publié par le profil public. L'effacement définitif
 d'une page (demande RGPD) n'a plus de route : procédure à décider.
 

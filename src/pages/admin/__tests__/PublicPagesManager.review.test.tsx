@@ -29,6 +29,8 @@ const SETTING = "/public-pages/editorial-workflow/";
 let status: string;
 let note: string | null;
 let enabled: boolean;
+let live: boolean;
+let draftSlug: string;
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -49,17 +51,19 @@ describe("Pages publiques — relecture", () => {
   beforeEach(() => {
     [apiGet, apiPost, apiPut, toastError].forEach((m) => m.mockReset());
     auth.roles = ["DIRECTOR"];
-    [status, note, enabled] = ["DRAFT", null, true];
+    [status, note, enabled, live, draftSlug] = ["DRAFT", null, true, true, "presentation"];
     const version = () => ({ id: "v2", number: 2, status, title: "Brouillon en cours", author_name: "Ana", created_at: item.created_at });
     apiGet.mockImplementation(async (url: string) => {
       const data: Record<string, unknown> = {
         "/public-pages/": [item],
+        "/public-pages/p1/": live && { ...item, content: [{ type: "text", title: "Contenu en ligne" }], meta_title: "SEO" },
         "/public-pages/p1/versions/": [version()],
         [DRAFT_URL]: {
-          ...version(), snapshot: { title: "Brouillon en cours", content: [{ type: "text", title: "Contenu relu" }] },
+          ...version(), snapshot: { title: "Brouillon en cours", slug: draftSlug, meta_title: "SEO", content: [{ type: "text", title: "Contenu relu" }] },
           revision: "r2", is_stale: false, note },
         [SETTING]: { enabled },
       };
+      if (!data[url]) throw { response: { status: 500 } };
       return { data: data[url] };
     });
     apiPost.mockResolvedValue({ data: {} });
@@ -80,6 +84,33 @@ describe("Pages publiques — relecture", () => {
     expect(await screen.findByText("section : Contenu relu")).toBeInTheDocument();
     await click("publicPages.approve");
     await waitFor(() => expect(apiPost).toHaveBeenCalledWith(`${DRAFT_URL}approve/`, { revision: "r2" }));
+  });
+
+  it("montre les changements que l'aperçu ne montre pas, avant de valider", async () => {
+    [status, draftSlug] = ["IN_REVIEW", "nouvelle-adresse"];
+    await history();
+    await click("publicPages.review");
+    const changes = await screen.findByRole("region", { name: "publicPages.changesTitle" });
+    expect(within(changes).getByText("publicPages.changeAddress")).toBeInTheDocument();
+    expect(within(changes).getByText("nouvelle-adresse")).toBeInTheDocument();
+    expect(within(changes).getByText("publicPages.changeSections")).toBeInTheDocument();
+    expect(within(changes).queryByText("publicPages.metaTitle")).not.toBeInTheDocument();
+  });
+
+  it("montre aussi les changements avant de publier", async () => {
+    [status, draftSlug] = ["APPROVED", "nouvelle-adresse"];
+    await history();
+    await click("publicPages.publishDraft");
+    const changes = await screen.findByRole("region", { name: "publicPages.changesTitle" });
+    expect(within(changes).getByText("nouvelle-adresse")).toBeInTheDocument();
+  });
+
+  it("ne propose pas de valider si la page en ligne ne peut pas être comparée", async () => {
+    [status, live] = ["IN_REVIEW", false];
+    await history();
+    await click("publicPages.review");
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("publicPages.reviewError"));
+    expect(button("publicPages.approve")).not.toBeInTheDocument();
   });
 
   it("explique pourquoi la dernière personne à modifier ne peut pas valider", async () => {
