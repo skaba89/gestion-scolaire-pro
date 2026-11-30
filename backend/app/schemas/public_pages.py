@@ -197,6 +197,7 @@ class PublicPageResponse(BaseModel):
     nav_label: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+    archived_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -227,6 +228,11 @@ class PublicPageListItem(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PublicPageAdminListItem(PublicPageListItem):
+    """Liste de l'administration ; les listes publiques n'exposent pas l'archivage."""
+    archived_at: Optional[datetime] = None
 
 
 class PublicPageVersionItem(BaseModel):

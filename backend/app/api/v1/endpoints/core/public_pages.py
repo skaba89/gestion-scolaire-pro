@@ -24,6 +24,7 @@ from app.schemas.public_pages import (
     PublicPageCreate,
     PublicPageUpdate,
     PublicPageResponse,
+    PublicPageAdminListItem,
     PublicPageListItem,
     PublicPagePublicResponse,
     PublicPageDraftResponse,
@@ -130,6 +131,30 @@ def _get_tenant_id(request: Request, current_user: dict, db: Session) -> UUID:
         )
 
 
+def _locked_page_or_404(db: Session, page_id, tenant_id) -> PublicPage:
+    page = lock_page(db, page_id, tenant_id)
+    if not page:
+        raise HTTPException(status_code=404, detail="Page non trouvée")
+    return page
+
+
+def _editable_page(db: Session, page_id, tenant_id) -> PublicPage:
+    """Page verrouillée et modifiable : une page archivée se remet d'abord en service."""
+    page = _locked_page_or_404(db, page_id, tenant_id)
+    if page.archived_at is not None:
+        raise HTTPException(status_code=409, detail="Cette page est archivée")
+    return page
+
+
+def _address_taken(db: Session, tenant_id, slug, page_id=None) -> bool:
+    """Adresse déjà utilisée par une autre page active de l'établissement."""
+    query = db.query(PublicPage.id).filter(
+        PublicPage.tenant_id == tenant_id, PublicPage.slug == slug, PublicPage.archived_at.is_(None))
+    if page_id is not None:
+        query = query.filter(PublicPage.id != page_id)
+    return query.first() is not None
+
+
 # ─── Admin router (requires auth) ─────────────────────────────────────
 
 admin_router = APIRouter()
@@ -151,11 +176,7 @@ async def create_public_page(
 
     try:
         # Check slug uniqueness within tenant
-        existing = db.query(PublicPage).filter(
-            PublicPage.tenant_id == tenant_id,
-            PublicPage.slug == page_in.slug,
-        ).first()
-        if existing:
+        if _address_taken(db, tenant_id, page_in.slug):
             raise HTTPException(
                 status_code=400,
                 detail="Ce slug est déjà utilisé pour une page de ce tenant",
@@ -209,11 +230,12 @@ async def create_public_page(
         )
 
 
-@admin_router.get("/", response_model=List[PublicPageListItem])
+@admin_router.get("/", response_model=List[PublicPageAdminListItem])
 async def list_public_pages(
     request: Request,
     page_type: str | None = None,
     is_published: bool | None = None,
+    archived: bool = False,
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
@@ -225,7 +247,10 @@ async def list_public_pages(
     _require_staff_min(current_user)
     tenant_id = _get_tenant_id(request, current_user, db)
 
-    query = db.query(PublicPage).filter(PublicPage.tenant_id == tenant_id)
+    query = db.query(PublicPage).filter(
+        PublicPage.tenant_id == tenant_id,
+        PublicPage.archived_at.isnot(None) if archived else PublicPage.archived_at.is_(None),
+    )
 
     if page_type:
         query = query.filter(PublicPage.page_type == page_type.upper())
@@ -526,9 +551,7 @@ def update_public_page(
     _require_admin_or_director(current_user)
     tenant_id = _get_tenant_id(request, current_user, db)
 
-    page = lock_page(db, page_id, tenant_id)
-    if not page:
-        raise HTTPException(status_code=404, detail="Page non trouvée")
+    page = _editable_page(db, page_id, tenant_id)
 
     try:
         # Build update dict from non-None fields
@@ -537,12 +560,7 @@ def update_public_page(
         # Check slug uniqueness if slug is being changed
         new_slug = update_data.get("slug")
         if new_slug and new_slug != page.slug:
-            existing = db.query(PublicPage).filter(
-                PublicPage.tenant_id == tenant_id,
-                PublicPage.slug == new_slug,
-                PublicPage.id != page_id,
-            ).first()
-            if existing:
+            if _address_taken(db, tenant_id, new_slug, page_id):
                 raise HTTPException(
                     status_code=400,
                     detail="Ce slug est déjà utilisé pour une autre page",
@@ -656,9 +674,7 @@ def restore_page_version(
     """Copie une version dans un brouillon. La page en ligne n'est pas modifiée."""
     _require_admin_or_director(current_user)
     tenant_id = _get_tenant_id(request, current_user, db)
-    page = lock_page(db, page_id, tenant_id)
-    if not page:
-        raise HTTPException(status_code=404, detail="Page non trouvée")
+    page = _editable_page(db, page_id, tenant_id)
     version, _ = _page_version_or_404(db, tenant_id, page_id, version_id)
     draft = restore_to_draft(db, page, version, current_user.get("id"))
     log_audit(
@@ -679,13 +695,6 @@ def _draft_response(db: Session, tenant_id, page_id, draft_id) -> dict:
     draft, author_name = _page_version_or_404(db, tenant_id, page_id, draft_id)
     return {**_version_item(draft, author_name), "snapshot": draft.snapshot,
             "revision": revision_of(draft.snapshot), "is_stale": is_stale(db, draft)}
-
-
-def _locked_page_or_404(db: Session, page_id, tenant_id) -> PublicPage:
-    page = lock_page(db, page_id, tenant_id)
-    if not page:
-        raise HTTPException(status_code=404, detail="Page non trouvée")
-    return page
 
 
 @admin_router.get("/{page_id}/draft/", response_model=PublicPageDraftResponse)
@@ -717,7 +726,7 @@ def save_page_draft(
     enregistrement a eu lieu depuis la révision lue."""
     _require_admin_or_director(current_user)
     tenant_id = _get_tenant_id(request, current_user, db)
-    page = _locked_page_or_404(db, page_id, tenant_id)
+    page = _editable_page(db, page_id, tenant_id)
     draft = current_draft(db, page_id, tenant_id)
     if draft_in.revision != (revision_of(draft.snapshot) if draft else None):
         raise HTTPException(status_code=409, detail="Le brouillon a changé entre-temps ; rechargez avant de continuer")
@@ -750,15 +759,13 @@ def publish_page_draft(
     ``replace_newer`` confirme le remplacement (la version remplacée reste dans l'historique)."""
     _require_admin_or_director(current_user)
     tenant_id = _get_tenant_id(request, current_user, db)
-    page = _locked_page_or_404(db, page_id, tenant_id)
+    page = _editable_page(db, page_id, tenant_id)
     draft = current_draft(db, page_id, tenant_id)
     if not draft or publish_in.revision != revision_of(draft.snapshot):
         raise HTTPException(status_code=409, detail="Le brouillon a changé entre-temps ; rechargez avant de continuer")
     if is_stale(db, draft) and not publish_in.replace_newer:
         raise HTTPException(status_code=409, detail="La page en ligne a changé depuis la création du brouillon")
-    if db.query(PublicPage.id).filter(
-        PublicPage.tenant_id == tenant_id, PublicPage.slug == draft.snapshot.get("slug"), PublicPage.id != page.id,
-    ).first():
+    if _address_taken(db, tenant_id, draft.snapshot.get("slug"), page.id):
         raise HTTPException(status_code=400, detail="Ce slug est déjà utilisé pour une autre page")
     publish_draft(db, page, draft, current_user.get("id"))
     log_audit(
@@ -783,35 +790,62 @@ def delete_public_page(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    Delete a public page.
+    Archive une page (CMS-1d, D4) : dépubliée et retirée des listes ; contenu, historique et messages
+    sont conservés. Même route et mêmes droits que la suppression remplacée.
     Requires TENANT_ADMIN or DIRECTOR role.
     """
     _require_admin_or_director(current_user)
     tenant_id = _get_tenant_id(request, current_user, db)
 
-    page = db.query(PublicPage).filter(
-        PublicPage.id == page_id,
-        PublicPage.tenant_id == tenant_id,
-    ).first()
-    if not page:
-        raise HTTPException(status_code=404, detail="Page non trouvée")
-
-    page_title = page.title
+    page = _locked_page_or_404(db, page_id, tenant_id)
+    if page.archived_at is not None:
+        return {"detail": "Page archivée"}
+    page.archived_at = datetime.now()
+    page.is_published = False
 
     log_audit(
         db,
         user_id=current_user.get("id"),
         tenant_id=tenant_id,
-        action="DELETE_PUBLIC_PAGE",
+        action="ARCHIVE_PUBLIC_PAGE",
         resource_type="PUBLIC_PAGE",
         resource_id=page.id,
-        details={"title": page_title, "slug": page.slug},
+        details={"title": page.title, "slug": page.slug},
     )
 
-    db.delete(page)
     db.commit()
 
-    return {"detail": "Page supprimée avec succès"}
+    return {"detail": "Page archivée"}
+
+
+@admin_router.post("/{page_id}/unarchive/", response_model=PublicPageResponse)
+def unarchive_public_page(
+    request: Request,
+    page_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Remet une page archivée en service, non publiée ; 409 si son adresse est reprise."""
+    _require_admin_or_director(current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    page = _locked_page_or_404(db, page_id, tenant_id)
+    if page.archived_at is None:
+        return page
+    if _address_taken(db, tenant_id, page.slug, page.id):
+        raise HTTPException(status_code=409, detail="L'adresse de cette page est utilisée par une autre page")
+    page.archived_at = None
+    log_audit(
+        db,
+        user_id=current_user.get("id"),
+        tenant_id=tenant_id,
+        action="UNARCHIVE_PUBLIC_PAGE",
+        resource_type="PUBLIC_PAGE",
+        resource_id=page.id,
+        details={"title": page.title, "slug": page.slug},
+    )
+    db.commit()
+    db.refresh(page)
+    return page
 
 
 @admin_router.post("/reorder/", status_code=status.HTTP_200_OK)
