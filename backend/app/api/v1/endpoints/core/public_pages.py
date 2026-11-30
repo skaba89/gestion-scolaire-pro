@@ -18,7 +18,7 @@ from app.core.client_ip import get_client_ip
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permission
-from app.core.tenant_resolution import resolve_current_tenant_id
+from app.core.tenant_resolution import enter_tenant_context_or_404, resolve_current_tenant_id
 from app.utils.audit import log_audit
 from app.schemas.public_pages import (
     PublicPageCreate,
@@ -667,6 +667,10 @@ async def reorder_public_pages(
 
 public_router = APIRouter()
 
+# PAGES-RLS-01 : ces routes sont exemptées du TenantMiddleware (aucun jeton). Chacune pose elle-même
+# le contexte RLS de l'établissement ACTIF trouvé par son identifiant ; sans lui, le rôle d'exécution
+# restreint ne voit aucune ligne.
+
 # Read-only public browsing routes below — see the matching comment on
 # app/api/v1/endpoints/core/tenants.py::public_browsing_limiter for why
 # these carry a much higher ceiling than the app-wide 100/minute default
@@ -693,6 +697,7 @@ async def list_published_pages_public(
     ).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Établissement non trouvé")
+    enter_tenant_context_or_404(db, tenant.id)
 
     pages = (
         db.query(PublicPage)
@@ -723,6 +728,7 @@ async def list_nav_pages_public(
     ).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Établissement non trouvé")
+    enter_tenant_context_or_404(db, tenant.id)
 
     pages = (
         db.query(PublicPage)
@@ -755,6 +761,7 @@ async def get_published_page_public(
     ).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Établissement non trouvé")
+    enter_tenant_context_or_404(db, tenant.id)
 
     page = db.query(PublicPage).filter(
         PublicPage.tenant_id == tenant.id,
@@ -807,6 +814,7 @@ async def submit_public_form(
     ).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Établissement non trouvé")
+    enter_tenant_context_or_404(db, tenant.id)
 
     if body.page_id:
         page_exists = db.query(PublicPage.id).filter(
