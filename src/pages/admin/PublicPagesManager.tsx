@@ -1259,11 +1259,6 @@ function SortablePageRow({
         <div className="flex items-center gap-2">
           <div>
             <div className="font-medium">{page.title}</div>
-            {page.meta_title && (
-              <div className="text-xs text-muted-foreground truncate max-w-[220px]">
-                SEO: {page.meta_title}
-              </div>
-            )}
           </div>
         </div>
       </TableCell>
