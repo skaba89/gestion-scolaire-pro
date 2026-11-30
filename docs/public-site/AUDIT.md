@@ -67,8 +67,8 @@ Données publiques : `GET /tenants/public/` (annuaire), `GET /tenants/public/{sl
 | PAGES-CSV-01 (P2) | Export CSV des messages : un visiteur peut y placer une formule exécutée par le tableur. | Corrigé en dev (`test_public_form_csv_injection.py`), non déployé. Reste : autres exports CSV à auditer. |
 | PAGES-PREVIEW-01 (P2) | « Prévisualiser » un brouillon ouvre une page introuvable. | Ouvert — lot CMS. |
 | PAGES-TEMPLATE-01 (P2) | Le choix « Moderne / Classique / Minimal » d'une page n'a aucun effet à l'affichage. | Ouvert — à brancher ou retirer. |
-| SEO-CANONICAL-01 (P1) | `index.html` déclare l'accueil de la plateforme comme adresse canonique de **toutes** les pages : les sites d'établissement risquent de ne pas être indexés. | Ouvert — lot SEO. |
-| A11Y-ZOOM-01 (P2) | `user-scalable=no` empêche d'agrandir la page. | Ouvert. |
+| SEO-CANONICAL-01 (P1) | `index.html` déclare l'accueil de la plateforme comme adresse canonique de **toutes** les pages : les sites d'établissement risquent de ne pas être indexés. | Corrigé en dev (`TenantHead.seo.test.tsx`), non déployé. Reste : `/ecole/x` et `/x` ont chacune leur adresse canonique ; rien sans JavaScript. |
+| A11Y-ZOOM-01 (P2) | `user-scalable=no` empêche d'agrandir la page. | Corrigé en dev (`TenantHead.seo.test.tsx`), non déployé. |
 | E2E-PAGES-01 (P2) | `public-pages-journey.spec.ts` n'est lancé par aucune configuration de CI, et appelle une route PATCH qui n'existe pas. | Ouvert. |
 
 **Domaines personnalisés — à faire (lot dédié).** `tenant_domains` (unicité, jeton DNS,
