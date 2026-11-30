@@ -5,8 +5,12 @@ from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, Strin
 from app.models.base import Base, GUID, TenantMixin, TimestampMixin, UUIDMixin
 
 VERSION_DRAFT = "DRAFT"
+VERSION_IN_REVIEW = "IN_REVIEW"
+VERSION_APPROVED = "APPROVED"
 VERSION_ARCHIVED = "ARCHIVED"
 VERSION_PUBLISHED = "PUBLISHED"
+# Travail en cours : une seule version de ce type par page (garantie par le verrou de la page).
+ACTIVE_STATUSES = (VERSION_DRAFT, VERSION_IN_REVIEW, VERSION_APPROVED)
 
 
 class PublicPageVersion(Base, UUIDMixin, TimestampMixin, TenantMixin):

@@ -1541,6 +1541,14 @@ Archivage des pages publiques (CMS-1d, D4, 2026-11-30) : `DELETE /public-pages/{
 supprimer ; `POST /public-pages/{id}/unarchive/` remet en service. Tous deux réservés à l'administration et
 à la direction (inchangé). Tests : `backend/tests/test_public_page_archive.py`.
 
+Relecture des pages publiques (CMS-1d, 2026-11-30), **désactivée par défaut** :
+`PUT /public-pages/editorial-workflow/` est réservé à l'administration (pas à la direction). Activée, elle
+**réduit** les droits : ni modification directe du contenu, ni mise en ligne sans brouillon validé, et la
+dernière personne à avoir modifié un brouillon ne peut pas le valider. `POST …/draft/submit/`,
+`…/request-changes/` et `…/approve/` : administration et direction. Aucune permission nouvelle.
+Les routes génériques de réglages (`settings:write`) ignorent ce réglage.
+Tests : `backend/tests/test_public_page_review.py`.
+
 ### Ressources humaines et comptes limités à des cycles (décision 2026-11-25, option A)
 
 Les routes `/hr/*` (employés, contrats, congés, bulletins de paie, numéro d'employé) restent **DENY**
