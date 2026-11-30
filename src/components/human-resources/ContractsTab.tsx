@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 import { useHumanResources } from "@/hooks/useHumanResources";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -17,7 +16,7 @@ export function ContractsTab() {
     const { can } = usePermissions();
     const canWrite = can("hr_contracts:write");
     const { tenant } = useTenant();
-    const { useContracts, useCreateContract, useUpdateContract, useDeleteContract, useEmployees } = useHumanResources();
+    const { useContracts, useCreateContract, useUpdateContract, useEmployees } = useHumanResources();
 
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -31,10 +30,8 @@ export function ContractsTab() {
 
     const createContractMutation = useCreateContract();
     const updateContractMutation = useUpdateContract();
-    const deleteContractMutation = useDeleteContract();
 
     const [isContractDialogOpen, setIsContractDialogOpen] = useState(false);
-    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
 
     const currency = useCurrency().currencyCode;
@@ -49,11 +46,6 @@ export function ContractsTab() {
         setIsContractDialogOpen(true);
     };
 
-    const handleOpenDelete = (contract: Contract) => {
-        setSelectedContract(contract);
-        setIsDeleteDialogOpen(true);
-    };
-
     const handleFormSubmit = (data: any) => {
         if (selectedContract) {
             updateContractMutation.mutate({ id: selectedContract.id, ...data }, {
@@ -62,17 +54,6 @@ export function ContractsTab() {
         } else {
             createContractMutation.mutate(data, {
                 onSuccess: () => setIsContractDialogOpen(false)
-            });
-        }
-    };
-
-    const handleDelete = () => {
-        if (selectedContract) {
-            deleteContractMutation.mutate(selectedContract.id, {
-                onSuccess: () => {
-                    setIsDeleteDialogOpen(false);
-                    setSelectedContract(null);
-                }
             });
         }
     };
@@ -160,7 +141,6 @@ export function ContractsTab() {
                         onPageSizeChange={setPageSize}
                         currency={currency}
                         onEdit={canWrite ? handleOpenEdit : undefined}
-                        onDelete={canWrite ? handleOpenDelete : undefined}
                     />
                 )}
             </CardContent>
@@ -174,22 +154,6 @@ export function ContractsTab() {
                 currency={currency}
             />
 
-            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Êtes-vous sûr ?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Cette action est irréversible. Le contrat sera définitivement supprimé.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Annuler</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700">
-                            Supprimer
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
         </Card>
     );
 }

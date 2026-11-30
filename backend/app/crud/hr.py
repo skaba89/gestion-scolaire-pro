@@ -91,6 +91,10 @@ def delete_employee(db: Session, employee_id: UUID, tenant_id: UUID, audit=None)
     db.commit()
     return True
 
+class ProtectedHRRecord(Exception):
+    """Contrat ou bulletin finalisé : conservé, jamais supprimé (HR-RETENTION-01)."""
+
+
 # --- Contract ---
 def get_contracts(db: Session, tenant_id: UUID) -> List[Contract]:
     return (
@@ -142,14 +146,10 @@ def update_contract(db: Session, contract_id: UUID, obj_in: ContractUpdate, tena
     db.refresh(db_obj)
     return db_obj
 
-def delete_contract(db: Session, contract_id: UUID, tenant_id: UUID, audit=None) -> bool:
-    db_obj = get_contract(db, contract_id, tenant_id)
-    if not db_obj:
+def delete_contract(db: Session, contract_id: UUID, tenant_id: UUID) -> bool:
+    if not get_contract(db, contract_id, tenant_id):
         return False
-    db.delete(db_obj)
-    _audited(db, db_obj, audit)
-    db.commit()
-    return True
+    raise ProtectedHRRecord("Contracts are retained; end them instead")
 
 # --- Leave Request ---
 def get_leave_requests(db: Session, tenant_id: UUID) -> List[LeaveRequest]:
@@ -248,12 +248,33 @@ def create_payslip(db: Session, obj_in: PayslipCreate, tenant_id: UUID, audit=No
     db.refresh(db_obj)
     return db_obj
 
+# is_final est un texte libre : toute valeur inconnue protège le bulletin.
+_DRAFT_VALUES = {"", "false", "0", "no", "non"}
+
+
+def is_final_payslip(payslip: Payslip) -> bool:
+    return str(payslip.is_final or "").strip().lower() not in _DRAFT_VALUES
+
+
+def _lock_payslip(db: Session, payslip_id: UUID, tenant_id: UUID) -> Optional[Payslip]:
+    """Verrouille le bulletin : il ne peut pas être finalisé pendant le contrôle."""
+    return db.query(Payslip).filter(
+        Payslip.id == payslip_id, Payslip.tenant_id == tenant_id,
+    ).with_for_update().populate_existing().first()
+
+
 def update_payslip(db: Session, payslip_id: UUID, obj_in: PayslipUpdate, tenant_id: UUID, audit=None) -> Optional[Payslip]:
-    db_obj = get_payslip(db, payslip_id, tenant_id)
+    db_obj = _lock_payslip(db, payslip_id, tenant_id)
     if not db_obj:
         return None
-    
+
     update_data = obj_in.model_dump(exclude_unset=True)
+    if is_final_payslip(db_obj):
+        # Seul le document manquant peut encore être joint.
+        changes = {f for f, v in update_data.items() if v != getattr(db_obj, f)}
+        if changes - (set() if db_obj.pdf_url else {"pdf_url"}):
+            db.rollback()
+            raise ProtectedHRRecord("Final payslips cannot be changed")
     for field, value in update_data.items():
         setattr(db_obj, field, value)
     
@@ -264,9 +285,12 @@ def update_payslip(db: Session, payslip_id: UUID, obj_in: PayslipUpdate, tenant_
     return db_obj
 
 def delete_payslip(db: Session, payslip_id: UUID, tenant_id: UUID, audit=None) -> bool:
-    db_obj = get_payslip(db, payslip_id, tenant_id)
+    db_obj = _lock_payslip(db, payslip_id, tenant_id)
     if not db_obj:
         return False
+    if is_final_payslip(db_obj):
+        db.rollback()
+        raise ProtectedHRRecord("Final payslips are retained")
     db.delete(db_obj)
     _audited(db, db_obj, audit)
     db.commit()
