@@ -135,6 +135,18 @@ type PublicPageItem = Omit<
   "content" | "meta_title" | "meta_description" | "primary_color" | "secondary_color" | "tenant_id"
 >;
 
+// Contenu d'une page, en ligne ou en brouillon (SNAPSHOT_FIELDS côté API).
+type PageSnapshot = Pick<
+  PublicPage,
+  "title" | "slug" | "page_type" | "template" | "content" | "show_in_nav" | "nav_label" |
+  "meta_title" | "meta_description" | "primary_color" | "secondary_color"
+>;
+
+interface PageDraft {
+  snapshot: PageSnapshot;
+  revision: string;
+}
+
 interface PageFormData {
   title: string;
   slug: string;
@@ -242,6 +254,9 @@ export default function PublicPagesManager() {
 
   // Aperçu privé et historique (CMS-1c)
   const [previewTarget, setPreviewTarget] = useState<PublicPageItem | null>(null);
+  // Brouillon existant de la page ouverte, et brouillon repris dans le formulaire
+  const [availableDraft, setAvailableDraft] = useState<PageDraft | null>(null);
+  const [resumedDraft, setResumedDraft] = useState<PageDraft | null>(null);
   const [historyTarget, setHistoryTarget] = useState<PublicPageItem | null>(null);
 
   // Form state
@@ -308,6 +323,8 @@ export default function PublicPagesManager() {
   const openCreateDialog = () => {
     openRequest.current += 1;
     setEditingPage(null);
+    setAvailableDraft(null);
+    setResumedDraft(null);
     setForm(EMPTY_FORM);
     setSections([]);
     setIsFormOpen(true);
@@ -388,28 +405,50 @@ export default function PublicPagesManager() {
     }
     if (request !== openRequest.current) return;
     setEditingPage(page);
+    setAvailableDraft(null);
+    setResumedDraft(null);
+    fillForm(page, page);
+    setIsFormOpen(true);
+    try {
+      const { data } = await apiClient.get<PageDraft>(`/public-pages/${item.id}/draft/`);
+      if (request === openRequest.current && data?.revision) setAvailableDraft(data);
+    } catch {
+      // Pas de brouillon (404) ou lecture impossible : sans révision lue, l'API refuse (409)
+      // d'écraser un brouillon existant.
+    }
+  };
+
+  const fillForm = (source: PageSnapshot, page: Pick<PublicPage, "is_published" | "sort_order">) => {
     setForm({
-      title: page.title,
-      slug: page.slug,
-      page_type: page.page_type,
-      template: page.template,
+      title: source.title,
+      slug: source.slug,
+      page_type: source.page_type,
+      template: source.template,
       is_published: page.is_published,
-      show_in_nav: page.show_in_nav,
-      nav_label: page.nav_label || "",
-      meta_title: page.meta_title || "",
-      meta_description: page.meta_description || "",
-      primary_color: page.primary_color || "#3b82f6",
-      secondary_color: page.secondary_color || "#1e293b",
+      show_in_nav: source.show_in_nav,
+      nav_label: source.nav_label || "",
+      meta_title: source.meta_title || "",
+      meta_description: source.meta_description || "",
+      primary_color: source.primary_color || EMPTY_FORM.primary_color,
+      secondary_color: source.secondary_color || EMPTY_FORM.secondary_color,
       sort_order: page.sort_order,
     });
-    setSections(Array.isArray(page.content) ? page.content : []);
-    setIsFormOpen(true);
+    setSections(Array.isArray(source.content) ? source.content : []);
+  };
+
+  const resumeDraft = () => {
+    if (!editingPage || !availableDraft) return;
+    setResumedDraft(availableDraft);
+    setAvailableDraft(null);
+    fillForm(availableDraft.snapshot, editingPage);
   };
 
   const closeForm = () => {
     openRequest.current += 1;
     setIsFormOpen(false);
     setEditingPage(null);
+    setAvailableDraft(null);
+    setResumedDraft(null);
     setSections([]);
   };
 
@@ -459,6 +498,50 @@ export default function PublicPagesManager() {
           ? t("publicPages.updateError")
           : t("publicPages.createError")
       );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Enregistre seulement ce qui a changé : une modification en ligne faite entre-temps sur un autre
+  // champ n'est pas reprise à son ancienne valeur dans le brouillon.
+  const handleSaveDraft = async () => {
+    if (!editingPage) return;
+    if (!form.title.trim()) {
+      toast.error(t("publicPages.titleRequired"));
+      return;
+    }
+    const source: PageSnapshot = resumedDraft?.snapshot ?? editingPage;
+    const colorOf = (key: "primary_color" | "secondary_color") =>
+      !source[key] && form[key] === EMPTY_FORM[key] ? null : form[key] || null;
+    const values: PageSnapshot = {
+      title: form.title,
+      slug: form.slug || slugify(form.title),
+      page_type: form.page_type,
+      template: form.template,
+      content: sections,
+      show_in_nav: form.show_in_nav,
+      nav_label: form.nav_label || null,
+      meta_title: form.meta_title || null,
+      meta_description: form.meta_description || null,
+      primary_color: colorOf("primary_color"),
+      secondary_color: colorOf("secondary_color"),
+    };
+    const original: Record<string, unknown> = { ...source, content: Array.isArray(source.content) ? source.content : [] };
+    const comparable = (value: unknown) => JSON.stringify(value === "" ? null : value ?? null);
+    const changes = Object.fromEntries(
+      Object.entries(values).filter(([key, value]) => comparable(value) !== comparable(original[key]))
+    );
+
+    setIsSaving(true);
+    try {
+      await apiClient.put(`/public-pages/${editingPage.id}/draft/`, { ...changes, revision: resumedDraft?.revision ?? null });
+      toast.success(t("publicPages.draftSaved"));
+      closeForm();
+      queryClient.invalidateQueries({ queryKey: ["public-page-versions"] });
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      toast.error(t(status === 409 ? "publicPages.draftConflict" : "publicPages.draftSaveError"));
     } finally {
       setIsSaving(false);
     }
@@ -794,6 +877,16 @@ export default function PublicPagesManager() {
             </SheetDescription>
           </SheetHeader>
 
+          {availableDraft && (
+            <div role="status" className="mx-6 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+              <span>{t("publicPages.draftExists")}</span>
+              <Button variant="outline" size="sm" onClick={resumeDraft}>{t("publicPages.resumeDraft")}</Button>
+            </div>
+          )}
+          {resumedDraft && (
+            <p role="status" className="mx-6 mt-4 rounded-lg border p-3 text-sm">{t("publicPages.draftResumed")}</p>
+          )}
+
           <Tabs defaultValue="general" className="px-6">
             <TabsList className="w-full grid grid-cols-4 mt-4">
               <TabsTrigger value="general">{t("publicPages.tabGeneral")}</TabsTrigger>
@@ -1100,14 +1193,22 @@ export default function PublicPagesManager() {
             >
               {t("publicPages.cancel")}
             </Button>
-            <Button
-              onClick={handleSave}
-              disabled={isSaving}
-              className="flex-1 gap-2"
-            >
-              {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editingPage ? t("publicPages.save") : t("publicPages.createPage")}
-            </Button>
+            {editingPage && (
+              <Button variant="secondary" onClick={handleSaveDraft} disabled={isSaving} className="flex-1">
+                {t("publicPages.saveDraft")}
+              </Button>
+            )}
+            {/* Un brouillon repris se publie depuis l'historique, jamais par « Enregistrer ». */}
+            {!resumedDraft && (
+              <Button
+                onClick={handleSave}
+                disabled={isSaving}
+                className="flex-1 gap-2"
+              >
+                {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                {editingPage ? t("publicPages.save") : t("publicPages.createPage")}
+              </Button>
+            )}
           </SheetFooter>
         </SheetContent>
       </Sheet>
