@@ -1266,6 +1266,30 @@ async def purge_old_public_form_submissions(ctx: dict, *, retention_days: Option
     return {"deleted": deleted, "retention_days": days}
 
 
+async def reconcile_pending_payments(ctx: dict) -> dict:
+    """Relit chez l'opérateur les paiements restés en attente (LOT-05) des seuls
+    établissements qui l'ont activé. Voir app/services/payment_reconciliation.py."""
+    from fastapi import BackgroundTasks
+
+    from app.services import payment_reconciliation as recon
+
+    tenants = await asyncio.to_thread(recon.enabled_tenants)
+    if not tenants:
+        return {"tenants": 0}
+    job_id = _job_started("reconcile_pending_payments", None, {"tenants": len(tenants)})
+    alerts = BackgroundTasks()
+    try:
+        # Appels HTTP synchrones : hors de la boucle, sinon le heartbeat s'arrête.
+        result = await asyncio.to_thread(recon.reconcile_tenants, tenants, alerts)
+    except Exception as exc:
+        logger.error("reconcile_pending_payments crashed: %s", type(exc).__name__)
+        _job_finished(job_id, success=False, error=type(exc).__name__)
+        return {"job_id": job_id, "error": type(exc).__name__}
+    _job_finished(job_id, success=True, result=result)
+    await alerts()
+    return {"job_id": job_id, **result}
+
+
 async def _heartbeat_loop() -> None:
     """Background loop started by on_startup, cancelled by on_shutdown —
     see app/workers/heartbeat.py's module docstring for why this writes to
@@ -1356,6 +1380,7 @@ class WorkerSettings:
         send_tenant_5xx_alert,
         check_inactive_tenants,
         expire_subscriptions_job,
+        reconcile_pending_payments,
     ]
     # Runs once a day regardless of manual enqueue_job() calls — expired
     # idempotency keys / old public-form messages would otherwise only ever
@@ -1370,6 +1395,8 @@ class WorkerSettings:
         cron(check_inactive_tenants, hour=4, minute=0),
         # Abonnements échus (lecture seule puis blocage, get_current_user).
         cron(expire_subscriptions_job, hour=2, minute=30),
+        # Sans effet tant qu'aucun établissement ne l'a activé.
+        cron(reconcile_pending_payments, minute=15),
     ]
     redis_settings: RedisSettings = get_worker_redis_settings()
     max_jobs = 10
