@@ -1532,6 +1532,11 @@ Historique des pages publiques (CMS-1a, 2026-11-30) : `GET /public-pages/{id}/ve
 personnel) ; `POST /public-pages/{id}/versions/{version_id}/restore/` suit leur modification
 (administration, direction). Aucune permission nouvelle. Tests : `backend/tests/test_public_page_versions.py`.
 
+Brouillon des pages publiques (CMS-1b, 2026-11-30) : `GET /public-pages/{id}/draft/` suit la lecture des
+pages (administration, direction, personnel) ; `PUT /public-pages/{id}/draft/` et
+`POST /public-pages/{id}/publish/` sont réservés à l'administration et à la direction. **Droit réduit (D1) :**
+une page créée par le personnel est toujours non publiée. Tests : `backend/tests/test_public_page_drafts.py`.
+
 ### Ressources humaines et comptes limités à des cycles (décision 2026-11-25, option A)
 
 Les routes `/hr/*` (employés, contrats, congés, bulletins de paie, numéro d'employé) restent **DENY**
