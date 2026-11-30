@@ -1,7 +1,8 @@
 # Site public et sites vitrines — audit, architecture et maturité
 
 > État établi le **2026-11-25** à partir du code de `main` (après #600) et de vérifications en
-> lecture seule sur la production. Le code fait foi : mettre ce document à jour à chaque lot.
+> lecture seule sur la production ; section 4 bis et maturité revues le **2026-11-30** (lecture du code
+> de `main` après #618, sans accès à la production). Le code fait foi : mettre ce document à jour à chaque lot.
 > Architecture détaillée des modèles premium : [`src/public-site/README.md`](../../src/public-site/README.md).
 
 ## 1. Architecture actuelle (trois couches, toutes en service)
@@ -56,6 +57,20 @@ Données publiques : `GET /tenants/public/` (annuaire), `GET /tenants/public/{sl
 | — | `page_size` de l'annuaire sans plafond. | Corrigé : 200 au plus. |
 | Acquis | Formulaires publics : pot de miel, limite de débit par IP et établissement, RGPD ; e-mail/téléphone du compte administrateur jamais publiés ; liens sociaux filtrés contre `javascript:`. | Tests existants. |
 
+### 4 bis. Constats du 2026-11-30
+
+| Identifiant | Constat | État |
+|---|---|---|
+| PAGES-WIPE-01 (P0) | L'éditeur se remplissait depuis la liste, qui ne contient ni sections, ni SEO, ni couleurs : enregistrer une page effaçait son contenu ; la dupliquer créait une copie vide ; changer le titre changeait l'adresse publiée. | Corrigé en dev (`PublicPagesManager.content.test.tsx`), non déployé. Pages déjà vidées en production : non vérifié, aucun historique pour les restaurer. |
+| PAGES-PUBLISH-01 (P2) | STAFF peut créer une page déjà publiée par l'API, alors que modifier et publier exigent administration ou direction. | Ouvert — décision humaine (droits). |
+| PAGES-LINK-01 (P3) | Liens des sections, site web et réseaux sociaux (Primary School) sans filtre d'affichage. Filtre serveur sur les réseaux sociaux ; la CSP limite `javascript:`. | Ouvert. |
+| PAGES-CSV-01 (P2) | Export CSV des messages : un visiteur peut y placer une formule exécutée par le tableur. | Ouvert. |
+| PAGES-PREVIEW-01 (P2) | « Prévisualiser » un brouillon ouvre une page introuvable. | Ouvert — lot CMS. |
+| PAGES-TEMPLATE-01 (P2) | Le choix « Moderne / Classique / Minimal » d'une page n'a aucun effet à l'affichage. | Ouvert — à brancher ou retirer. |
+| SEO-CANONICAL-01 (P1) | `index.html` déclare l'accueil de la plateforme comme adresse canonique de **toutes** les pages : les sites d'établissement risquent de ne pas être indexés. | Ouvert — lot SEO. |
+| A11Y-ZOOM-01 (P2) | `user-scalable=no` empêche d'agrandir la page. | Ouvert. |
+| E2E-PAGES-01 (P2) | `public-pages-journey.spec.ts` n'est lancé par aucune configuration de CI, et appelle une route PATCH qui n'existe pas. | Ouvert. |
+
 **Domaines personnalisés — à faire (lot dédié).** `tenant_domains` (unicité, jeton DNS,
 vérification par la plateforme) est sous RLS forcée : la résolution publique demande une fonction
 SQL `SECURITY DEFINER` (même méthode que `resolve_payment_tenant`, migration 20261007_0001), puis des
@@ -68,15 +83,16 @@ certificats TLS côté proxy et une vérification DNS automatisée.
 | Pages publiques et design premium | 15 | 8 | 3 modèles premium + 4 historiques, sections partagées ; textes non traduits ; site d'établissement cassé en production avant déploiement de #600. |
 | Modularité multi-établissements | 15 | 6 | Modèle par type d'établissement ; pas de modules publics par cycle ni par abonnement. |
 | Annuaires et recherche | 10 | 5 | Annuaire des établissements filtré côté serveur (région, préfecture, ville, type, nom) ; offre et implantations par établissement ; pas d'annuaire national des formations ni des enseignants. |
-| CMS et constructeur de pages | 15 | 6 | Pages libres, sections, ordre, publication ; ni brouillon versionné, ni relecture, ni historique. |
+| CMS et constructeur de pages | 15 | 5 | Pages libres, sections, ordre, publication ; perte de contenu corrigée en dev (PAGES-WIPE-01) ; aperçu de brouillon et modèles de page sans effet ; ni versions, ni relecture. |
 | Admissions et parcours visiteurs | 10 | 7 | Candidature, statut, réinscription, contact, protections anti-spam. |
 | Sécurité et isolation multi-tenant | 15 | 11 | Isolation testée sous rôle restreint ; domaines personnalisés à construire. |
-| SEO, accessibilité et performance | 10 | 2 | `robots.txt`, métadonnées partielles ; pas de sitemap ni de mesure Lighthouse. |
-| Tests, qualité et déploiement | 10 | 6 | Tests unitaires et PostgreSQL des routes publiques ; aucun parcours E2E du site public. |
-| **Total** | **100** | **≈ 51** | Objectif 99/100 non atteint. |
+| SEO, accessibilité et performance | 10 | 1 | `robots.txt`, métadonnées partielles ; adresse canonique fausse, zoom bloqué ; pas de sitemap ni de mesure Lighthouse. |
+| Tests, qualité et déploiement | 10 | 6 | Tests unitaires et PostgreSQL des routes publiques ; aucun parcours E2E du constructeur de pages en CI. |
+| **Total** | **100** | **≈ 49** | Objectif 99/100 non atteint. |
 
 ## 6. Feuille de route proposée (chaque lot : plan validé, PR, CI verte)
 
+0. Intégrité du constructeur (PAGES-*), adresse canonique et zoom, parcours E2E en CI.
 1. Domaines personnalisés : fonction de résolution, vérification DNS, TLS.
 2. Annuaires, suite : catalogue national des formations, annuaire des enseignants (consentement), filtres par cycle et statut.
 3. CMS éditorial : brouillon, prévisualisation privée, publication, historique.
