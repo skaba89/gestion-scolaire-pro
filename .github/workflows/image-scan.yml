@@ -61,8 +61,14 @@ jobs:
           - { name: db-backup, service: db-backup }
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+
+      # `persist-credentials: false` échoue ici : l'arbre git contient un
+      # sous-module sans .gitmodules. Le jeton est donc retiré à la main avant
+      # toute construction ou action tierce.
+      - name: Drop the git token
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          ! git config --local --get-all http.https://github.com/.extraheader
 
       # Mêmes Dockerfiles et arguments que deploy/vps/deploy.sh. Aucune image
       # n'est publiée.
