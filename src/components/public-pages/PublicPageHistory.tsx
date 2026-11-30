@@ -10,6 +10,7 @@ import { apiClient } from "@/api/client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { PublicPageSection } from "@/hooks/usePublicPages";
 import { useEditorialWorkflow } from "@/components/public-pages/EditorialWorkflowSetting";
+import { PageChanges, type PageContent } from "@/components/public-pages/PageChanges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const RenderSection = lazy(() => import("@/pages/public/PublicPageView").then((m) => ({ default: m.RenderSection })));
 
-interface Snapshot {
+interface Snapshot extends PageContent {
   title: string;
   content?: PublicPageSection[] | null;
   primary_color?: string | null;
@@ -37,6 +38,10 @@ interface Draft extends Version {
   revision: string;
   is_stale: boolean;
   note?: string | null;
+}
+
+interface Comparison extends Draft {
+  live: PageContent;
 }
 
 // Travail en cours (ACTIVE_STATUSES côté API).
@@ -103,8 +108,8 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
   const canEdit = (["TENANT_ADMIN", "DIRECTOR", "SUPER_ADMIN"] as const).some((role) => hasRole(role));
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Version | null>(null);
-  const [toPublish, setToPublish] = useState<Draft | null>(null);
-  const [toReview, setToReview] = useState<Draft | null>(null);
+  const [toPublish, setToPublish] = useState<Comparison | null>(null);
+  const [toReview, setToReview] = useState<Comparison | null>(null);
   const [note, setNote] = useState("");
   const { data: workflow, isLoading: workflowLoading } = useEditorialWorkflow();
   const base = `/public-pages/${page.id}`;
@@ -115,6 +120,11 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
     staleTime: 0,
   });
   const fetchDraft = async () => (await apiClient.get<Draft>(`${base}/draft/`)).data;
+  // Brouillon et page en ligne lus ensemble : sans la page en ligne, ni relecture ni publication.
+  const fetchComparison = async (): Promise<Comparison> => {
+    const [draft, { data: live }] = await Promise.all([fetchDraft(), apiClient.get<PageContent>(`${base}/`)]);
+    return { ...draft, live };
+  };
   const active = versions.find((version) => ACTIVE.includes(version.status));
   const { data: currentDraft } = useQuery({
     queryKey: ["public-page-versions", page.id, "draft", active?.id, active?.status],
@@ -143,7 +153,7 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
     await refresh();
   }, "publicPages.restoreError");
   // Le brouillon est relu avant confirmation : la révision publiée est celle qui a été montrée.
-  const askPublish = () => run(async () => setToPublish(await fetchDraft()), "publicPages.draftPublishError");
+  const askPublish = () => run(async () => setToPublish(await fetchComparison()), "publicPages.draftPublishError");
   const publish = (draft: Draft) => run(async () => {
     setToPublish(null);
     await apiClient.post(`${base}/publish/`, { revision: draft.revision, replace_newer: draft.is_stale });
@@ -160,7 +170,7 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
   // Le contenu affiché est celui de la révision validée : relue entre-temps, l'API refuse (409).
   const askReview = () => run(async () => {
     setNote("");
-    setToReview(await fetchDraft());
+    setToReview(await fetchComparison());
   }, "publicPages.reviewError");
   const approve = (draft: Draft) => run(async () => {
     try {
@@ -267,6 +277,7 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
           onClose={() => setToReview(null)}
           footer={
             <div className="space-y-3">
+              <PageChanges live={toReview.live} draft={toReview.snapshot} />
               <Label htmlFor="review-note">{t("publicPages.reviewNote")}</Label>
               <Textarea id="review-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
               <DialogFooter>
@@ -289,6 +300,7 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
               <DialogTitle>{t("publicPages.publishDraft")} — {toPublish.title}</DialogTitle>
               <DialogDescription>{t("publicPages.publishDraftDesc")}</DialogDescription>
             </DialogHeader>
+            <PageChanges live={toPublish.live} draft={toPublish.snapshot} />
             {toPublish.is_stale && <p role="alert" className="text-destructive">{t("publicPages.draftStale")}</p>}
             <DialogFooter>
               <Button variant="outline" onClick={() => setToPublish(null)}>{t("publicPages.cancel")}</Button>
