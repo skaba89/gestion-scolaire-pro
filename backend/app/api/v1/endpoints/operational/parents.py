@@ -1178,11 +1178,62 @@ def _tenant_gateway_settings(db: Session, tenant_id: str) -> dict:
     return raw if isinstance(raw, dict) else json.loads(raw)
 
 
+# Motif commun aux refus après encaissement ; la relance (LOT-05) ne relit plus
+# un paiement qui le porte.
+UNALLOCATED_REASON = "paiement encaissé non imputé"
+_MANUAL_PAYMENT_REASON = (
+    f"{UNALLOCATED_REASON} : un encaissement a été saisi sur la facture depuis, vérification manuelle requise"
+)
+_LOCK_PENDING_INVOICE_SQL = text("""
+    SELECT i.id FROM invoices i
+     WHERE i.id = (SELECT p.invoice_id FROM payments p WHERE p.reference = :ref AND p.status = 'PENDING')
+       FOR UPDATE
+""")
+# Les références des opérateurs (CP-/PT- et 16 caractères) ne sont pas des saisies.
+_MANUAL_PAYMENT_SQL = text("""
+    SELECT 1 FROM payments p
+      JOIN payments m ON m.tenant_id = p.tenant_id AND m.invoice_id = p.invoice_id
+     WHERE p.reference = :ref AND p.status = 'PENDING'
+       AND m.status = 'COMPLETED' AND m.created_at >= p.created_at
+       AND COALESCE(m.reference, '') NOT LIKE :cinetpay AND COALESCE(m.reference, '') NOT LIKE :paytech
+     LIMIT 1
+""")
+
+
+def _manual_payment_since(db: Session, transaction_id: str) -> bool:
+    """Le personnel a-t-il encaissé sur la facture depuis l'ouverture de ce
+    paiement ? Paiement puis facture restent verrouillés : aucune saisie ne peut
+    s'intercaler avant le crédit (SQLite : pas de verrou de ligne)."""
+    if not settings.is_sqlite:
+        if db.execute(_PENDING_PAYMENT_FOR_UPDATE_SQL, {"ref": transaction_id}).first() is None:
+            return False
+        db.execute(_LOCK_PENDING_INVOICE_SQL, {"ref": transaction_id})
+    return db.execute(_MANUAL_PAYMENT_SQL, {
+        "ref": transaction_id, "cinetpay": "CP-" + "_" * 16, "paytech": "PT-" + "_" * 16,
+    }).first() is not None
+
+
 def _settle_gateway_payment(
     db: Session, background_tasks: BackgroundTasks, *, gateway: str, tenant_id: str,
     transaction_id: str, amount: Optional[float], currency: Optional[str] = None,
 ) -> dict:
     """Crédite un paiement confirmé par l'opérateur, ou explique pourquoi non."""
+    if _manual_payment_since(db, transaction_id):
+        # Peut-être ce même argent, saisi à la main : le paiement reste PENDING.
+        # Alerte unique : CinetPay et PayTech renvoient leurs notifications. Le
+        # verrou du paiement, tenu jusqu'au commit du journal, évite un doublon.
+        known = db.query(PaymentWebhookEvent.id).filter(
+            PaymentWebhookEvent.tenant_id == tenant_id, PaymentWebhookEvent.transaction_id == transaction_id,
+            PaymentWebhookEvent.outcome == "rejected", PaymentWebhookEvent.reason == _MANUAL_PAYMENT_REASON,
+        ).first()
+        _log_webhook_event(
+            db, tenant_id=tenant_id, gateway=gateway, transaction_id=transaction_id,
+            outcome="processed" if known else "rejected",
+            reason="already flagged for manual review" if known else _MANUAL_PAYMENT_REASON,
+            background_tasks=background_tasks,
+        )
+        return {"status": "processed"}
+
     if _confirm_gateway_payment(db, transaction_id, amount or 0, tenant_id, currency):
         db.commit()
         logger.info("%s payment confirmed: %s", gateway, transaction_id)
@@ -1196,7 +1247,7 @@ def _settle_gateway_payment(
         # L'opérateur a encaissé, la facture n'est pas créditée : alerte.
         _log_webhook_event(
             db, tenant_id=tenant_id, gateway=gateway, transaction_id=transaction_id, outcome="rejected",
-            reason="paiement encaissé non imputé (montant, devise, facture annulée ou solde dépassé) : "
+            reason=f"{UNALLOCATED_REASON} (montant, devise, facture annulée ou solde dépassé) : "
                    "rapprochement manuel requis",
             background_tasks=background_tasks,
         )
