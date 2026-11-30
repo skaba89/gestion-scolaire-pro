@@ -33,6 +33,7 @@ import {
   MoreHorizontal,
   Pencil,
   Eye,
+  ArchiveRestore,
   Copy,
   History,
   Trash2,
@@ -126,6 +127,7 @@ interface PublicPage {
   tenant_id: string;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
 }
 
 // La liste (PublicPageListItem) ne contient ni sections, ni SEO, ni couleurs :
@@ -272,6 +274,7 @@ export default function PublicPagesManager() {
       if (filterType !== "all") params.page_type = filterType;
       if (filterStatus === "published") params.is_published = "true";
       if (filterStatus === "draft") params.is_published = "false";
+      if (filterStatus === "archived") params.archived = "true";
       const response = await apiClient.get<PublicPageItem[]>("/public-pages/", { params });
       return response.data;
     },
@@ -562,6 +565,17 @@ export default function PublicPagesManager() {
     }
   };
 
+  const handleUnarchive = async (page: PublicPageItem) => {
+    try {
+      await apiClient.post(`/public-pages/${page.id}/unarchive/`);
+      toast.success(t("publicPages.unarchived"));
+      invalidatePages();
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      toast.error(t(status === 409 ? "publicPages.unarchiveConflict" : "publicPages.unarchiveError"));
+    }
+  };
+
   const handleDuplicate = async (item: PublicPageItem) => {
     try {
       const page = await fetchFullPage(item.id);
@@ -769,6 +783,7 @@ export default function PublicPagesManager() {
               <SelectItem value="all">{t("publicPages.all")}</SelectItem>
               <SelectItem value="published">{t("publicPages.published")}</SelectItem>
               <SelectItem value="draft">{t("publicPages.drafts")}</SelectItem>
+              <SelectItem value="archived">{t("publicPages.archivedPages")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -851,6 +866,7 @@ export default function PublicPagesManager() {
                       onHistory={setHistoryTarget}
                       onDuplicate={handleDuplicate}
                       onDelete={setDeleteTarget}
+                      onUnarchive={handleUnarchive}
                     />
                   ))}
                 </TableBody>
@@ -1333,6 +1349,7 @@ interface SortablePageRowProps {
   onHistory: (page: PublicPageItem) => void;
   onDuplicate: (page: PublicPageItem) => void;
   onDelete: (page: PublicPageItem) => void;
+  onUnarchive: (page: PublicPageItem) => void;
 }
 
 function SortablePageRow({
@@ -1353,6 +1370,7 @@ function SortablePageRow({
   onHistory,
   onDuplicate,
   onDelete,
+  onUnarchive,
 }: SortablePageRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: page.id,
@@ -1368,8 +1386,8 @@ function SortablePageRow({
     <TableRow
       ref={setNodeRef}
       style={style}
-      className="cursor-pointer"
-      onClick={() => onEdit(page)}
+      className={page.archived_at ? undefined : "cursor-pointer"}
+      onClick={() => !page.archived_at && onEdit(page)}
     >
       <TableCell className="w-[36px]">
         <button
@@ -1408,7 +1426,7 @@ function SortablePageRow({
         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <Switch
             checked={page.is_published}
-            disabled={togglingPublishId === page.id}
+            disabled={Boolean(page.archived_at) || togglingPublishId === page.id}
             onCheckedChange={() => onTogglePublish(page)}
           />
           {page.is_published ? (
@@ -1416,7 +1434,7 @@ function SortablePageRow({
               {t("publicPages.statusPublished")}
             </Badge>
           ) : (
-            <Badge variant="secondary">{t("publicPages.statusDraft")}</Badge>
+            <Badge variant="secondary">{page.archived_at ? t("publicPages.versionArchived") : t("publicPages.statusDraft")}</Badge>
           )}
         </div>
       </TableCell>
@@ -1426,7 +1444,7 @@ function SortablePageRow({
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            disabled={isFirst}
+            disabled={isFirst || Boolean(page.archived_at)}
             onClick={(e) => {
               e.stopPropagation();
               onMoveUp(page);
@@ -1439,7 +1457,7 @@ function SortablePageRow({
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            disabled={isLast}
+            disabled={isLast || Boolean(page.archived_at)}
             onClick={(e) => {
               e.stopPropagation();
               onMoveDown(page);
@@ -1473,6 +1491,7 @@ function SortablePageRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {!page.archived_at && (
             <DropdownMenuItem
               onClick={(e) => {
                 e.stopPropagation();
@@ -1482,6 +1501,7 @@ function SortablePageRow({
               <Pencil className="h-4 w-4 mr-2" />
               {t("publicPages.edit")}
             </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onClick={(e) => {
                 e.stopPropagation();
@@ -1491,6 +1511,18 @@ function SortablePageRow({
               <Eye className="h-4 w-4 mr-2" />
               {t("publicPages.preview")}
             </DropdownMenuItem>
+            {page.archived_at ? (
+              <DropdownMenuItem
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUnarchive(page);
+                }}
+              >
+                <ArchiveRestore className="h-4 w-4 mr-2" />
+                {t("publicPages.unarchive")}
+              </DropdownMenuItem>
+            ) : (
+            <>
             <DropdownMenuItem
               onClick={(e) => {
                 e.stopPropagation();
@@ -1520,6 +1552,8 @@ function SortablePageRow({
               <Trash2 className="h-4 w-4 mr-2" />
               {t("publicPages.delete")}
             </DropdownMenuItem>
+            </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </TableCell>

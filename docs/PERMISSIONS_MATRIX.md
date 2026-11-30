@@ -1537,6 +1537,10 @@ pages (administration, direction, personnel) ; `PUT /public-pages/{id}/draft/` e
 `POST /public-pages/{id}/publish/` sont réservés à l'administration et à la direction. **Droit réduit (D1) :**
 une page créée par le personnel est toujours non publiée. Tests : `backend/tests/test_public_page_drafts.py`.
 
+Archivage des pages publiques (CMS-1d, D4, 2026-11-30) : `DELETE /public-pages/{id}/` archive au lieu de
+supprimer ; `POST /public-pages/{id}/unarchive/` remet en service. Tous deux réservés à l'administration et
+à la direction (inchangé). Tests : `backend/tests/test_public_page_archive.py`.
+
 ### Ressources humaines et comptes limités à des cycles (décision 2026-11-25, option A)
 
 Les routes `/hr/*` (employés, contrats, congés, bulletins de paie, numéro d'employé) restent **DENY**

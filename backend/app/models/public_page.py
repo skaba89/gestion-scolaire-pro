@@ -1,5 +1,5 @@
 """PublicPage model — customizable public pages per tenant."""
-from sqlalchemy import Column, String, Boolean, JSON, Integer, Text
+from sqlalchemy import Column, DateTime, String, Boolean, JSON, Integer, Text
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, UUIDMixin, TimestampMixin, TenantMixin
@@ -34,6 +34,9 @@ class PublicPage(Base, UUIDMixin, TimestampMixin, TenantMixin):
 
     is_published = Column(Boolean, default=False, index=True)
     sort_order = Column(Integer, default=0)
+
+    # Archivée (CMS-1d) : hors du site et des listes, contenu et historique conservés.
+    archived_at = Column(DateTime, nullable=True)
 
     # SEO fields
     meta_title = Column(String(200))
