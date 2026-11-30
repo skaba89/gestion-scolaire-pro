@@ -10,6 +10,13 @@ const DEFAULT_FAVICON = "/favicon.ico";
 /** Routes that are NOT tenant-scoped (platform-level pages) */
 const PLATFORM_PREFIXES = ["/super-admin", "/auth", "/"];
 
+function setHeadTag(selector: string, tag: "link" | "meta", attributes: Record<string, string>) {
+  const existing = document.head.querySelector(selector);
+  const element = existing ?? document.createElement(tag);
+  Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
+  if (!existing) document.head.appendChild(element);
+}
+
 /**
  * Dynamically sets the page <title> and favicon based on context:
  * - Platform pages (/super-admin, /, /auth): "Academy Guinée" + default favicon
@@ -44,6 +51,13 @@ export function TenantHead() {
       document.title = PLATFORM_TITLE;
     };
   }, [tenant?.slug, isInTenantRoute]);
+
+  // Adresse propre à chaque page, sans paramètres ni ancre (jetons, suivi).
+  useEffect(() => {
+    const url = window.location.origin + (location.pathname.replace(/\/+$/, "") || "/");
+    setHeadTag('link[rel="canonical"]', "link", { rel: "canonical", href: url });
+    setHeadTag('meta[property="og:url"]', "meta", { property: "og:url", content: url });
+  }, [location.pathname]);
 
   // Update favicon with tenant logo (only on tenant routes)
   useEffect(() => {
