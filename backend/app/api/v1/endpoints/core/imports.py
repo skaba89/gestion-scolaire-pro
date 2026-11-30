@@ -6,7 +6,10 @@ No external dependency: uses Python stdlib csv + io.
 import csv
 import io
 import logging
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -14,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.jobs import enqueue_job
-from app.core.security import get_current_user, require_permission, require_plan
+from app.core.security import get_current_user, require_permission, require_plan, user_has_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.models.job import Job
 from app.models.tenant import Tenant
@@ -84,6 +87,21 @@ def _maybe_alert_import_failure_rate(
     except Exception as exc:
         logger.warning("Failed to send import failure alert: %s", exc)
 
+
+_MAX_IMPORT_BYTES = 5 * 1024 * 1024
+
+
+async def _read_csv(file: UploadFile) -> tuple[list[str], list[dict]]:
+    """Lecture commune à l'aperçu ET à la confirmation : mêmes refus."""
+    content = await file.read(_MAX_IMPORT_BYTES + 1)
+    if len(content) > _MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=400, detail="Fichier trop volumineux (max 5 Mo)")
+    headers, rows = _parse_csv_bytes(content)
+    if not headers:
+        raise HTTPException(status_code=400, detail="Fichier CSV vide ou format invalide")
+    return headers, rows
+
+
 # ── Column aliases (French + English) ─────────────────────────────────────────
 # STUDENT_COLUMN_MAP, TEACHER_COLUMN_MAP, PARENT_COLUMN_MAP now live in
 # app/services/*_import.py (imported above) — shared with the Arq job
@@ -106,13 +124,7 @@ async def preview_student_import(
       - first 10 rows preview
       - validation errors per row
     """
-    content = await file.read()
-    if len(content) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Fichier trop volumineux (max 5 Mo)")
-
-    headers, rows = _parse_csv_bytes(content)
-    if not headers:
-        raise HTTPException(status_code=400, detail="Fichier CSV vide ou format invalide")
+    headers, rows = await _read_csv(file)
 
     mapping = _detect_columns(headers, STUDENT_COLUMN_MAP)
 
@@ -204,14 +216,13 @@ async def confirm_student_import(
     repli") — same guarantee this endpoint always had, just no longer the
     only path.
     """
-    from app.workers.tasks import _job_finished, _job_started
+    from app.workers.tasks import _claim_job, _complete_job, _job_finished, _job_started
 
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID manquant")
 
-    content = await file.read()
-    headers, rows = _parse_csv_bytes(content)
+    headers, rows = await _read_csv(file)
 
     job_id = _job_started(
         "import_students", tenant_id,
@@ -225,10 +236,14 @@ async def confirm_student_import(
         user_id=current_user.get("id"), filename=file.filename,
     )
 
-    if arq_job_id is None:
+    def _run_inline() -> None:
         # Redis/Arq unreachable — run inline rather than leave the job
         # stuck at RUNNING forever with nothing to ever finish it.
         try:
+            job = _claim_job(db, job_id, wait=False)
+            if job is None:
+                # La file avait bien reçu le job : le worker s'en charge.
+                return
             outcome = run_student_import(
                 db, tenant_id, headers, rows,
                 skip_errors=skip_errors, default_academic_year=default_academic_year,
@@ -246,11 +261,6 @@ async def confirm_student_import(
                     "total": len(rows), "filename": file.filename,
                 },
             )
-            db.commit()
-            _maybe_alert_import_failure_rate(
-                db, tenant_id=tenant_id, import_type="élèves",
-                skipped=outcome["skipped"], total=len(rows), filename=file.filename,
-            )
             result = {
                 "created": outcome["created"],
                 "skipped": outcome["skipped"],
@@ -258,14 +268,30 @@ async def confirm_student_import(
                 "total": len(rows),
                 "message": f"{outcome['created']} élève(s) importé(s), {outcome['skipped']} ignoré(s)",
             }
-            _job_finished(job_id, success=True, result=result)
+            _complete_job(job, result)
+            db.commit()
         except Exception as exc:
             db.rollback()
             logger.error("Import commit failed: %s", exc)
             _job_finished(job_id, success=False, error=IMPORT_FAILED_MESSAGE)
             raise HTTPException(status_code=500, detail=IMPORT_FAILED_MESSAGE)
+        _maybe_alert_import_failure_rate(
+            db, tenant_id=tenant_id, import_type="élèves",
+            skipped=outcome["skipped"], total=len(rows), filename=file.filename,
+        )
+
+    if arq_job_id is None:
+        # Hors de la boucle asyncio : un import long ne bloque pas l'API.
+        await run_in_threadpool(_run_inline)
 
     return {"job_id": job_id}
+
+
+_IMPORT_JOB_PERMISSIONS = {
+    "import_students": "students:write",
+    "import_parents": "users:write",
+    "import_teachers": "users:write",
+}
 
 
 @router.get("/jobs/{job_id}/")
@@ -283,8 +309,18 @@ def get_import_job_status(
     other tenant-scoped endpoint in this codebase enforces).
     """
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
-    job = db.query(Job).filter(Job.id == job_id).first()
-    if not job or (job.tenant_id and str(job.tenant_id) != tenant_id):
+    try:
+        job_uuid = UUID(job_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Job introuvable")
+    # JOB-SCOPE-01 : imports de cet établissement uniquement ; le résultat
+    # d'un import de comptes exige le droit qui permet de le lancer.
+    job = db.query(Job).filter(
+        Job.id == job_uuid,
+        Job.tenant_id == tenant_id,
+        Job.job_type.in_(_IMPORT_JOB_PERMISSIONS),
+    ).first()
+    if not job or not user_has_permission(current_user, _IMPORT_JOB_PERMISSIONS[job.job_type]):
         raise HTTPException(status_code=404, detail="Job introuvable")
 
     return {
@@ -375,13 +411,7 @@ async def preview_parent_import(
     Parse the CSV and return detected mapping + first rows + validation
     errors, without writing anything to the database.
     """
-    content = await file.read()
-    if len(content) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Fichier trop volumineux (max 5 Mo)")
-
-    headers, rows = _parse_csv_bytes(content)
-    if not headers:
-        raise HTTPException(status_code=400, detail="Fichier CSV vide ou format invalide")
+    headers, rows = await _read_csv(file)
 
     mapping = _detect_columns(headers, PARENT_COLUMN_MAP)
 
@@ -452,14 +482,13 @@ async def confirm_parent_import(
     pattern (docs/ASYNC_JOBS_GUIDE.md) from students to parents \u2014 same
     enqueue-with-fallback, same GET /import/jobs/{job_id}/ polling endpoint.
     """
-    from app.workers.tasks import _job_finished, _job_started
+    from app.workers.tasks import _claim_job, _complete_job, _job_finished, _job_started
 
     tenant_id = str(resolve_current_tenant_id(request, current_user, db) or "")
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID manquant")
 
-    content = await file.read()
-    headers, rows = _parse_csv_bytes(content)
+    headers, rows = await _read_csv(file)
 
     job_id = _job_started(
         "import_parents", tenant_id,
@@ -472,8 +501,12 @@ async def confirm_parent_import(
         skip_errors=skip_errors, user_id=current_user.get("id"), filename=file.filename,
     )
 
-    if arq_job_id is None:
+    def _run_inline() -> None:
         try:
+            job = _claim_job(db, job_id, wait=False)
+            if job is None:
+                # La file avait bien reçu le job : le worker s'en charge.
+                return
             outcome = run_parent_import(db, tenant_id, headers, rows, skip_errors=skip_errors)
             log_audit(
                 db, user_id=current_user.get("id"), tenant_id=tenant_id,
@@ -488,11 +521,6 @@ async def confirm_parent_import(
                     "filename": file.filename,
                 },
             )
-            db.commit()
-            _maybe_alert_import_failure_rate(
-                db, tenant_id=tenant_id, import_type="parents",
-                skipped=outcome["skipped_rows"], total=len(rows), filename=file.filename,
-            )
             result = {
                 "created_parents": outcome["created_parents"],
                 "reused_parents": outcome["reused_parents"],
@@ -506,12 +534,21 @@ async def confirm_parent_import(
                     f"{outcome['created_links']} lien(s) \u00e9l\u00e8ve cr\u00e9\u00e9(s)"
                 ),
             }
-            _job_finished(job_id, success=True, result=result)
+            _complete_job(job, result)
+            db.commit()
         except Exception as exc:
             db.rollback()
             logger.error("Parent import commit failed: %s", exc)
             _job_finished(job_id, success=False, error=IMPORT_FAILED_MESSAGE)
             raise HTTPException(status_code=500, detail=IMPORT_FAILED_MESSAGE)
+        _maybe_alert_import_failure_rate(
+            db, tenant_id=tenant_id, import_type="parents",
+            skipped=outcome["skipped_rows"], total=len(rows), filename=file.filename,
+        )
+
+    if arq_job_id is None:
+        # Hors de la boucle asyncio : un import long ne bloque pas l'API.
+        await run_in_threadpool(_run_inline)
 
     return {"job_id": job_id}
 
@@ -574,13 +611,7 @@ async def preview_teacher_import(
     """
     POST /import/teachers/preview/
     """
-    content = await file.read()
-    if len(content) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Fichier trop volumineux (max 5 Mo)")
-
-    headers, rows = _parse_csv_bytes(content)
-    if not headers:
-        raise HTTPException(status_code=400, detail="Fichier CSV vide ou format invalide")
+    headers, rows = await _read_csv(file)
 
     mapping = _detect_columns(headers, TEACHER_COLUMN_MAP)
 
@@ -640,14 +671,13 @@ async def confirm_teacher_import(
     pattern (docs/ASYNC_JOBS_GUIDE.md) from students to teachers \u2014 same
     enqueue-with-fallback, same GET /import/jobs/{job_id}/ polling endpoint.
     """
-    from app.workers.tasks import _job_finished, _job_started
+    from app.workers.tasks import _claim_job, _complete_job, _job_finished, _job_started
 
     tenant_id = str(resolve_current_tenant_id(request, current_user, db) or "")
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID manquant")
 
-    content = await file.read()
-    headers, rows = _parse_csv_bytes(content)
+    headers, rows = await _read_csv(file)
 
     job_id = _job_started(
         "import_teachers", tenant_id,
@@ -660,18 +690,17 @@ async def confirm_teacher_import(
         skip_errors=skip_errors, user_id=current_user.get("id"), filename=file.filename,
     )
 
-    if arq_job_id is None:
+    def _run_inline() -> None:
         try:
+            job = _claim_job(db, job_id, wait=False)
+            if job is None:
+                # La file avait bien reçu le job : le worker s'en charge.
+                return
             outcome = run_teacher_import(db, tenant_id, headers, rows, skip_errors=skip_errors)
             log_audit(
                 db, user_id=current_user.get("id"), tenant_id=tenant_id,
                 action="IMPORT_TEACHERS", resource_type="TEACHER",
                 details={"created": outcome["created"], "skipped": outcome["skipped"], "total": len(rows), "filename": file.filename},
-            )
-            db.commit()
-            _maybe_alert_import_failure_rate(
-                db, tenant_id=tenant_id, import_type="enseignants",
-                skipped=outcome["skipped"], total=len(rows), filename=file.filename,
             )
             result = {
                 "created": outcome["created"],
@@ -680,12 +709,21 @@ async def confirm_teacher_import(
                 "total": len(rows),
                 "message": f"{outcome['created']} enseignant(s) import\u00e9(s), {outcome['skipped']} ignor\u00e9(s)",
             }
-            _job_finished(job_id, success=True, result=result)
+            _complete_job(job, result)
+            db.commit()
         except Exception as exc:
             db.rollback()
             logger.error("Teacher import commit failed: %s", exc)
             _job_finished(job_id, success=False, error=IMPORT_FAILED_MESSAGE)
             raise HTTPException(status_code=500, detail=IMPORT_FAILED_MESSAGE)
+        _maybe_alert_import_failure_rate(
+            db, tenant_id=tenant_id, import_type="enseignants",
+            skipped=outcome["skipped"], total=len(rows), filename=file.filename,
+        )
+
+    if arq_job_id is None:
+        # Hors de la boucle asyncio : un import long ne bloque pas l'API.
+        await run_in_threadpool(_run_inline)
 
     return {"job_id": job_id}
 

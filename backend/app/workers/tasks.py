@@ -88,6 +88,31 @@ def _job_finished(job_id: str, *, success: bool, result: Optional[dict] = None, 
         db.commit()
 
 
+def _claim_job(db, job_id: str, *, wait: bool = True) -> Optional[Job]:
+    """Réserve un job d'import dans la transaction qui écrira ses données
+    (IMPORT-REPLAY-01). None = déjà traité, ou en cours ailleurs si `wait`
+    est faux. Le verrou de ligne et `_complete_job` (même transaction) font
+    qu'un job rejoué par Arq, ou lancé en ligne en plus du worker, n'écrit
+    ses lignes qu'une seule fois. SQLite ignore FOR UPDATE."""
+    job = (
+        db.query(Job).filter(Job.id == job_id)
+        .with_for_update(skip_locked=not wait)
+        .populate_existing().first()
+    )
+    if job is None or job.status != "RUNNING":
+        logger.info("Import job %s already handled, skipped", job_id)
+        return None
+    return job
+
+
+def _complete_job(job: Job, result: dict) -> None:
+    """Marque le job réussi SANS commit : validé avec les lignes importées."""
+    job.status = "SUCCESS"
+    job.result = result
+    job.error = None
+    job.finished_at = datetime.now(timezone.utc)
+
+
 async def send_welcome_email(
     ctx: dict, *, tenant_id: str, to_email: str, first_name: str, school_name: str, slug: str
 ) -> dict:
@@ -239,6 +264,9 @@ async def import_students_job(
 
     with worker_db_session(tenant_id) as db:
         try:
+            job = _claim_job(db, job_id)
+            if job is None:
+                return {"job_id": job_id, "already_handled": True}
             outcome = run_student_import(
                 db, tenant_id, headers, rows,
                 skip_errors=skip_errors, default_academic_year=default_academic_year,
@@ -255,7 +283,6 @@ async def import_students_job(
                     "total": len(rows), "filename": filename,
                 },
             )
-            db.commit()
             result = {
                 "created": outcome["created"],
                 "skipped": outcome["skipped"],
@@ -263,7 +290,8 @@ async def import_students_job(
                 "total": len(rows),
                 "message": f"{outcome['created']} élève(s) importé(s), {outcome['skipped']} ignoré(s)",
             }
-            _job_finished(job_id, success=True, result=result)
+            _complete_job(job, result)
+            db.commit()
             return result
         except Exception as exc:
             db.rollback()
@@ -290,6 +318,9 @@ async def import_parents_job(
 
     with worker_db_session(tenant_id) as db:
         try:
+            job = _claim_job(db, job_id)
+            if job is None:
+                return {"job_id": job_id, "already_handled": True}
             outcome = run_parent_import(db, tenant_id, headers, rows, skip_errors=skip_errors)
             log_audit(
                 db, user_id=user_id, tenant_id=tenant_id,
@@ -304,7 +335,6 @@ async def import_parents_job(
                     "filename": filename,
                 },
             )
-            db.commit()
             result = {
                 "created_parents": outcome["created_parents"],
                 "reused_parents": outcome["reused_parents"],
@@ -318,7 +348,8 @@ async def import_parents_job(
                     f"{outcome['created_links']} lien(s) élève créé(s)"
                 ),
             }
-            _job_finished(job_id, success=True, result=result)
+            _complete_job(job, result)
+            db.commit()
             return result
         except Exception as exc:
             db.rollback()
@@ -343,13 +374,15 @@ async def import_teachers_job(
 
     with worker_db_session(tenant_id) as db:
         try:
+            job = _claim_job(db, job_id)
+            if job is None:
+                return {"job_id": job_id, "already_handled": True}
             outcome = run_teacher_import(db, tenant_id, headers, rows, skip_errors=skip_errors)
             log_audit(
                 db, user_id=user_id, tenant_id=tenant_id,
                 action="IMPORT_TEACHERS", resource_type="TEACHER",
                 details={"created": outcome["created"], "skipped": outcome["skipped"], "total": len(rows), "filename": filename},
             )
-            db.commit()
             result = {
                 "created": outcome["created"],
                 "skipped": outcome["skipped"],
@@ -357,7 +390,8 @@ async def import_teachers_job(
                 "total": len(rows),
                 "message": f"{outcome['created']} enseignant(s) importé(s), {outcome['skipped']} ignoré(s)",
             }
-            _job_finished(job_id, success=True, result=result)
+            _complete_job(job, result)
+            db.commit()
             return result
         except Exception as exc:
             db.rollback()
