@@ -276,6 +276,8 @@ SENSITIVE_PERMISSIONS: set[str] = {
     "finance:write", "payments:write", "invoices:write", "fees:write",
     # security / compliance administration
     "mfa:manage", "audit:write", "rgpd:write", "rgpd:delete",
+    # paie, coordonnées bancaires et salaires du personnel
+    "hr_payroll:read", "hr_payroll:write", "hr_contracts:write",
 }
 
 
@@ -699,6 +701,8 @@ ROLE_PERMISSIONS: dict = {
         "schedule:read", "schedule:write",
         # Operational
         "hr:read", "hr:write",
+        # Droits RH par donnée (LOT-03, matrice validée le 2026-11-30).
+        "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write", "hr_contracts:read", "hr_contracts:write", "hr_payroll:read", "hr_payroll:write",
         # Permissions audit (2026-09): frontend already grants
         # "teacher_progress:read" to this role (src/lib/permissions.ts) for
         # the /admin/teacher-hours nav item, but no backend permission of
@@ -791,6 +795,8 @@ ROLE_PERMISSIONS: dict = {
         "admissions:read", "admissions:write",
         "inventory:read", "inventory:write",
         "hr:read", "hr:write",
+        # Droits RH par donnée (LOT-03, matrice validée le 2026-11-30).
+        "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write", "hr_contracts:read", "hr_contracts:write", "hr_payroll:read",
         # Permissions audit (2026-09), same gap as TENANT_ADMIN above:
         # frontend grants DIRECTOR "teacher_progress:read" for
         # /admin/teacher-hours, but the backend permission and the
@@ -902,6 +908,8 @@ ROLE_PERMISSIONS: dict = {
               # that file's module docstring) rather than removing access
               # this role's UI already exposes.
               "hr:read", "hr:write",
+              # Droits RH par donnée (LOT-03, matrice validée le 2026-11-30).
+              "hr_directory:read",
               # Permissions audit (2026-09), same gap as TENANT_ADMIN/
               # DIRECTOR/DEPARTMENT_HEAD above: frontend grants STAFF
               # "teacher_progress:read" for /admin/teacher-hours, but
@@ -942,6 +950,8 @@ ROLE_PERMISSIONS: dict = {
     "ACCOUNTANT": ["finance:read", "finance:write", "students:read", "payments:read", "payments:write",
                     "inventory:read", "settings:read",
                     "hr:read", "hr:write",
+                    # Droits RH par donnée (LOT-03, matrice validée le 2026-11-30).
+                    "hr_directory:read", "hr_leave:read", "hr_contracts:read", "hr_payroll:read", "hr_payroll:write",
                     "communications:read", "communications:write",  # same fix as STAFF above
                     # Permissions audit (2026-09): frontend grants
                     # ACCOUNTANT "dashboard:admin" for the same analytics
@@ -954,6 +964,8 @@ ROLE_PERMISSIONS: dict = {
                   "certificates:read", "certificates:write",
                   "inventory:read", "inventory:write",
                   "hr:read", "hr:write",
+                  # Droits RH par donnée (LOT-03, matrice validée le 2026-11-30).
+                  "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write",
                   "teacher_progress:read", "teacher_progress:write",  # same fix as STAFF above
                   # Permissions audit (2026-09): frontend grants SECRETARY
                   # "rooms:read" for /admin/bookings, but school_life:read/

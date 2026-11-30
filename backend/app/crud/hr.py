@@ -22,6 +22,13 @@ from app.schemas.hr import (
 _LIST_SAFETY_LIMIT = 1000
 
 
+def _audited(db: Session, db_obj, audit) -> None:
+    """Trace écrite dans la MÊME transaction que l'opération (HR-AUDIT-01)."""
+    if audit is not None:
+        db.flush()
+        audit(db_obj)
+
+
 # --- Employee ---
 def get_employees(db: Session, tenant_id: UUID) -> List[Employee]:
     return (
@@ -32,17 +39,18 @@ def get_employees(db: Session, tenant_id: UUID) -> List[Employee]:
 def get_employee(db: Session, employee_id: UUID, tenant_id: UUID) -> Optional[Employee]:
     return db.query(Employee).filter(Employee.id == employee_id, Employee.tenant_id == tenant_id).first()
 
-def create_employee(db: Session, obj_in: EmployeeCreate, tenant_id: UUID) -> Employee:
+def create_employee(db: Session, obj_in: EmployeeCreate, tenant_id: UUID, audit=None) -> Employee:
     db_obj = Employee(
         **obj_in.model_dump(),
         tenant_id=tenant_id
     )
     db.add(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     db.refresh(db_obj)
     return db_obj
 
-def update_employee(db: Session, employee_id: UUID, obj_in: EmployeeUpdate, tenant_id: UUID) -> Optional[Employee]:
+def update_employee(db: Session, employee_id: UUID, obj_in: EmployeeUpdate, tenant_id: UUID, audit=None) -> Optional[Employee]:
     db_obj = get_employee(db, employee_id, tenant_id)
     if not db_obj:
         return None
@@ -52,6 +60,7 @@ def update_employee(db: Session, employee_id: UUID, obj_in: EmployeeUpdate, tena
         setattr(db_obj, field, value)
     
     db.add(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     db.refresh(db_obj)
     return db_obj
@@ -60,7 +69,7 @@ class EmployeeHasProtectedHistory(Exception):
     """Employment and payroll records require retention, not cascading deletion."""
 
 
-def delete_employee(db: Session, employee_id: UUID, tenant_id: UUID) -> bool:
+def delete_employee(db: Session, employee_id: UUID, tenant_id: UUID, audit=None) -> bool:
     # FK inserts acquire a PostgreSQL key-share lock on this row. Lock it
     # before checking history so a concurrent child insert cannot race DELETE.
     db_obj = db.query(Employee).filter(
@@ -78,6 +87,7 @@ def delete_employee(db: Session, employee_id: UUID, tenant_id: UUID) -> bool:
                 "Employee has employment or payroll history; deactivate instead"
             )
     db.delete(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     return True
 
@@ -91,7 +101,7 @@ def get_contracts(db: Session, tenant_id: UUID) -> List[Contract]:
 def get_contract(db: Session, contract_id: UUID, tenant_id: UUID) -> Optional[Contract]:
     return db.query(Contract).filter(Contract.id == contract_id, Contract.tenant_id == tenant_id).first()
 
-def create_contract(db: Session, obj_in: ContractCreate, tenant_id: UUID) -> Contract:
+def create_contract(db: Session, obj_in: ContractCreate, tenant_id: UUID, audit=None) -> Contract:
     ensure_in_tenant(db, tenant_id, "employees", obj_in.employee_id)
     if obj_in.is_current:
         # Reset others for this employee
@@ -105,11 +115,12 @@ def create_contract(db: Session, obj_in: ContractCreate, tenant_id: UUID) -> Con
         tenant_id=tenant_id
     )
     db.add(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     db.refresh(db_obj)
     return db_obj
 
-def update_contract(db: Session, contract_id: UUID, obj_in: ContractUpdate, tenant_id: UUID) -> Optional[Contract]:
+def update_contract(db: Session, contract_id: UUID, obj_in: ContractUpdate, tenant_id: UUID, audit=None) -> Optional[Contract]:
     db_obj = get_contract(db, contract_id, tenant_id)
     if not db_obj:
         return None
@@ -126,15 +137,17 @@ def update_contract(db: Session, contract_id: UUID, obj_in: ContractUpdate, tena
         setattr(db_obj, field, value)
     
     db.add(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     db.refresh(db_obj)
     return db_obj
 
-def delete_contract(db: Session, contract_id: UUID, tenant_id: UUID) -> bool:
+def delete_contract(db: Session, contract_id: UUID, tenant_id: UUID, audit=None) -> bool:
     db_obj = get_contract(db, contract_id, tenant_id)
     if not db_obj:
         return False
     db.delete(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     return True
 
@@ -161,7 +174,7 @@ def _has_overlapping_leave(db: Session, *, tenant_id: UUID, employee_id: UUID, s
     ).first() is not None
 
 
-def create_leave_request(db: Session, obj_in: LeaveRequestCreate, tenant_id: UUID) -> LeaveRequest:
+def create_leave_request(db: Session, obj_in: LeaveRequestCreate, tenant_id: UUID, audit=None) -> LeaveRequest:
     ensure_in_tenant(db, tenant_id, "employees", obj_in.employee_id)
     # BUSINESS-RULE FIX (institutional-readiness audit, 2026-09): nothing
     # prevented the same employee from having two overlapping leave
@@ -175,11 +188,12 @@ def create_leave_request(db: Session, obj_in: LeaveRequestCreate, tenant_id: UUI
         tenant_id=tenant_id
     )
     db.add(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     db.refresh(db_obj)
     return db_obj
 
-def update_leave_status(db: Session, leave_id: UUID, obj_in: LeaveRequestUpdate, tenant_id: UUID) -> Optional[LeaveRequest]:
+def update_leave_status(db: Session, leave_id: UUID, obj_in: LeaveRequestUpdate, tenant_id: UUID, audit=None) -> Optional[LeaveRequest]:
     db_obj = get_leave_request(db, leave_id, tenant_id)
     if not db_obj:
         return None
@@ -197,15 +211,17 @@ def update_leave_status(db: Session, leave_id: UUID, obj_in: LeaveRequestUpdate,
         setattr(db_obj, field, value)
 
     db.add(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     db.refresh(db_obj)
     return db_obj
 
-def delete_leave_request(db: Session, leave_id: UUID, tenant_id: UUID) -> bool:
+def delete_leave_request(db: Session, leave_id: UUID, tenant_id: UUID, audit=None) -> bool:
     db_obj = get_leave_request(db, leave_id, tenant_id)
     if not db_obj:
         return False
     db.delete(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     return True
 
@@ -220,18 +236,19 @@ def get_payslips(db: Session, tenant_id: UUID) -> List[Payslip]:
 def get_payslip(db: Session, payslip_id: UUID, tenant_id: UUID) -> Optional[Payslip]:
     return db.query(Payslip).filter(Payslip.id == payslip_id, Payslip.tenant_id == tenant_id).first()
 
-def create_payslip(db: Session, obj_in: PayslipCreate, tenant_id: UUID) -> Payslip:
+def create_payslip(db: Session, obj_in: PayslipCreate, tenant_id: UUID, audit=None) -> Payslip:
     ensure_in_tenant(db, tenant_id, "employees", obj_in.employee_id)
     db_obj = Payslip(
         **obj_in.model_dump(),
         tenant_id=tenant_id
     )
     db.add(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     db.refresh(db_obj)
     return db_obj
 
-def update_payslip(db: Session, payslip_id: UUID, obj_in: PayslipUpdate, tenant_id: UUID) -> Optional[Payslip]:
+def update_payslip(db: Session, payslip_id: UUID, obj_in: PayslipUpdate, tenant_id: UUID, audit=None) -> Optional[Payslip]:
     db_obj = get_payslip(db, payslip_id, tenant_id)
     if not db_obj:
         return None
@@ -241,15 +258,17 @@ def update_payslip(db: Session, payslip_id: UUID, obj_in: PayslipUpdate, tenant_
         setattr(db_obj, field, value)
     
     db.add(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     db.refresh(db_obj)
     return db_obj
 
-def delete_payslip(db: Session, payslip_id: UUID, tenant_id: UUID) -> bool:
+def delete_payslip(db: Session, payslip_id: UUID, tenant_id: UUID, audit=None) -> bool:
     db_obj = get_payslip(db, payslip_id, tenant_id)
     if not db_obj:
         return False
     db.delete(db_obj)
+    _audited(db, db_obj, audit)
     db.commit()
     return True
 

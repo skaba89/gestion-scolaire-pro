@@ -305,7 +305,7 @@ export const AdminLayout = () => {
       icon: Cog,
       items: [
         { href: getTenantUrl("/admin/users"), label: t("nav.users"), icon: UsersRound, permission: "users:read" },
-        { href: getTenantUrl("/admin/hr"), label: t("nav.hr"), icon: Briefcase, permission: "users:update" }, // HR requires restricted access
+        { href: getTenantUrl("/admin/hr"), label: t("nav.hr"), icon: Briefcase, permission: "hr_directory:read" }, // onglets filtrés par hr_leave / hr_contracts / hr_payroll
         { href: getTenantUrl("/admin/security"), label: t("nav.security"), icon: Shield, permission: "tenant:manage" },
         { href: getTenantUrl("/admin/exports"), label: t("nav.exports"), icon: Download, permission: "students:export" },
         { href: getTenantUrl("/admin/data-import"), label: t("nav.dataImport"), icon: Upload, permission: "students:import" },

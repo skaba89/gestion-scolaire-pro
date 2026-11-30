@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 import { useHumanResources } from "@/hooks/useHumanResources";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Payslip } from "@/types/humanResources";
 import { useTenant } from "@/contexts/TenantContext";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -13,6 +14,8 @@ import { PayslipDialog } from "./PayslipDialog";
 import { toast } from "sonner";
 
 export function PayslipsTab() {
+    const { can } = usePermissions();
+    const canWrite = can("hr_payroll:write");
     const { tenant } = useTenant();
     const { usePayslips, useCreatePayslip, useUpdatePayslip, useDeletePayslip, useEmployees } = useHumanResources();
     const { data: payslipsData, isLoading } = usePayslips();
@@ -80,9 +83,9 @@ export function PayslipsTab() {
                         <CardTitle>Fiches de paie</CardTitle>
                         <CardDescription>Gérez les bulletins de salaire</CardDescription>
                     </div>
-                    <Button onClick={handleOpenCreate}>
+                    {canWrite && <Button onClick={handleOpenCreate}>
                         <Plus className="h-4 w-4 mr-2" /> Nouveau bulletin
-                    </Button>
+                    </Button>}
                 </div>
             </CardHeader>
             <CardContent>
@@ -95,8 +98,8 @@ export function PayslipsTab() {
                         payslips={payslips}
                         currency={currency}
                         months={months}
-                        onEdit={handleOpenEdit}
-                        onDelete={handleOpenDelete}
+                        onEdit={canWrite ? handleOpenEdit : undefined}
+                        onDelete={canWrite ? handleOpenDelete : undefined}
                     />
                 )}
 

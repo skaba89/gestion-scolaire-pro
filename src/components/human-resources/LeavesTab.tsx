@@ -5,11 +5,14 @@ import { Plus } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 import { useHumanResources } from "@/hooks/useHumanResources";
+import { usePermissions } from "@/hooks/usePermissions";
 import { LeaveRequest } from "@/types/humanResources";
 import { LeavesTable } from "./LeavesTable";
 import { LeaveDialog } from "./LeaveDialog";
 
 export function LeavesTab() {
+    const { can } = usePermissions();
+    const canWrite = can("hr_leave:write");
     const { useLeaveRequests, useCreateLeaveRequest, useUpdateLeaveStatus, useDeleteLeaveRequest, useEmployees } = useHumanResources();
     const { data: leaveRequestsData, isLoading } = useLeaveRequests();
     const leaveRequests = leaveRequestsData?.leaveRequests || [];
@@ -64,9 +67,9 @@ export function LeavesTab() {
                         <CardTitle>Demandes de congés</CardTitle>
                         <CardDescription>Gérez les demandes de congés du personnel</CardDescription>
                     </div>
-                    <Button onClick={handleOpenCreate}>
+                    {canWrite && <Button onClick={handleOpenCreate}>
                         <Plus className="h-4 w-4 mr-2" /> Nouvelle demande
-                    </Button>
+                    </Button>}
                 </div>
             </CardHeader>
             <CardContent>
@@ -77,8 +80,8 @@ export function LeavesTab() {
                 ) : (
                     <LeavesTable
                         leaveRequests={leaveRequests}
-                        onStatusUpdate={handleStatusUpdate}
-                        onDelete={handleOpenDelete}
+                        onStatusUpdate={canWrite ? handleStatusUpdate : undefined}
+                        onDelete={canWrite ? handleOpenDelete : undefined}
                     />
                 )}
 

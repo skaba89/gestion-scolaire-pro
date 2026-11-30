@@ -31,8 +31,8 @@ interface EmployeesTableProps {
     onPageChange: (page: number) => void;
     onPageSizeChange: (pageSize: number) => void;
     onView: (employee: Employee) => void;
-    onEdit: (employee: Employee) => void;
-    onDelete: (employee: Employee) => void;
+    onEdit?: (employee: Employee) => void;
+    onDelete?: (employee: Employee) => void;
 }
 
 export function EmployeesTable({
@@ -97,12 +97,12 @@ export function EmployeesTable({
                                         <Button variant="ghost" size="icon" onClick={() => onView(employee)} aria-label="Voir details">
                                             <Eye className="h-4 w-4 text-blue-600" />
                                         </Button>
-                                        <Button variant="ghost" size="icon" onClick={() => onEdit(employee)} aria-label="Modifier">
+                                        {onEdit && <Button variant="ghost" size="icon" onClick={() => onEdit(employee)} aria-label="Modifier">
                                             <Edit className="h-4 w-4 text-amber-600" />
-                                        </Button>
-                                        <Button variant="ghost" size="icon" onClick={() => onDelete(employee)} aria-label="Supprimer">
+                                        </Button>}
+                                        {onDelete && <Button variant="ghost" size="icon" onClick={() => onDelete(employee)} aria-label="Supprimer">
                                             <Trash2 className="h-4 w-4 text-red-600" />
-                                        </Button>
+                                        </Button>}
                                     </TableCell>
                                 </TableRow>
                             ))

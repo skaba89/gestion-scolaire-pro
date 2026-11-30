@@ -97,6 +97,16 @@ export type Permission =
   // Vie scolaire (miroir de backend ROLE_PERMISSIONS)
   | "school_life:read"
 
+  // Ressources humaines (miroir de backend ROLE_PERMISSIONS, LOT-03)
+  | "hr_directory:read"
+  | "hr_directory:write"
+  | "hr_leave:read"
+  | "hr_leave:write"
+  | "hr_contracts:read"
+  | "hr_contracts:write"
+  | "hr_payroll:read"
+  | "hr_payroll:write"
+
   // Departments
   | "departments:read"
   | "departments:manage"
@@ -134,6 +144,7 @@ export type Permission =
 // Permission matrix by role
 export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   SUPER_ADMIN: [
+    "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write", "hr_contracts:read", "hr_contracts:write", "hr_payroll:read", "hr_payroll:write",
     // Super admin has all permissions
     "users:read", "users:create", "users:update", "users:delete", "users:assign_roles",
     "students:read", "students:create", "students:update", "students:delete", "students:import", "students:export", "students:view_details",
@@ -160,6 +171,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
 
   TENANT_ADMIN: [
+    "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write", "hr_contracts:read", "hr_contracts:write", "hr_payroll:read", "hr_payroll:write",
     "users:read", "users:create", "users:update", "users:delete", "users:assign_roles",
     "students:read", "students:create", "students:update", "students:delete", "students:import", "students:export", "students:view_details",
     "enrollments:read", "enrollments:create", "enrollments:update", "enrollments:manage",
@@ -185,6 +197,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
 
   DIRECTOR: [
+    "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write", "hr_contracts:read", "hr_contracts:write", "hr_payroll:read",
     "users:read", "users:create", "users:update",
     "students:read", "students:create", "students:update", "students:import", "students:export", "students:view_details",
     "enrollments:read", "enrollments:create", "enrollments:update", "enrollments:manage",
@@ -269,6 +282,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
 
   ACCOUNTANT: [
+    "hr_directory:read", "hr_leave:read", "hr_contracts:read", "hr_payroll:read", "hr_payroll:write",
     "students:read",
     "fees:read", "fees:manage",
     "invoices:read", "invoices:create", "invoices:update",
@@ -289,6 +303,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
 
   STAFF: [
+    "hr_directory:read",
     "users:read",
     "students:read", "students:create", "students:update", "students:import", "students:view_details",
     "enrollments:read", "enrollments:create", "enrollments:update", "enrollments:manage",
@@ -306,6 +321,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
 
   SECRETARY: [
+    "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write",
     "users:read",
     "students:read", "students:create", "students:update", "students:view_details",
     "enrollments:read", "enrollments:create", "enrollments:update", "enrollments:manage",
