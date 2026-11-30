@@ -13,11 +13,12 @@ import hmac
 import threading
 import time
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 import pytest
 from conftest import get_test_client
+from sqlalchemy import text
 
 client = get_test_client()
 
@@ -308,6 +309,114 @@ class TestInvoiceCeiling:
                                        "item_price": "60000", "hmac_compute": sign})
         assert _state(ctx, ref) == (100_000, "PARTIAL", "PENDING")
         assert _last_event(ref).outcome == "rejected"
+
+
+@postgres_only
+class TestManualPayment:
+    """Encaissement saisi par le personnel depuis l'ouverture du paiement en
+    ligne : ce pourrait être le même argent, jamais crédité deux fois."""
+
+    @pytest.fixture(autouse=True)
+    def alerts(self, monkeypatch):
+        from app.api.v1.endpoints.operational import parents
+
+        sent = []
+        monkeypatch.setattr(parents, "_send_webhook_rejection_alert", lambda *a: sent.append(a))
+        return sent
+
+    @pytest.fixture(params=["cinetpay", "paytech"])
+    def gateway(self, request, api):
+        api.answer = _check(amount="50000")
+        return request.param
+
+    def _school(self):
+        return _school({"cinetPayApiKey": "k", "cinetPaySiteId": "445160", "paytechApiKey": "k",
+                        "paytechSecretKey": "s"}, InvoiceStatus.PARTIAL, paid=50_000)
+
+    def _online(self, ctx, gateway):
+        prefix = "CP-" if gateway == "cinetpay" else "PT-"
+        return self._payment(ctx, prefix + uuid.uuid4().hex[:16].upper(), PaymentMethod.MOBILE_MONEY,
+                             PaymentStatus.PENDING, hours=-1)
+
+    def _payment(self, ctx, ref=None, method=PaymentMethod.CASH, status=PaymentStatus.COMPLETED, hours=0):
+        ref = ref or f"REC-{uuid.uuid4().hex[:8]}"
+        with SessionLocal() as db:
+            db.add(Payment(id=str(uuid.uuid4()), tenant_id=ctx["tid"], student_id=ctx["sid"], invoice_id=ctx["iid"],
+                           amount=50_000, currency="GNF", payment_date=date.today(), payment_method=method,
+                           status=status, reference=ref,
+                           created_at=datetime.now(timezone.utc) + timedelta(hours=hours)))
+            db.commit()
+        return ref
+
+    def _notify(self, gateway, ref):
+        if gateway == "cinetpay":
+            return client.post(URL, data=_notification(ref))
+        sign = hmac.new(b"s", f"50000|{ref}|k".encode(), hashlib.sha256).hexdigest()
+        return client.post(PAYTECH_URL, json={"type_event": "sale_complete", "ref_command": ref,
+                                              "item_price": "50000", "hmac_compute": sign})
+
+    @pytest.mark.parametrize("method", [PaymentMethod.CASH, PaymentMethod.MOBILE_MONEY])
+    def test_manual_payment_since_then_blocks_and_alerts_once(self, gateway, method, alerts):
+        ctx = self._school()
+        ref = self._online(ctx, gateway)
+        self._payment(ctx, method=method)
+        for _ in range(3):
+            assert self._notify(gateway, ref).status_code == 200
+        assert _state(ctx, ref) == (50_000, "PARTIAL", "PENDING")
+        assert len(alerts) == 1
+        with SessionLocal() as db:
+            reasons = [e.reason for e in db.query(PaymentWebhookEvent).filter(
+                PaymentWebhookEvent.transaction_id == ref, PaymentWebhookEvent.outcome == "rejected")]
+        # Même préfixe que la relance (LOT-05), qui ne relit plus ce paiement.
+        assert len(reasons) == 1 and reasons[0].startswith("paiement encaissé non imputé : un encaissement")
+
+    @pytest.mark.parametrize("other", [
+        {"hours": -5}, {"status": PaymentStatus.PENDING},
+        {"ref": "CP-", "method": PaymentMethod.MOBILE_MONEY}, {"ref": "PT-", "method": PaymentMethod.MOBILE_MONEY},
+    ], ids=["avant", "en-attente", "cinetpay", "paytech"])
+    def test_other_payments_do_not_block(self, gateway, other, alerts):
+        ctx = self._school()
+        ref = self._online(ctx, gateway)
+        if "ref" in other:
+            other = {**other, "ref": other["ref"] + uuid.uuid4().hex[:16].upper()}
+        self._payment(ctx, **other)
+        self._notify(gateway, ref)
+        assert _state(ctx, ref) == (100_000, "PARTIAL", "COMPLETED") and alerts == []
+
+    def test_payment_on_another_invoice_does_not_block(self, gateway):
+        ctx, other = self._school(), self._school()
+        ref = self._online(ctx, gateway)
+        self._payment(other)
+        self._notify(gateway, ref)
+        assert _state(ctx, ref) == (100_000, "PARTIAL", "COMPLETED")
+
+    def test_replay_after_credit_is_not_an_alert(self, gateway, alerts):
+        """Encaissement saisi APRÈS le crédit en ligne : situation normale."""
+        ctx = self._school()
+        ref = self._online(ctx, gateway)
+        self._notify(gateway, ref)
+        self._payment(ctx)
+        self._notify(gateway, ref)
+        assert _state(ctx, ref) == (100_000, "PARTIAL", "COMPLETED") and alerts == []
+
+    def test_manual_payment_in_progress_is_waited_for(self, gateway):
+        """Saisie non encore validée : la notification attend la facture."""
+        ctx = self._school()
+        ref = self._online(ctx, gateway)
+        worker = threading.Thread(target=self._notify, args=(gateway, ref))
+        with SessionLocal() as db:
+            db.execute(text("UPDATE invoices SET updated_at = now() WHERE id = :i"), {"i": ctx["iid"]})
+            worker.start()
+            worker.join(timeout=2)
+            waiting = worker.is_alive()
+            db.add(Payment(id=str(uuid.uuid4()), tenant_id=ctx["tid"], student_id=ctx["sid"], invoice_id=ctx["iid"],
+                           amount=50_000, currency="GNF", payment_date=date.today(),
+                           payment_method=PaymentMethod.CASH, status=PaymentStatus.COMPLETED,
+                           reference=f"REC-{uuid.uuid4().hex[:8]}"))
+            db.commit()
+        worker.join(timeout=30)
+        assert waiting and not worker.is_alive()
+        assert _state(ctx, ref) == (50_000, "PARTIAL", "PENDING")
 
 
 @postgres_only
