@@ -16,6 +16,7 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock("@/contexts/TenantContext", () => ({ useTenant: () => ({ tenant: { slug: "ecole", type: "primary" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ hasRole: () => true }) }));
 
 import PublicPagesManager from "../PublicPagesManager";
 

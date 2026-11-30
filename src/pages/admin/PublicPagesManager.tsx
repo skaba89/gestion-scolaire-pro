@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
 import { useTenant } from "@/contexts/TenantContext";
 import { SectionsBuilder } from "@/components/public-pages/SectionsBuilder";
+import { EditorialWorkflowSetting } from "@/components/public-pages/EditorialWorkflowSetting";
 import { PublicPageHistory, PublicPagePreview } from "@/components/public-pages/PublicPageHistory";
 import type { PublicPageSection } from "@/hooks/usePublicPages";
 import { getTenantTemplateGroup } from "@/lib/tenantTemplateGroup";
@@ -198,6 +199,9 @@ async function fetchFullPage(id: string): Promise<PublicPage> {
   const { data } = await apiClient.get<PublicPage>(`/public-pages/${id}/`);
   return data;
 }
+
+// Page archivée, ou relecture activée : l'API refuse une modification directe.
+const isRefused = (error: unknown) => (error as { response?: { status?: number } })?.response?.status === 409;
 
 function slugify(text: string): string {
   return text
@@ -495,9 +499,11 @@ export default function PublicPagesManager() {
 
       closeForm();
       invalidatePages();
-    } catch {
+    } catch (error) {
       toast.error(
-        editingPage
+        isRefused(error)
+          ? t("publicPages.directChangeRefused")
+          : editingPage
           ? t("publicPages.updateError")
           : t("publicPages.createError")
       );
@@ -689,8 +695,8 @@ export default function PublicPagesManager() {
     try {
       await apiClient.put(`/public-pages/${page.id}/`, { is_published: !page.is_published });
       invalidatePages();
-    } catch {
-      toast.error("Impossible de modifier le statut de la page");
+    } catch (error) {
+      toast.error(isRefused(error) ? t("publicPages.directChangeRefused") : "Impossible de modifier le statut de la page");
     } finally {
       setTogglingPublishId(null);
     }
@@ -719,7 +725,8 @@ export default function PublicPagesManager() {
             {t("publicPages.pageSubtitle")}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <EditorialWorkflowSetting />
           {availableTemplates.length > 0 && (
             <Button variant="outline" onClick={openTemplatePicker} className="gap-2">
               <LayoutTemplate className="h-4 w-4" />
