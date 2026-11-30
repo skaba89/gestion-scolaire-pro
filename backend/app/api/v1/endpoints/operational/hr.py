@@ -236,13 +236,14 @@ def delete_contract(
     current_user: dict = Depends(require_permission("hr_contracts:write")),
 ):
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
-    success = crud_hr.delete_contract(
-        db, contract_id=contract_id, tenant_id=tenant_id,
-        audit=_auditor(db, current_user, tenant_id, "DELETE_CONTRACT", "CONTRACT"),
-    )
-    if not success:
-        raise HTTPException(status_code=404, detail="Contract not found")
-    return {"status": "success"}
+    try:
+        crud_hr.delete_contract(db, contract_id=contract_id, tenant_id=tenant_id)
+    except crud_hr.ProtectedHRRecord:
+        raise HTTPException(
+            status_code=409,
+            detail="Un contrat de travail est conservé ; marquez-le comme terminé au lieu de le supprimer.",
+        )
+    raise HTTPException(status_code=404, detail="Contract not found")
 
 # --- Leave Requests ---
 
@@ -344,10 +345,13 @@ def update_payslip(
 ):
     """Update a payslip."""
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
-    payslip = crud_hr.update_payslip(
-        db, payslip_id=payslip_id, obj_in=obj_in, tenant_id=tenant_id,
-        audit=_auditor(db, current_user, tenant_id, "UPDATE_PAYSLIP", "PAYSLIP", obj_in.model_fields_set),
-    )
+    try:
+        payslip = crud_hr.update_payslip(
+            db, payslip_id=payslip_id, obj_in=obj_in, tenant_id=tenant_id,
+            audit=_auditor(db, current_user, tenant_id, "UPDATE_PAYSLIP", "PAYSLIP", obj_in.model_fields_set),
+        )
+    except crud_hr.ProtectedHRRecord:
+        raise HTTPException(status_code=409, detail="Un bulletin finalisé ne peut plus être modifié.")
     if not payslip:
         raise HTTPException(status_code=404, detail="Payslip not found")
     return payslip
@@ -360,10 +364,13 @@ def delete_payslip(
     current_user: dict = Depends(require_permission("hr_payroll:write")),
 ):
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
-    success = crud_hr.delete_payslip(
-        db, payslip_id=payslip_id, tenant_id=tenant_id,
-        audit=_auditor(db, current_user, tenant_id, "DELETE_PAYSLIP", "PAYSLIP"),
-    )
+    try:
+        success = crud_hr.delete_payslip(
+            db, payslip_id=payslip_id, tenant_id=tenant_id,
+            audit=_auditor(db, current_user, tenant_id, "DELETE_PAYSLIP", "PAYSLIP"),
+        )
+    except crud_hr.ProtectedHRRecord:
+        raise HTTPException(status_code=409, detail="Un bulletin finalisé est conservé et ne peut pas être supprimé.")
     if not success:
         raise HTTPException(status_code=404, detail="Payslip not found")
     return {"status": "success"}
