@@ -412,6 +412,8 @@ async def export_submissions_csv(
     import csv
     import io
 
+    from app.utils.csv_safety import csv_safe
+
     _require_staff_min(current_user)
     tenant_id = _get_tenant_id(request, current_user, db)
 
@@ -426,8 +428,9 @@ async def export_submissions_csv(
     for row in rows:
         writer.writerow([
             row.created_at.isoformat() if row.created_at else "",
-            row.name, row.email, row.phone or "", row.subject or "",
-            row.message, "oui" if row.is_read else "non",
+            # Saisi par un visiteur : jamais interprétable comme formule.
+            csv_safe(row.name), csv_safe(row.email), csv_safe(row.phone), csv_safe(row.subject),
+            csv_safe(row.message), "oui" if row.is_read else "non",
         ])
 
     return Response(
