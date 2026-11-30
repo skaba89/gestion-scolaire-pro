@@ -6,12 +6,15 @@ import { Search, Plus } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 import { useHumanResources } from "@/hooks/useHumanResources";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Employee } from "@/types/humanResources";
 import { EmployeesTable } from "./EmployeesTable";
 import { EmployeeDialog } from "./EmployeeDialog";
 import { EmployeeViewDialog } from "./EmployeeViewDialog";
 
 export function EmployeesTab() {
+    const { can } = usePermissions();
+    const canWrite = can("hr_directory:write");
     const { useEmployees, useCreateEmployee, useUpdateEmployee, useDeleteEmployee } = useHumanResources();
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -94,9 +97,9 @@ export function EmployeesTab() {
                                 className="pl-10 w-64"
                             />
                         </div>
-                        <Button onClick={handleOpenCreate}>
+                        {canWrite && <Button onClick={handleOpenCreate}>
                             <Plus className="h-4 w-4 mr-2" /> Ajouter
-                        </Button>
+                        </Button>}
                     </div>
                 </div>
             </CardHeader>
@@ -115,8 +118,8 @@ export function EmployeesTab() {
                         onPageChange={setCurrentPage}
                         onPageSizeChange={setPageSize}
                         onView={handleOpenView}
-                        onEdit={handleOpenEdit}
-                        onDelete={handleOpenDelete}
+                        onEdit={canWrite ? handleOpenEdit : undefined}
+                        onDelete={canWrite ? handleOpenDelete : undefined}
                     />
                 )}
 

@@ -9,8 +9,8 @@ import { LeaveRequest, LEAVE_TYPE_LABELS, LEAVE_STATUS_COLORS } from "@/types/hu
 
 interface LeavesTableProps {
     leaveRequests: LeaveRequest[];
-    onStatusUpdate: (id: string, status: "APPROVED" | "REJECTED") => void;
-    onDelete: (leave: LeaveRequest) => void;
+    onStatusUpdate?: (id: string, status: "APPROVED" | "REJECTED") => void;
+    onDelete?: (leave: LeaveRequest) => void;
 }
 
 export function LeavesTable({ leaveRequests, onStatusUpdate, onDelete }: LeavesTableProps) {
@@ -72,7 +72,7 @@ export function LeavesTable({ leaveRequests, onStatusUpdate, onDelete }: LeavesT
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex justify-end gap-1">
-                                        {request.status === "PENDING" && (
+                                        {onStatusUpdate && request.status === "PENDING" && (
                                             <>
                                                 <Button
                                                     size="icon"
@@ -94,7 +94,7 @@ export function LeavesTable({ leaveRequests, onStatusUpdate, onDelete }: LeavesT
                                                 </Button>
                                             </>
                                         )}
-                                        <Button
+                                        {onDelete && <Button
                                             size="icon"
                                             variant="ghost"
                                             className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50"
@@ -102,7 +102,7 @@ export function LeavesTable({ leaveRequests, onStatusUpdate, onDelete }: LeavesT
                                             aria-label="Supprimer"
                                         >
                                             <Trash2 className="h-4 w-4" />
-                                        </Button>
+                                        </Button>}
                                     </div>
                                 </TableCell>
                             </TableRow>

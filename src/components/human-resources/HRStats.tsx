@@ -1,8 +1,10 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Users, FileText, Calendar, CreditCard } from "lucide-react";
 import { useHumanResources } from "@/hooks/useHumanResources";
+import { usePermissions } from "@/hooks/usePermissions";
 
 export function HRStats() {
+    const { can } = usePermissions();
     const { useEmployees, useContracts, useLeaveRequests, usePayslips } = useHumanResources();
     const { data: employeesData } = useEmployees();
     const { data: contractsData } = useContracts();
@@ -26,7 +28,7 @@ export function HRStats() {
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Card>
+            {can("hr_directory:read") && <Card>
                 <CardContent className="pt-6">
                     <div className="flex items-center gap-4">
                         <div className="p-3 bg-blue-100 rounded-lg">
@@ -38,8 +40,8 @@ export function HRStats() {
                         </div>
                     </div>
                 </CardContent>
-            </Card>
-            <Card>
+            </Card>}
+            {can("hr_contracts:read") && <Card>
                 <CardContent className="pt-6">
                     <div className="flex items-center gap-4">
                         <div className="p-3 bg-green-100 rounded-lg">
@@ -51,8 +53,8 @@ export function HRStats() {
                         </div>
                     </div>
                 </CardContent>
-            </Card>
-            <Card>
+            </Card>}
+            {can("hr_leave:read") && <Card>
                 <CardContent className="pt-6">
                     <div className="flex items-center gap-4">
                         <div className="p-3 bg-yellow-100 rounded-lg">
@@ -64,8 +66,8 @@ export function HRStats() {
                         </div>
                     </div>
                 </CardContent>
-            </Card>
-            <Card>
+            </Card>}
+            {can("hr_payroll:read") && <Card>
                 <CardContent className="pt-6">
                     <div className="flex items-center gap-4">
                         <div className="p-3 bg-purple-100 rounded-lg">
@@ -77,7 +79,7 @@ export function HRStats() {
                         </div>
                     </div>
                 </CardContent>
-            </Card>
+            </Card>}
         </div>
     );
 }

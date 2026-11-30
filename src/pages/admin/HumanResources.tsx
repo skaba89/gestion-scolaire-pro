@@ -6,9 +6,11 @@ import { EmployeesTab } from "@/components/human-resources/EmployeesTab";
 import { ContractsTab } from "@/components/human-resources/ContractsTab";
 import { LeavesTab } from "@/components/human-resources/LeavesTab";
 import { PayslipsTab } from "@/components/human-resources/PayslipsTab";
+import { usePermissions } from "@/hooks/usePermissions";
 
 const HumanResources = () => {
   const { t } = useTranslation();
+  const { can } = usePermissions();
   const [activeTab, setActiveTab] = useState("employees");
 
   return (
@@ -21,28 +23,28 @@ const HumanResources = () => {
       <HRStats />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="employees">{t("humanResources.tabEmployees")}</TabsTrigger>
-          <TabsTrigger value="contracts">{t("humanResources.tabContracts")}</TabsTrigger>
-          <TabsTrigger value="leaves">{t("humanResources.tabLeaves")}</TabsTrigger>
-          <TabsTrigger value="payslips">{t("humanResources.tabPayslips")}</TabsTrigger>
+        <TabsList className="flex w-full flex-wrap h-auto">
+          {can("hr_directory:read") && <TabsTrigger className="flex-1" value="employees">{t("humanResources.tabEmployees")}</TabsTrigger>}
+          {can("hr_contracts:read") && <TabsTrigger className="flex-1" value="contracts">{t("humanResources.tabContracts")}</TabsTrigger>}
+          {can("hr_leave:read") && <TabsTrigger className="flex-1" value="leaves">{t("humanResources.tabLeaves")}</TabsTrigger>}
+          {can("hr_payroll:read") && <TabsTrigger className="flex-1" value="payslips">{t("humanResources.tabPayslips")}</TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="employees">
+        {can("hr_directory:read") && <TabsContent value="employees">
           <EmployeesTab />
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="contracts">
+        {can("hr_contracts:read") && <TabsContent value="contracts">
           <ContractsTab />
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="leaves">
+        {can("hr_leave:read") && <TabsContent value="leaves">
           <LeavesTab />
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="payslips">
+        {can("hr_payroll:read") && <TabsContent value="payslips">
           <PayslipsTab />
-        </TabsContent>
+        </TabsContent>}
       </Tabs>
     </div>
   );
