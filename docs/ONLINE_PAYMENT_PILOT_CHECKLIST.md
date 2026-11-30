@@ -36,8 +36,18 @@ aucun vrai paiement (CINETPAY-STATUS-01) : il lisait un statut absent de la noti
 
 Les réponses CinetPay sont **simulées** dans les tests (`test_cinetpay_webhook.py`), d'après la
 documentation consultée par extraits. **À vérifier en sandbox** : codes d'attente (623, 662, 663),
-statut `REFUSED`, devise renvoyée, calcul du `x-token`, renvoi après un 503. Aucune relance
-automatique n'existe encore (LOT-05).
+statut `REFUSED`, devise renvoyée, calcul du `x-token`, renvoi après un 503.
+
+**Relance automatique (LOT-05, non déployée, désactivée par défaut)** — chaque heure, le worker relit
+chez CinetPay les paiements `PENDING` âgés de 15 minutes à 7 jours, pour les seuls établissements
+dont `tenant.settings.cinetPayReconciliation` vaut `true`. **À n'activer qu'après la sandbox.**
+
+- Facture annulée, solde dépassé, montant ou devise différents : rien n'est crédité, alerte unique.
+- Encaissement saisi par l'établissement sur la facture après l'ouverture du paiement : rien n'est
+  crédité, alerte (ce pourrait être le même argent). Contrôle absent du webhook, qui ne garantit
+  que le plafond du solde.
+- Non couverts : PayTech, paiements de plus de 7 jours, et annulation des paiements refusés.
+- Bilan de chaque passe dans `jobs` (`reconcile_pending_payments`).
 
 ## 1. Variables et compte marchand nécessaires
 
