@@ -62,6 +62,7 @@ Données publiques : `GET /tenants/public/` (annuaire), `GET /tenants/public/{sl
 | Identifiant | Constat | État |
 |---|---|---|
 | PAGES-WIPE-01 (P0) | L'éditeur se remplissait depuis la liste, qui ne contient ni sections, ni SEO, ni couleurs : enregistrer une page effaçait son contenu ; la dupliquer créait une copie vide ; changer le titre changeait l'adresse publiée. | Corrigé en dev (`PublicPagesManager.content.test.tsx`), non déployé. Pages déjà vidées en production : non vérifié, aucun historique pour les restaurer. |
+| PAGES-RLS-01 (P1) | Sous le rôle restreint : listes et menu des pages vides, page publiée introuvable, message envoyé depuis une page refusé (404). Prouvé par 4 tests PostgreSQL rouges ; aucune donnée exposée. | Corrigé en dev (`test_public_routes_rls_restricted_role.py`), non déployé. Production non vérifiée. |
 | PAGES-PUBLISH-01 (P2) | STAFF peut créer une page déjà publiée par l'API, alors que modifier et publier exigent administration ou direction. | Ouvert — décision humaine (droits). |
 | PAGES-LINK-01 (P3) | Liens des sections, site web et réseaux sociaux (Primary School) sans filtre d'affichage. Filtre serveur sur les réseaux sociaux ; la CSP limite `javascript:`. | Ouvert. |
 | PAGES-CSV-01 (P2) | Export CSV des messages : un visiteur peut y placer une formule exécutée par le tableur. | Corrigé en dev (`test_public_form_csv_injection.py`), non déployé. Reste : autres exports CSV à auditer. |
@@ -123,7 +124,7 @@ certificats TLS côté proxy et une vérification DNS automatisée.
   2026-11-25, avec la réponse aux messages depuis « Messages reçus »).
 
 
-## 8. Plans soumis à validation (2026-11-30, aucun code écrit)
+## 8. Plans (validés le 2026-11-30, sauf annuaire des enseignants)
 
 Principe commun : un lot = une PR = une validation humaine ; tests rouges avant, verts après ; aucune
 migration existante modifiée ; aucun droit ajouté par défaut ; isolation testée sous le rôle restreint.
@@ -132,7 +133,7 @@ migration existante modifiée ; aucun droit ajouté par défaut ; isolation test
 
 | Identifiant | Constat (lecture du code) | Correction proposée |
 |---|---|---|
-| PAGES-RLS-01 | Les quatre routes publiques de `core/public_pages.py` (pages, navigation, page, formulaire) lisent des tables sous RLS **sans poser le contexte de l'établissement**, contrairement au profil public. Aucun test ne les exerçait sous le rôle restreint ; preuve en cours par tests. Production non vérifiée. | `enter_tenant_context_or_404(db, tenant.id)` après la résolution de l'établissement actif. Aucune politique RLS modifiée. |
+| PAGES-RLS-01 | Les quatre routes publiques de `core/public_pages.py` (pages, navigation, page, formulaire) lisent des tables sous RLS **sans poser le contexte de l'établissement**, contrairement au profil public. Prouvé par 4 tests PostgreSQL rouges. Production non vérifiée. | `enter_tenant_context_or_404(db, tenant.id)` après la résolution de l'établissement actif. Aucune politique RLS modifiée. |
 | CONSENT-WITHDRAW-01 | `POST /consent/record/` : `ON CONFLICT DO NOTHING` sans contrainte d'unicité trouvée, donc chaque choix insère une ligne. Après un retrait, l'ancienne ligne « accordé » subsiste, reste comptée et est relue comme valable par `ConsentManager`. | Retrait effectif des lignes précédentes, lecture du dernier choix, sans supprimer l'historique. **Ne pas réutiliser cette table pour les enseignants avant correction.** |
 | PAGES-PUBLISH-01 | STAFF peut créer une page déjà publiée. | Création par STAFF forcée en brouillon (décision D1). |
 
@@ -214,7 +215,10 @@ accessible par la fonction ; pagination ; isolation A/B sous rôle restreint.
 | ANN-2a | Table, consentement et retrait par l'enseignant, journal d'audit, effacement RGPD. | Oui |
 | ANN-2b | Page publique par établissement, sans annuaire national. | Non |
 
-### 8.4 Décisions demandées
+### 8.4 Décisions
+
+Recommandations D0 à D4, D6 et D7 **validées le 2026-11-30** (développement seulement : ni fusion, ni
+déploiement). **D5 reste ouverte : ANN-2 (enseignants) bloqué.**
 
 | N° | Question | Recommandation |
 |---|---|---|

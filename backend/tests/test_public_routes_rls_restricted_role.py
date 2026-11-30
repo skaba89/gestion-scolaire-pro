@@ -545,8 +545,11 @@ class TestPublicRoutesUnderRestrictedRole:
             assert resp.status_code == 201, resp.text
             # La page d'un autre établissement n'est jamais rattachable.
             assert client.post(url, json={**body, "page_id": pages["published_b"]}).status_code == 404
+            # Page « contact » : message sans page associée.
+            resp = client.post(url, json=body)
+            assert resp.status_code == 201, resp.text
         count = "SELECT count(*) FROM public_form_submissions WHERE tenant_id = :t"
-        assert _admin_scalar(count, t=a["id"]) == 1
+        assert _admin_scalar(count, t=a["id"]) == 2
         assert _admin_scalar(count, t=b["id"]) == 0
 
     # -- public self-registration ---------------------------------------------
