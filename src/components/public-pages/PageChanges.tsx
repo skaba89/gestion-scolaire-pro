@@ -4,9 +4,10 @@
  */
 import { useTranslation } from "react-i18next";
 
-export interface PageContent {
-  [field: string]: unknown;
-}
+// Page ou brouillon, quel que soit son type exact : seuls les champs de LABELS et les sections sont lus.
+export type PageContent = object;
+
+const read = (page: PageContent, field: string): unknown => (page as Record<string, unknown>)[field];
 
 // Mêmes champs que SNAPSHOT_FIELDS côté API (les sections sont traitées à part).
 const LABELS: Record<string, string> = {
@@ -23,10 +24,13 @@ const LABELS: Record<string, string> = {
 };
 
 const normal = (value: unknown) => (value === "" || value === undefined ? null : value);
-const sections = (page: PageContent) => (Array.isArray(page.content) ? page.content : []);
+const sections = (page: PageContent): unknown[] => {
+  const content = read(page, "content");
+  return Array.isArray(content) ? content : [];
+};
 
 export function changedFields(live: PageContent, draft: PageContent): string[] {
-  return Object.keys(LABELS).filter((field) => field in draft && normal(live[field]) !== normal(draft[field]));
+  return Object.keys(LABELS).filter((field) => field in draft && normal(read(live, field)) !== normal(read(draft, field)));
 }
 
 export function sectionsChanged(live: PageContent, draft: PageContent): boolean {
@@ -50,7 +54,7 @@ export function PageChanges({ live, draft }: { live: PageContent; draft: PageCon
           <div key={field}>
             <dt className="font-medium">{t(`publicPages.${LABELS[field]}`)}</dt>
             <dd className="break-words">
-              <del className="text-muted-foreground">{show(live[field])}</del> → <ins className="no-underline">{show(draft[field])}</ins>
+              <del className="text-muted-foreground">{show(read(live, field))}</del> → <ins className="no-underline">{show(read(draft, field))}</ins>
             </dd>
           </div>
         ))}

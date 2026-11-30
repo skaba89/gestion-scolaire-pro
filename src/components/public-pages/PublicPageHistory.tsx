@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const RenderSection = lazy(() => import("@/pages/public/PublicPageView").then((m) => ({ default: m.RenderSection })));
 
-interface Snapshot extends PageContent {
+interface Snapshot {
   title: string;
   content?: PublicPageSection[] | null;
   primary_color?: string | null;
