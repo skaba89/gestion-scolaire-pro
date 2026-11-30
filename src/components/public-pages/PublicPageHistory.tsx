@@ -2,16 +2,19 @@
  * CMS-1c : historique d'une page publique et aperçu privé. L'aperçu reste dans l'administration
  * (aucune adresse publique, aucun jeton) et il est inerte : ni lien ni formulaire utilisable.
  */
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient } from "@/api/client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { PublicPageSection } from "@/hooks/usePublicPages";
+import { useEditorialWorkflow } from "@/components/public-pages/EditorialWorkflowSetting";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 const RenderSection = lazy(() => import("@/pages/public/PublicPageView").then((m) => ({ default: m.RenderSection })));
 
@@ -33,18 +36,24 @@ interface Draft extends Version {
   snapshot: Snapshot;
   revision: string;
   is_stale: boolean;
+  note?: string | null;
 }
+
+// Travail en cours (ACTIVE_STATUSES côté API).
+const ACTIVE = ["DRAFT", "IN_REVIEW", "APPROVED"];
 
 const makeInert = (element: HTMLDivElement | null) => element?.setAttribute("inert", "");
 const statusOf = (error: unknown) => (error as { response?: { status?: number } })?.response?.status;
 
 /** Aperçu privé : contenu chargé par `load` (page entière ou version). */
-export function PublicPagePreview({ title, queryKey, load, tenantSlug, onClose }: {
+export function PublicPagePreview({ title, queryKey, load, tenantSlug, onClose, footer }: {
   title: string;
   queryKey: string[];
   load: () => Promise<Snapshot>;
   tenantSlug: string;
   onClose: () => void;
+  /** Actions proposées une fois le contenu affiché. */
+  footer?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { data, isLoading, isError } = useQuery({
@@ -76,6 +85,7 @@ export function PublicPagePreview({ title, queryKey, load, tenantSlug, onClose }
             </Suspense>
           </div>
         )}
+        {data && footer}
       </DialogContent>
     </Dialog>
   );
@@ -94,6 +104,9 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Version | null>(null);
   const [toPublish, setToPublish] = useState<Draft | null>(null);
+  const [toReview, setToReview] = useState<Draft | null>(null);
+  const [note, setNote] = useState("");
+  const { data: workflow, isLoading: workflowLoading } = useEditorialWorkflow();
   const base = `/public-pages/${page.id}`;
 
   const { data: versions = [], isLoading, isError } = useQuery({
@@ -102,6 +115,13 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
     staleTime: 0,
   });
   const fetchDraft = async () => (await apiClient.get<Draft>(`${base}/draft/`)).data;
+  const active = versions.find((version) => ACTIVE.includes(version.status));
+  const { data: currentDraft } = useQuery({
+    queryKey: ["public-page-versions", page.id, "draft", active?.id, active?.status],
+    queryFn: fetchDraft,
+    enabled: Boolean(active),
+    staleTime: 0,
+  });
   const refresh = () => queryClient.invalidateQueries({
     predicate: ({ queryKey }) => ["public-page-versions", "public-pages"].includes(String(queryKey[0])),
   });
@@ -131,7 +151,63 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
     await refresh();
   }, "publicPages.draftPublishError");
 
+  const submit = () => run(async () => {
+    const { revision } = await fetchDraft();
+    await apiClient.post(`${base}/draft/submit/`, { revision });
+    toast.success(t("publicPages.submitted"));
+    await refresh();
+  }, "publicPages.reviewError");
+  // Le contenu affiché est celui de la révision validée : relue entre-temps, l'API refuse (409).
+  const askReview = () => run(async () => {
+    setNote("");
+    setToReview(await fetchDraft());
+  }, "publicPages.reviewError");
+  const approve = (draft: Draft) => run(async () => {
+    try {
+      await apiClient.post(`${base}/draft/approve/`, { revision: draft.revision });
+    } catch (error) {
+      if (statusOf(error) !== 403) throw error;
+      toast.error(t("publicPages.approveForbidden"));
+      return;
+    }
+    setToReview(null);
+    toast.success(t("publicPages.approved"));
+    await refresh();
+  }, "publicPages.reviewError");
+  const requestChanges = (draft: Draft) => run(async () => {
+    await apiClient.post(`${base}/draft/request-changes/`, { revision: draft.revision, note: note.trim() });
+    setToReview(null);
+    toast.success(t("publicPages.changesRequested"));
+    await refresh();
+  }, "publicPages.reviewError");
+
+  const actionsFor = (version: Version) => {
+    if (!ACTIVE.includes(version.status)) {
+      return (
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => restore(version)}>
+          {t("publicPages.restoreVersion")}
+        </Button>
+      );
+    }
+    if (workflowLoading) return null;
+    if (workflow && version.status === "DRAFT") {
+      return <Button size="sm" disabled={busy} onClick={submit}>{t("publicPages.submitReview")}</Button>;
+    }
+    return (
+      <>
+        {workflow && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={askReview}>{t("publicPages.review")}</Button>
+        )}
+        {(!workflow || version.status === "APPROVED") && (
+          <Button size="sm" disabled={busy} onClick={askPublish}>{t("publicPages.publishDraft")}</Button>
+        )}
+      </>
+    );
+  };
+
   const labels: Record<string, string> = {
+    IN_REVIEW: t("publicPages.versionInReview"),
+    APPROVED: t("publicPages.versionApproved"),
     DRAFT: t("publicPages.versionDraft"),
     PUBLISHED: t("publicPages.versionPublished"),
     ARCHIVED: t("publicPages.versionArchived"),
@@ -157,17 +233,14 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
                     #{version.number} · {new Date(version.created_at).toLocaleString(i18n.language)}
                     {version.author_name ? ` · ${version.author_name}` : ""}
                   </p>
+                  {version.id === active?.id && currentDraft?.note && (
+                    <p className="mt-1 whitespace-pre-wrap text-sm">{t("publicPages.reviewNote")} : {currentDraft.note}</p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary">{labels[version.status] ?? version.status}</Badge>
                   <Button variant="outline" size="sm" onClick={() => setPreview(version)}>{t("publicPages.preview")}</Button>
-                  {canEdit && (version.status === "DRAFT" ? (
-                    <Button size="sm" disabled={busy} onClick={askPublish}>{t("publicPages.publishDraft")}</Button>
-                  ) : (
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => restore(version)}>
-                      {t("publicPages.restoreVersion")}
-                    </Button>
-                  ))}
+                  {canEdit && actionsFor(version)}
                 </div>
               </li>
             ))}
@@ -182,6 +255,30 @@ export function PublicPageHistory({ page, tenantSlug, onClose }: {
           load={async () => (await apiClient.get<{ snapshot: Snapshot }>(`${base}/versions/${preview.id}/`)).data.snapshot}
           tenantSlug={tenantSlug}
           onClose={() => setPreview(null)}
+        />
+      )}
+
+      {toReview && (
+        <PublicPagePreview
+          title={toReview.title}
+          queryKey={[page.id, "review", toReview.revision]}
+          load={async () => toReview.snapshot}
+          tenantSlug={tenantSlug}
+          onClose={() => setToReview(null)}
+          footer={
+            <div className="space-y-3">
+              <Label htmlFor="review-note">{t("publicPages.reviewNote")}</Label>
+              <Textarea id="review-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+              <DialogFooter>
+                <Button variant="outline" disabled={busy || !note.trim()} onClick={() => requestChanges(toReview)}>
+                  {t("publicPages.requestChanges")}
+                </Button>
+                {toReview.status === "IN_REVIEW" && (
+                  <Button disabled={busy} onClick={() => approve(toReview)}>{t("publicPages.approve")}</Button>
+                )}
+              </DialogFooter>
+            </div>
+          }
         />
       )}
 
