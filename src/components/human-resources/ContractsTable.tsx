@@ -30,8 +30,8 @@ interface ContractsTableProps {
     onPageChange: (page: number) => void;
     onPageSizeChange: (pageSize: number) => void;
     currency: string;
-    onEdit: (contract: Contract) => void;
-    onDelete: (contract: Contract) => void;
+    onEdit?: (contract: Contract) => void;
+    onDelete?: (contract: Contract) => void;
 }
 
 export function ContractsTable({

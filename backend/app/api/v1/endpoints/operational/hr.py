@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from uuid import UUID
 
 from app.core.database import get_db
-from app.core.security import require_permission
+from app.core.security import get_current_user, require_permission, user_has_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.schemas.hr import (
     Employee, EmployeeCreate, EmployeeUpdate,
@@ -32,13 +32,68 @@ router = APIRouter()
 # never by role. Fixed by requiring hr:read (GET) / hr:write (write) —
 # matching the pattern already used correctly elsewhere in this file
 # (job-offers/career-events below) and in every other endpoint module.
-# STAFF/ACCOUNTANT/SECRETARY were granted hr:read/hr:write in
-# ROLE_PERMISSIONS as part of this fix (backend/app/core/security.py) to
-# match the route-level access they already have to /admin/hr
-# (src/App.tsx AdminLayout allowedRoles) — this closes the hole for every
-# role that was never meant to reach this data (STUDENT, PARENT, ALUMNI,
-# TEACHER, DEPARTMENT_HEAD) without removing access from the roles the
-# product already exposes this page to. See docs/PERMISSIONS_MATRIX.md.
+#
+# Droits par donnée (LOT-03, HR-PERMS-01, matrice validée le 2026-11-30) :
+# hr_directory, hr_leave, hr_contracts et hr_payroll remplacent hr:read/write
+# sur ces quatre ressources. hr:read/write ne servent plus qu'aux demandes des
+# anciens élèves et aux carrières (bas de ce fichier, school_life.py).
+# Banque et sécurité sociale, portées par la fiche employé, suivent hr_payroll.
+
+PROTECTED_EMPLOYEE_FIELDS = ("social_security_number", "bank_name", "bank_iban", "bank_bic")
+_PROTECTED_DENIED = "Permission refusée: hr_payroll:write (banque et sécurité sociale)"
+
+
+def _employee_out(employee, current_user: dict) -> Employee:
+    """Fiche sans banque ni sécurité sociale pour qui n'a pas hr_payroll:read."""
+    out = Employee.model_validate(employee)
+    if user_has_permission(current_user, "hr_payroll:read"):
+        return out
+    return out.model_copy(update=dict.fromkeys(PROTECTED_EMPLOYEE_FIELDS))
+
+
+def _auditor(db: Session, current_user: dict, tenant_id: str, action: str, resource_type: str, fields=None):
+    """Trace l'opération : noms des champs modifiés, jamais leurs valeurs."""
+    def _write(obj) -> None:
+        log_audit(db, user_id=current_user.get("id"), tenant_id=tenant_id, action=action,
+                  resource_type=resource_type, resource_id=str(obj.id),
+                  details={"fields": sorted(fields)} if fields is not None else None)
+    return _write
+
+
+def _require_employee_writer(current_user: dict = Depends(get_current_user)) -> dict:
+    """Annuaire (hr_directory:write) ou seulement la banque (hr_payroll:write)."""
+    if not any(user_has_permission(current_user, p) for p in ("hr_directory:write", "hr_payroll:write")):
+        raise HTTPException(status_code=403, detail="Permission refusée: hr_directory:write")
+    return current_user
+
+
+def _allowed_employee_changes(employee, obj_in: EmployeeUpdate, current_user: dict) -> dict:
+    """Champs réellement modifiés, refusés en bloc (403) si l'un est interdit.
+
+    L'écran renvoie la fiche entière : une valeur masquée revient vide et ne
+    doit ni effacer la valeur enregistrée ni provoquer un refus."""
+    can = lambda permission: user_has_permission(current_user, permission)  # noqa: E731
+    changes = {}
+    for field, value in obj_in.model_dump(exclude_unset=True).items():
+        current = getattr(employee, field)
+        if field in PROTECTED_EMPLOYEE_FIELDS:
+            if not can("hr_payroll:read"):
+                # Jamais de comparaison : la réponse révélerait la valeur masquée.
+                if value:
+                    raise HTTPException(status_code=403, detail=_PROTECTED_DENIED)
+                continue
+            if (value or None) == (current or None):
+                continue
+            if not can("hr_payroll:write"):
+                raise HTTPException(status_code=403, detail=_PROTECTED_DENIED)
+        else:
+            if value == current:
+                continue
+            if not can("hr_directory:write"):
+                raise HTTPException(status_code=403, detail="Permission refusée: hr_directory:write")
+        changes[field] = value
+    return changes
+
 
 # --- Employees ---
 
@@ -46,10 +101,11 @@ router = APIRouter()
 def read_employees(
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:read")),
+    current_user: dict = Depends(require_permission("hr_directory:read")),
 ):
     """Retrieve all employees for the tenant."""
-    return crud_hr.get_employees(db, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    employees = crud_hr.get_employees(db, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    return [_employee_out(employee, current_user) for employee in employees]
 
 @router.post("/employees/", response_model=Employee)
 def create_employee(
@@ -57,23 +113,32 @@ def create_employee(
     request: Request,
     db: Session = Depends(get_db),
     obj_in: EmployeeCreate,
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_directory:write")),
 ):
     """Create a new employee."""
-    return crud_hr.create_employee(db, obj_in=obj_in, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    if not user_has_permission(current_user, "hr_payroll:write") and any(
+        getattr(obj_in, field) for field in PROTECTED_EMPLOYEE_FIELDS
+    ):
+        raise HTTPException(status_code=403, detail=_PROTECTED_DENIED)
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    employee = crud_hr.create_employee(
+        db, obj_in=obj_in, tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "CREATE_EMPLOYEE", "EMPLOYEE"),
+    )
+    return _employee_out(employee, current_user)
 
 @router.get("/employees/{employee_id}/", response_model=Employee)
 def read_employee(
     employee_id: UUID,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:read")),
+    current_user: dict = Depends(require_permission("hr_directory:read")),
 ):
     """Get a specific employee."""
     employee = crud_hr.get_employee(db, employee_id=employee_id, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
     if not employee:
         raise HTTPException(status_code=404, detail="Employee not found")
-    return employee
+    return _employee_out(employee, current_user)
 
 @router.put("/employees/{employee_id}/", response_model=Employee)
 def update_employee(
@@ -82,24 +147,36 @@ def update_employee(
     db: Session = Depends(get_db),
     employee_id: UUID,
     obj_in: EmployeeUpdate,
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(_require_employee_writer),
 ):
     """Update an employee."""
-    employee = crud_hr.update_employee(db, employee_id=employee_id, obj_in=obj_in, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    employee = crud_hr.get_employee(db, employee_id=employee_id, tenant_id=tenant_id)
     if not employee:
         raise HTTPException(status_code=404, detail="Employee not found")
-    return employee
+    changes = _allowed_employee_changes(employee, obj_in, current_user)
+    employee = crud_hr.update_employee(
+        db, employee_id=employee_id, obj_in=EmployeeUpdate.model_construct(**changes), tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "UPDATE_EMPLOYEE", "EMPLOYEE", changes) if changes else None,
+    )
+    if not employee:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    return _employee_out(employee, current_user)
 
 @router.delete("/employees/{employee_id}/")
 def delete_employee(
     employee_id: UUID,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_directory:write")),
 ):
     """Delete an employee."""
     try:
-        success = crud_hr.delete_employee(db, employee_id=employee_id, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+        tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+        success = crud_hr.delete_employee(
+            db, employee_id=employee_id, tenant_id=tenant_id,
+            audit=_auditor(db, current_user, tenant_id, "DELETE_EMPLOYEE", "EMPLOYEE"),
+        )
     except crud_hr.EmployeeHasProtectedHistory:
         raise HTTPException(
             status_code=409,
@@ -115,7 +192,7 @@ def delete_employee(
 def read_contracts(
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:read")),
+    current_user: dict = Depends(require_permission("hr_contracts:read")),
 ):
     return crud_hr.get_contracts(db, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
 
@@ -125,9 +202,13 @@ def create_contract(
     request: Request,
     db: Session = Depends(get_db),
     obj_in: ContractCreate,
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_contracts:write")),
 ):
-    return crud_hr.create_contract(db, obj_in=obj_in, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    return crud_hr.create_contract(
+        db, obj_in=obj_in, tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "CREATE_CONTRACT", "CONTRACT"),
+    )
 
 @router.put("/contracts/{contract_id}/", response_model=Contract)
 def update_contract(
@@ -136,9 +217,13 @@ def update_contract(
     db: Session = Depends(get_db),
     contract_id: UUID,
     obj_in: ContractUpdate,
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_contracts:write")),
 ):
-    contract = crud_hr.update_contract(db, contract_id=contract_id, obj_in=obj_in, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    contract = crud_hr.update_contract(
+        db, contract_id=contract_id, obj_in=obj_in, tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "UPDATE_CONTRACT", "CONTRACT", obj_in.model_fields_set),
+    )
     if not contract:
         raise HTTPException(status_code=404, detail="Contract not found")
     return contract
@@ -148,9 +233,13 @@ def delete_contract(
     contract_id: UUID,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_contracts:write")),
 ):
-    success = crud_hr.delete_contract(db, contract_id=contract_id, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    success = crud_hr.delete_contract(
+        db, contract_id=contract_id, tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "DELETE_CONTRACT", "CONTRACT"),
+    )
     if not success:
         raise HTTPException(status_code=404, detail="Contract not found")
     return {"status": "success"}
@@ -161,7 +250,7 @@ def delete_contract(
 def read_leave_requests(
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:read")),
+    current_user: dict = Depends(require_permission("hr_leave:read")),
 ):
     return crud_hr.get_leave_requests(db, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
 
@@ -171,10 +260,14 @@ def create_leave_request(
     request: Request,
     db: Session = Depends(get_db),
     obj_in: LeaveRequestCreate,
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_leave:write")),
 ):
     try:
-        return crud_hr.create_leave_request(db, obj_in=obj_in, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+        tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+        return crud_hr.create_leave_request(
+            db, obj_in=obj_in, tenant_id=tenant_id,
+            audit=_auditor(db, current_user, tenant_id, "CREATE_LEAVE_REQUEST", "LEAVE_REQUEST"),
+        )
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))
 
@@ -185,10 +278,14 @@ def update_leave_status(
     db: Session = Depends(get_db),
     leave_id: UUID,
     obj_in: LeaveRequestUpdate,
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_leave:write")),
 ):
     try:
-        leave = crud_hr.update_leave_status(db, leave_id=leave_id, obj_in=obj_in, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+        tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+        leave = crud_hr.update_leave_status(
+            db, leave_id=leave_id, obj_in=obj_in, tenant_id=tenant_id,
+            audit=_auditor(db, current_user, tenant_id, "UPDATE_LEAVE_REQUEST", "LEAVE_REQUEST", obj_in.model_fields_set),
+        )
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))
     if not leave:
@@ -200,10 +297,14 @@ def delete_leave_request(
     leave_id: UUID,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_leave:write")),
 ):
     """Delete a leave request."""
-    success = crud_hr.delete_leave_request(db, leave_id=leave_id, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    success = crud_hr.delete_leave_request(
+        db, leave_id=leave_id, tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "DELETE_LEAVE_REQUEST", "LEAVE_REQUEST"),
+    )
     if not success:
         raise HTTPException(status_code=404, detail="Leave request not found")
     return {"status": "success"}
@@ -214,7 +315,7 @@ def delete_leave_request(
 def read_payslips(
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:read")),
+    current_user: dict = Depends(require_permission("hr_payroll:read")),
 ):
     return crud_hr.get_payslips(db, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
 
@@ -224,9 +325,13 @@ def create_payslip(
     request: Request,
     db: Session = Depends(get_db),
     obj_in: PayslipCreate,
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_payroll:write")),
 ):
-    return crud_hr.create_payslip(db, obj_in=obj_in, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    return crud_hr.create_payslip(
+        db, obj_in=obj_in, tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "CREATE_PAYSLIP", "PAYSLIP"),
+    )
 
 @router.put("/payslips/{payslip_id}/", response_model=Payslip)
 def update_payslip(
@@ -235,10 +340,14 @@ def update_payslip(
     db: Session = Depends(get_db),
     payslip_id: UUID,
     obj_in: PayslipUpdate,
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_payroll:write")),
 ):
     """Update a payslip."""
-    payslip = crud_hr.update_payslip(db, payslip_id=payslip_id, obj_in=obj_in, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    payslip = crud_hr.update_payslip(
+        db, payslip_id=payslip_id, obj_in=obj_in, tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "UPDATE_PAYSLIP", "PAYSLIP", obj_in.model_fields_set),
+    )
     if not payslip:
         raise HTTPException(status_code=404, detail="Payslip not found")
     return payslip
@@ -248,9 +357,13 @@ def delete_payslip(
     payslip_id: UUID,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:write")),
+    current_user: dict = Depends(require_permission("hr_payroll:write")),
 ):
-    success = crud_hr.delete_payslip(db, payslip_id=payslip_id, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    success = crud_hr.delete_payslip(
+        db, payslip_id=payslip_id, tenant_id=tenant_id,
+        audit=_auditor(db, current_user, tenant_id, "DELETE_PAYSLIP", "PAYSLIP"),
+    )
     if not success:
         raise HTTPException(status_code=404, detail="Payslip not found")
     return {"status": "success"}
@@ -259,7 +372,7 @@ def delete_payslip(
 def read_last_employee_number(
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("hr:read")),
+    current_user: dict = Depends(require_permission("hr_directory:read")),
 ):
     """Get the last employee number for the tenant."""
     return crud_hr.get_last_employee_number(db, tenant_id=str(resolve_current_tenant_id(request, current_user, db)))

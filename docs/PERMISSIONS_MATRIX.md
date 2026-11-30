@@ -1535,8 +1535,21 @@ est un texte libre) et ces données (salaires, IBAN, sécurité sociale) concern
 l'établissement. L'écran RH l'explique (`educationModules.outOfScopeHrReason`). Ouvrir la RH par
 cycle demanderait un lien employé → cycle (migration) : non retenu.
 
-**Point ouvert, HR-PERMS-01 (non traité)** : `hr:read` / `hr:write` sont détenues par SECRETARY et
-STAFF en plus de TENANT_ADMIN, DIRECTOR et ACCOUNTANT ; le secrétariat lit donc les bulletins de paie
-et les coordonnées bancaires. Restriction proposée (paie et banque : administration, direction,
-comptabilité) en attente de décision.
+### Droits RH par donnée (HR-PERMS-01, LOT-03, matrice validée le 2026-11-30)
+
+| Donnée (permission) | TENANT_ADMIN | DIRECTOR | ACCOUNTANT | SECRETARY | STAFF |
+|---|---|---|---|---|---|
+| Annuaire (`hr_directory`) | L/É | L/É | L | L/É | L |
+| Congés (`hr_leave`) | L/É | L/É | L | L/É | — |
+| Contrats et salaires (`hr_contracts`) | L/É | L/É | L | — | — |
+| Paie, banque, sécurité sociale (`hr_payroll`) | L/É | L | L/É | — | — |
+
+- Banque et sécurité sociale sont masquées (`null`) sans `hr_payroll:read`. Une valeur masquée
+  renvoyée vide n'efface rien ; une valeur non vide sans `hr_payroll:write` donne 403.
+- ACCOUNTANT modifie la banque d'une fiche, sans pouvoir modifier le reste de l'annuaire.
+- `hr:read` / `hr:write`, inchangées, ne couvrent plus que les demandes des anciens élèves et les
+  carrières : elles n'ouvrent plus aucune donnée du personnel.
+- Écritures tracées dans `audit_logs`, dans la même transaction : noms des champs, jamais les valeurs.
+- Miroir : `src/lib/permissions.ts`. Le menu RH suit `hr_directory:read` : il devient visible pour
+  ACCOUNTANT, SECRETARY et STAFF, qui n'y accédaient que par l'adresse.
 

@@ -12,8 +12,8 @@ records, limited only by tenant isolation, never by role.
 This suite proves: (1) roles with no business reaching HR data are
 rejected, (2) the roles the product's own AdminLayout route already
 exposes /admin/hr to (SUPER_ADMIN, TENANT_ADMIN, DIRECTOR, STAFF,
-ACCOUNTANT, SECRETARY — src/App.tsx allowedRoles) keep working exactly as
-before.
+ACCOUNTANT, SECRETARY — src/App.tsx allowedRoles) keep the access granted by
+the matrix validated on 2026-11-30 (LOT-03, test_hr_permissions_matrix.py).
 """
 import uuid
 from datetime import date
@@ -111,7 +111,7 @@ class TestNoBusinessReachingHRData:
 # ─── Roles the product already exposes /admin/hr to — must keep working ──────
 
 class TestRolesAlreadyExposedToHRPageKeepWorking:
-    def test_staff_can_read_and_create_employees(self):
+    def test_staff_reads_but_no_longer_creates_employees(self):
         tenant_id = _make_tenant("École HR Staff")
         staff = {"id": str(uuid.uuid4()), "roles": ["STAFF"], "tenant_id": tenant_id}
 
@@ -121,7 +121,7 @@ class TestRolesAlreadyExposedToHRPageKeepWorking:
         resp = _as(staff).post(
             "/api/v1/hr/employees/", json=_employee_payload("EMP-STAFF"), headers=HEADERS,
         )
-        assert resp.status_code == 200, resp.text
+        assert resp.status_code == 403, resp.text
 
     def test_accountant_can_read_payslips(self):
         tenant_id = _make_tenant("École HR Accountant")
@@ -129,7 +129,7 @@ class TestRolesAlreadyExposedToHRPageKeepWorking:
         resp = _as(accountant).get("/api/v1/hr/payslips/", headers=HEADERS)
         assert resp.status_code == 200, resp.text
 
-    def test_secretary_can_create_and_read_contracts(self):
+    def test_secretary_creates_employees_but_no_longer_contracts(self):
         tenant_id = _make_tenant("École HR Secretary")
         secretary = {"id": str(uuid.uuid4()), "roles": ["SECRETARY"], "tenant_id": tenant_id}
 
@@ -152,10 +152,10 @@ class TestRolesAlreadyExposedToHRPageKeepWorking:
             },
             headers=HEADERS,
         )
-        assert resp.status_code == 200, resp.text
+        assert resp.status_code == 403, resp.text
 
-    def test_director_still_has_full_hr_access(self):
-        """Sanity check: unchanged for the roles that already had hr:read/write."""
+    def test_director_still_reads_payslips(self):
+        """Lecture conservée (écriture de la paie retirée, matrice LOT-03)."""
         tenant_id = _make_tenant("École HR Director")
         director = {"id": str(uuid.uuid4()), "roles": ["DIRECTOR"], "tenant_id": tenant_id}
         resp = _as(director).get("/api/v1/hr/payslips/", headers=HEADERS)

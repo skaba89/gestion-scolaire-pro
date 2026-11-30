@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 import { useHumanResources } from "@/hooks/useHumanResources";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Contract, CONTRACT_TYPE_LABELS } from "@/types/humanResources";
 import { useTenant } from "@/contexts/TenantContext";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -13,6 +14,8 @@ import { ContractDialog } from "./ContractDialog";
 import { toast } from "sonner";
 
 export function ContractsTab() {
+    const { can } = usePermissions();
+    const canWrite = can("hr_contracts:write");
     const { tenant } = useTenant();
     const { useContracts, useCreateContract, useUpdateContract, useDeleteContract, useEmployees } = useHumanResources();
 
@@ -136,9 +139,9 @@ export function ContractsTab() {
                         <CardTitle>Contrats de travail</CardTitle>
                         <CardDescription>Gérez les contrats de travail du personnel</CardDescription>
                     </div>
-                    <Button onClick={handleOpenCreate} disabled={!tenant}>
+                    {canWrite && <Button onClick={handleOpenCreate} disabled={!tenant}>
                         <Plus className="h-4 w-4 mr-2" /> Nouveau contrat
-                    </Button>
+                    </Button>}
                 </div>
             </CardHeader>
             <CardContent>
@@ -156,8 +159,8 @@ export function ContractsTab() {
                         onPageChange={setCurrentPage}
                         onPageSizeChange={setPageSize}
                         currency={currency}
-                        onEdit={handleOpenEdit}
-                        onDelete={handleOpenDelete}
+                        onEdit={canWrite ? handleOpenEdit : undefined}
+                        onDelete={canWrite ? handleOpenDelete : undefined}
                     />
                 )}
             </CardContent>

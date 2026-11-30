@@ -9,8 +9,8 @@ interface PayslipsTableProps {
     payslips: Payslip[];
     currency: string;
     months: string[];
-    onEdit: (payslip: Payslip) => void;
-    onDelete: (payslip: Payslip) => void;
+    onEdit?: (payslip: Payslip) => void;
+    onDelete?: (payslip: Payslip) => void;
 }
 
 export function PayslipsTable({ payslips, currency, months, onEdit, onDelete }: PayslipsTableProps) {
