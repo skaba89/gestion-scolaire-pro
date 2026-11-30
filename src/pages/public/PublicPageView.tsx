@@ -1508,7 +1508,7 @@ export function CustomHTMLSection({ section }: { section: PublicPageSection }) {
 }
 
 // ─── Section Router ─────────────────────────────────────────────────────
-function RenderSection({
+export function RenderSection({
   section,
   primaryColor,
   secondaryColor,
