@@ -26,6 +26,8 @@ from app.schemas.public_pages import (
     PublicPageResponse,
     PublicPageListItem,
     PublicPagePublicResponse,
+    PublicPageVersionItem,
+    PublicPageVersionResponse,
     PublicPageNavResponse,
     PageReorderRequest,
     PublicFormSubmissionCreate,
@@ -34,9 +36,11 @@ from app.schemas.public_pages import (
     PublicFormReplyResponse,
 )
 from app.models.public_page import PublicPage
+from app.models.public_page_version import PublicPageVersion
 from app.models.public_form_submission import PublicFormSubmission
 from app.models.public_form_reply import REPLY_FAILED, REPLY_SENT, PublicFormReply
 from app.models.tenant import Tenant
+from app.services.public_page_versions import keep_previous_version, lock_page, restore_to_draft
 
 
 def _hash_ip(ip: str, tenant_slug: str) -> str:
@@ -504,10 +508,7 @@ async def update_public_page(
     _require_admin_or_director(current_user)
     tenant_id = _get_tenant_id(request, current_user, db)
 
-    page = db.query(PublicPage).filter(
-        PublicPage.id == page_id,
-        PublicPage.tenant_id == tenant_id,
-    ).first()
+    page = lock_page(db, page_id, tenant_id)
     if not page:
         raise HTTPException(status_code=404, detail="Page non trouvée")
 
@@ -528,6 +529,9 @@ async def update_public_page(
                     status_code=400,
                     detail="Ce slug est déjà utilisé pour une autre page",
                 )
+
+        # CMS-1a : l'état remplacé reste dans l'historique, dans la même transaction.
+        keep_previous_version(db, page, update_data, current_user.get("id"))
 
         for field, value in update_data.items():
             if field == "content":
@@ -564,6 +568,93 @@ async def update_public_page(
             status_code=500,
             detail="Erreur interne lors de la mise à jour de la page",
         )
+
+
+def _version_item(version: PublicPageVersion, author_name: Optional[str]) -> dict:
+    return {"id": version.id, "number": version.number, "status": version.status,
+            "title": version.snapshot.get("title") or "", "base_number": version.base_number,
+            "author_name": author_name, "created_at": version.created_at}
+
+
+def _page_versions(db: Session, tenant_id, page_id):
+    """Versions d'une page de cet établissement, avec le nom de leur auteur ; 404 si la page n'en est pas."""
+    from app.models.user import User
+
+    if not db.query(PublicPage.id).filter(PublicPage.id == page_id, PublicPage.tenant_id == tenant_id).first():
+        raise HTTPException(status_code=404, detail="Page non trouvée")
+    return (
+        db.query(PublicPageVersion, User.first_name, User.last_name)
+        .outerjoin(User, User.id == PublicPageVersion.author_id)
+        .filter(PublicPageVersion.page_id == page_id, PublicPageVersion.tenant_id == tenant_id)
+    )
+
+
+def _page_version_or_404(db: Session, tenant_id, page_id, version_id):
+    row = _page_versions(db, tenant_id, page_id).filter(PublicPageVersion.id == version_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Version non trouvée")
+    version, first_name, last_name = row
+    return version, " ".join(part for part in (first_name, last_name) if part) or None
+
+
+@admin_router.get("/{page_id}/versions/", response_model=List[PublicPageVersionItem])
+def list_page_versions(
+    request: Request,
+    page_id: UUID,
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Historique d'une page, de la plus récente à la plus ancienne (mêmes droits que la lecture)."""
+    _require_staff_min(current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    rows = _page_versions(db, tenant_id, page_id).order_by(PublicPageVersion.number.desc()).limit(limit).all()
+    return [_version_item(v, " ".join(p for p in (first, last) if p) or None) for v, first, last in rows]
+
+
+@admin_router.get("/{page_id}/versions/{version_id}/", response_model=PublicPageVersionResponse)
+def get_page_version(
+    request: Request,
+    page_id: UUID,
+    version_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    _require_staff_min(current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    version, author_name = _page_version_or_404(db, tenant_id, page_id, version_id)
+    return {**_version_item(version, author_name), "snapshot": version.snapshot}
+
+
+@admin_router.post("/{page_id}/versions/{version_id}/restore/", response_model=PublicPageVersionResponse,
+                   status_code=status.HTTP_201_CREATED)
+def restore_page_version(
+    request: Request,
+    page_id: UUID,
+    version_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Copie une version dans un brouillon. La page en ligne n'est pas modifiée."""
+    _require_admin_or_director(current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    page = lock_page(db, page_id, tenant_id)
+    if not page:
+        raise HTTPException(status_code=404, detail="Page non trouvée")
+    version, _ = _page_version_or_404(db, tenant_id, page_id, version_id)
+    draft = restore_to_draft(db, page, version, current_user.get("id"))
+    log_audit(
+        db,
+        user_id=current_user.get("id"),
+        tenant_id=tenant_id,
+        action="RESTORE_PUBLIC_PAGE_VERSION",
+        resource_type="PUBLIC_PAGE",
+        resource_id=page.id,
+        details={"from_number": version.number, "draft_number": draft.number},
+    )
+    db.commit()
+    draft, author_name = _page_version_or_404(db, tenant_id, page_id, draft.id)
+    return {**_version_item(draft, author_name), "snapshot": draft.snapshot}
 
 
 @admin_router.delete("/{page_id}/", status_code=status.HTTP_200_OK)

@@ -1527,6 +1527,11 @@ modifiable dans l'éditeur du site), jamais celle de l'agent. Historique `public
 cycles : route refusée (DENY par défaut). `GET /public-pages/submissions/` renvoie en plus
 `replies`. Tests : `backend/tests/test_public_form_replies.py`.
 
+Historique des pages publiques (CMS-1a, 2026-11-30) : `GET /public-pages/{id}/versions/` et
+`GET /public-pages/{id}/versions/{version_id}/` suivent la lecture des pages (administration, direction,
+personnel) ; `POST /public-pages/{id}/versions/{version_id}/restore/` suit leur modification
+(administration, direction). Aucune permission nouvelle. Tests : `backend/tests/test_public_page_versions.py`.
+
 ### Ressources humaines et comptes limités à des cycles (décision 2026-11-25, option A)
 
 Les routes `/hr/*` (employés, contrats, congés, bulletins de paie, numéro d'employé) restent **DENY**

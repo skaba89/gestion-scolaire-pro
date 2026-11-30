@@ -206,6 +206,21 @@ class PublicPageListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PublicPageVersionItem(BaseModel):
+    """Version d'une page, sans son contenu (liste)."""
+    id: UUID
+    number: int
+    status: str
+    title: str
+    base_number: Optional[int] = None
+    author_name: Optional[str] = None
+    created_at: datetime
+
+
+class PublicPageVersionResponse(PublicPageVersionItem):
+    snapshot: Dict[str, Any]
+
+
 class PublicPagePublicResponse(BaseModel):
     """Public-facing page response (no tenant_id, only published content)."""
     id: UUID
