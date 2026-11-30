@@ -496,6 +496,59 @@ class TestPublicRoutesUnderRestrictedRole:
             with engine.begin() as conn:
                 conn.execute(text("UPDATE tenants SET is_active = true WHERE id = :t"), {"t": b["id"]})
 
+    # -- pages libres et formulaire de contact (PAGES-RLS-01, 2026-11-30) --------
+
+    @pytest.fixture
+    def pages(self, seeded):
+        """A : une page publiée et un brouillon ; B : une page publiée de même adresse."""
+        a, b = seeded["A"], seeded["B"]
+        ids = {k: _uid() for k in ("published_a", "draft_a", "published_b")}
+        with engine.begin() as conn:
+            for key, tenant, slug, title, published in (
+                ("published_a", a, "presentation", "Présentation A", True),
+                ("draft_a", a, "brouillon", "Brouillon A", False),
+                ("published_b", b, "presentation", "Présentation B", True),
+            ):
+                conn.execute(text(
+                    "INSERT INTO public_pages (id, tenant_id, title, slug, page_type, content, is_published, "
+                    "sort_order, show_in_nav, created_at, updated_at) "
+                    "VALUES (:id, :tid, :title, :slug, 'CUSTOM', '[]', :pub, 0, true, now(), now())"
+                ), {"id": ids[key], "tid": tenant["id"], "title": title, "slug": slug, "pub": published})
+        yield ids
+        with engine.begin() as conn:
+            for table in ("public_form_submissions", "public_pages"):
+                conn.execute(text(f"DELETE FROM {table} WHERE tenant_id IN (:a, :b)"), {"a": a["id"], "b": b["id"]})
+
+    @pytest.mark.parametrize("route", ["pages", "nav"])
+    def test_public_pages_lists_show_only_published_pages_of_this_tenant(self, seeded, pages, route):
+        resp = client.get(f"/api/v1/tenants/public/{seeded['A']['slug']}/{route}/")
+        assert resp.status_code == 200, resp.text
+        assert [p["slug"] for p in resp.json()] == ["presentation"]
+        assert "Présentation B" not in resp.text and "Brouillon" not in resp.text
+
+    def test_public_page_by_slug(self, seeded, pages):
+        for label in ("A", "B"):
+            resp = client.get(f"/api/v1/tenants/public/{seeded[label]['slug']}/pages/presentation/")
+            assert resp.status_code == 200, resp.text
+            assert resp.json()["title"] == f"Présentation {label}"
+
+    def test_public_draft_page_stays_hidden(self, seeded, pages):
+        assert client.get(f"/api/v1/tenants/public/{seeded['A']['slug']}/pages/brouillon/").status_code == 404
+
+    def test_public_contact_form_is_stored_for_this_tenant(self, seeded, pages):
+        a, b = seeded["A"], seeded["B"]
+        body = {"name": "Awa Camara", "email": "awa.camara@example.com",
+                "message": "Bonjour, je souhaite des informations sur les inscriptions."}
+        url = f"/api/v1/tenants/public/{a['slug']}/submit-form/"
+        with patch("app.core.jobs.enqueue_job", new=AsyncMock(return_value=None)):
+            resp = client.post(url, json={**body, "page_id": pages["published_a"]})
+            assert resp.status_code == 201, resp.text
+            # La page d'un autre établissement n'est jamais rattachable.
+            assert client.post(url, json={**body, "page_id": pages["published_b"]}).status_code == 404
+        count = "SELECT count(*) FROM public_form_submissions WHERE tenant_id = :t"
+        assert _admin_scalar(count, t=a["id"]) == 1
+        assert _admin_scalar(count, t=b["id"]) == 0
+
     # -- public self-registration ---------------------------------------------
 
     def test_register_school_creates_tenant_and_admin(self):
