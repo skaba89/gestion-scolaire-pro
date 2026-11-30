@@ -22,6 +22,23 @@ configuration réseau différente pourraient réintroduire un blocage
 similaire) avant le premier paiement réel — c'est justement l'objet de
 l'étape 6 ci-dessous.
 
+**Mise à jour 2026-11-30 (LOT-02, non déployé)** — le webhook CinetPay ne pouvait créditer
+aucun vrai paiement (CINETPAY-STATUS-01) : il lisait un statut absent de la notification. Désormais :
+
+- statut, montant et devise viennent **uniquement** de `/v2/payment/check` ;
+- vérification impossible (délai, 5xx, réponse inconnue, identifiants refusés) : **503** et
+  événement `error`, pour que l'opérateur puisse renvoyer la notification ;
+- facture annulée, solde dépassé, montant ou devise différents : rien n'est crédité, le paiement
+  reste `PENDING`, événement `rejected` et alerte e-mail (rapprochement manuel) — PayTech aussi ;
+- `cinetPaySecretKey` (facultatif, `tenant.settings`, masqué comme les autres secrets) active le
+  contrôle `x-token`. Pas encore de champ à l'écran ;
+- montants non entiers refusés avant l'appel à l'opérateur.
+
+Les réponses CinetPay sont **simulées** dans les tests (`test_cinetpay_webhook.py`), d'après la
+documentation consultée par extraits. **À vérifier en sandbox** : codes d'attente (623, 662, 663),
+statut `REFUSED`, devise renvoyée, calcul du `x-token`, renvoi après un 503. Aucune relance
+automatique n'existe encore (LOT-05).
+
 ## 1. Variables et compte marchand nécessaires
 
 | Élément | Où | Détail |

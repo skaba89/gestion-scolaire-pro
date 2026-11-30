@@ -1431,6 +1431,8 @@ def create_payment_intent(
         raise HTTPException(status_code=404, detail="Facture introuvable")
     if str(invoice["status"]).upper().endswith("PAID"):
         raise HTTPException(status_code=400, detail="Cette facture est déjà soldée")
+    if str(invoice["status"]).upper().endswith("CANCELLED"):
+        raise HTTPException(status_code=400, detail="Cette facture est annulée")
 
     outstanding = max(
         0.0,

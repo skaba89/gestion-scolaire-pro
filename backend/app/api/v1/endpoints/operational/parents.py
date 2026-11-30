@@ -1,6 +1,7 @@
 import logging
 import uuid
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, bindparam, or_, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -29,7 +30,7 @@ from app.crud import parents as crud_parents
 from app.utils.audit import log_audit
 from app.models.base import GUID
 from app.services import appointments as appointments_svc
-from app.services.payment_gateways import CinetPayGateway, get_gateway
+from app.services.payment_gateways import CinetPayGateway, GatewayUnavailable, PayTechGateway, get_gateway
 from app.services.notifications import EmailSender
 from app.models import ParentStudent as ParentStudentModel, User, UserRole
 from app.models.payment_webhook_event import PaymentWebhookEvent
@@ -846,6 +847,8 @@ def create_parent_payment(
         raise HTTPException(status_code=403, detail="Invoice not linked to your children")
     if inv["status"] == "PAID":
         raise HTTPException(status_code=400, detail="Invoice is already fully paid")
+    if inv["status"] == "CANCELLED":
+        raise HTTPException(status_code=400, detail="Cette facture est annulée")
 
     outstanding = max(
         0.0,
@@ -993,9 +996,12 @@ def create_parent_payment(
 
         # Incrément calculé par la base (deux encaissements simultanés
         # s'additionnent, F2).
-        new_paid, new_status = _credit_invoice_atomically(
+        credited = _credit_invoice_atomically(
             db, invoice_id=body.invoice_id, tenant_id=tenant_id, amount=body.amount,
         )
+        if credited is None:
+            raise ValueError("invoice cancelled or amount above its outstanding balance")
+        new_paid, new_status = credited
 
         log_audit(db, user_id=user_id, tenant_id=tenant_id,
                   action="REGISTER_PAYMENT", resource_type="PAYMENT",
@@ -1021,13 +1027,13 @@ def _gateway_amount_matches(expected: float, received: float) -> bool:
 
 # Requêtes fixes (aucune interpolation) : SQLite ne connaît pas FOR UPDATE.
 _PENDING_PAYMENT_SQL = text("""
-    SELECT p.id, p.invoice_id, p.tenant_id, p.amount
+    SELECT p.id, p.invoice_id, p.tenant_id, p.amount, p.currency
     FROM payments p
     WHERE p.reference = :ref AND p.status = 'PENDING'
     LIMIT 1
 """)
 _PENDING_PAYMENT_FOR_UPDATE_SQL = text("""
-    SELECT p.id, p.invoice_id, p.tenant_id, p.amount
+    SELECT p.id, p.invoice_id, p.tenant_id, p.amount, p.currency
     FROM payments p
     WHERE p.reference = :ref AND p.status = 'PENDING'
     LIMIT 1
@@ -1039,7 +1045,9 @@ def _credit_invoice_atomically(db: Session, *, invoice_id: str, tenant_id: str, 
     """Ajoute `amount` au montant payé de la facture EN UNE SEULE requête : la
     base calcule l'incrément et le statut sur la valeur courante, sous le
     verrou de ligne de l'UPDATE. Deux encaissements simultanés s'additionnent
-    au lieu de s'écraser (F2). Renvoie (paid_amount, status) ou None."""
+    au lieu de s'écraser (F2). Renvoie (paid_amount, status), ou None si la
+    facture est introuvable, annulée, ou si le montant dépasse son solde
+    (PAY-OVER-01)."""
     row = db.execute(text("""
         UPDATE invoices
            SET paid_amount = COALESCE(paid_amount, 0) + :amount,
@@ -1049,12 +1057,17 @@ def _credit_invoice_atomically(db: Session, *, invoice_id: str, tenant_id: str, 
                    ELSE status END,
                updated_at = NOW()
          WHERE id = :id AND tenant_id = :tid
+           AND status <> 'CANCELLED'
+           AND COALESCE(paid_amount, 0) + :amount <= total_amount + 0.01
      RETURNING paid_amount, status
     """), {"amount": amount, "id": invoice_id, "tid": tenant_id}).mappings().first()
     return (float(row["paid_amount"]), str(row["status"])) if row else None
 
 
-def _confirm_gateway_payment(db: Session, transaction_id: str, amount: float, tenant_id_hint: Optional[str] = None):
+def _confirm_gateway_payment(
+    db: Session, transaction_id: str, amount: float, tenant_id_hint: Optional[str] = None,
+    currency: Optional[str] = None,
+):
     """
     Shared logic: find the pending payment by reference and mark it COMPLETED,
     then update the invoice accordingly.
@@ -1082,6 +1095,9 @@ def _confirm_gateway_payment(db: Session, transaction_id: str, amount: float, te
     if tenant_id_hint and tenant_id != str(tenant_id_hint):
         logger.warning("Webhook tenant mismatch for ref %s", transaction_id)
         return False
+    if currency and currency != str(payment["currency"] or "GNF").upper():
+        logger.warning("Webhook currency mismatch for ref %s", transaction_id)
+        return False
     if not _gateway_amount_matches(pay_amount, float(amount or 0)):
         logger.warning(
             "Webhook amount mismatch for ref %s: expected=%s received=%s",
@@ -1101,7 +1117,9 @@ def _confirm_gateway_payment(db: Session, transaction_id: str, amount: float, te
         return False
 
     if _credit_invoice_atomically(db, invoice_id=invoice_id, tenant_id=tenant_id, amount=pay_amount) is None:
-        logger.error("Webhook: invoice %s not found", invoice_id)
+        # Argent reçu mais non imputable : le paiement reste PENDING et
+        # l'alerte demande un traitement manuel. Jamais de crédit forcé.
+        logger.error("Webhook: invoice %s cannot be credited (missing, cancelled or above balance)", invoice_id)
         db.rollback()
         return False
     return True
@@ -1136,140 +1154,174 @@ def _resolve_payment_tenant(db: Session, reference: str):
     return {"tenant_id": tenant_id}
 
 
+async def _read_webhook_payload(request: Request) -> dict:
+    """Corps JSON ou formulaire ; tout autre contenu donne {} (ignoré)."""
+    try:
+        payload = await request.json()
+    except ValueError:
+        payload = dict(await request.form())
+    return payload if isinstance(payload, dict) else {}
+
+
+def _webhook_reference(payload: dict, *fields: str) -> str:
+    for field in fields:
+        value = payload.get(field)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def _tenant_gateway_settings(db: Session, tenant_id: str) -> dict:
+    raw = db.execute(text("SELECT settings FROM tenants WHERE id = :tid"), {"tid": tenant_id}).scalar()
+    if not raw:
+        return {}
+    return raw if isinstance(raw, dict) else json.loads(raw)
+
+
+def _settle_gateway_payment(
+    db: Session, background_tasks: BackgroundTasks, *, gateway: str, tenant_id: str,
+    transaction_id: str, amount: Optional[float], currency: Optional[str] = None,
+) -> dict:
+    """Crédite un paiement confirmé par l'opérateur, ou explique pourquoi non."""
+    if _confirm_gateway_payment(db, transaction_id, amount or 0, tenant_id, currency):
+        db.commit()
+        logger.info("%s payment confirmed: %s", gateway, transaction_id)
+        _log_webhook_event(db, tenant_id=tenant_id, gateway=gateway, transaction_id=transaction_id,
+                           outcome="confirmed", reason=None)
+        return {"status": "ok"}
+
+    db.rollback()
+    still_pending = db.execute(_PENDING_PAYMENT_SQL, {"ref": transaction_id}).first() is not None
+    if still_pending:
+        # L'opérateur a encaissé, la facture n'est pas créditée : alerte.
+        _log_webhook_event(
+            db, tenant_id=tenant_id, gateway=gateway, transaction_id=transaction_id, outcome="rejected",
+            reason="paiement encaissé non imputé (montant, devise, facture annulée ou solde dépassé) : "
+                   "rapprochement manuel requis",
+            background_tasks=background_tasks,
+        )
+    else:
+        _log_webhook_event(db, tenant_id=tenant_id, gateway=gateway, transaction_id=transaction_id,
+                           outcome="processed", reason="already settled")
+    return {"status": "processed"}
+
+
 @router.post("/payments/webhook/cinetpay/")
 async def cinetpay_webhook(request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """
     CinetPay IPN (Instant Payment Notification) webhook.
-    CinetPay POSTs this URL when a payment is completed.
-    No auth required — we verify by re-checking with CinetPay's /check endpoint.
+    No auth required — status and amount come only from CinetPay's /check
+    endpoint, never from the notification body. Runs in a threadpool: the
+    HTTP call to CinetPay must not block the API event loop (PAY-BLOCK-01).
     """
-    try:
-        payload = await request.json()
-    except Exception:
-        # CinetPay sometimes sends form-encoded
-        form = await request.form()
-        payload = dict(form)
+    payload = await _read_webhook_payload(request)
+    return await run_in_threadpool(
+        _process_cinetpay, db, background_tasks, payload, {"x-token": request.headers.get("x-token")},
+    )
 
+
+def _process_cinetpay(db: Session, background_tasks: BackgroundTasks, payload: dict, headers: dict) -> dict:
+    transaction_id = _webhook_reference(payload, "cpm_trans_id", "transaction_id")
     # Contenu complet non journalisé : il peut contenir nom et téléphone du payeur.
-    logger.info("CinetPay webhook received (ref=%s)", payload.get("cpm_trans_id") or payload.get("transaction_id") or payload.get("ref_command"))
-
-    # Find the tenant from the invoice so we can load credentials
-    transaction_id = payload.get("cpm_trans_id") or payload.get("transaction_id", "")
+    logger.info("CinetPay webhook received (ref=%s)", transaction_id)
     if not transaction_id:
         _log_webhook_event(db, tenant_id=None, gateway="cinetpay", transaction_id=None,
-                            outcome="ignored", reason="no transaction_id in payload")
+                           outcome="ignored", reason="no transaction_id in payload")
         return {"status": "ignored", "reason": "no transaction_id"}
 
-    # Load payment record to find the tenant
     payment_row = _resolve_payment_tenant(db, transaction_id)
-
-    if payment_row:
-        tenant_id = str(payment_row["tenant_id"])
-        tenant_row = db.execute(text(
-            "SELECT settings FROM tenants WHERE id = :tid"
-        ), {"tid": tenant_id}).mappings().first()
-        tenant_settings: dict = {}
-        if tenant_row and tenant_row["settings"]:
-            raw = tenant_row["settings"]
-            tenant_settings = raw if isinstance(raw, dict) else json.loads(raw)
-
-        from app.services.payment_gateways import CinetPayGateway
-        api_key = tenant_settings.get("cinetPayApiKey", "")
-        site_id = tenant_settings.get("cinetPaySiteId", "")
-        if api_key and site_id:
-            gw = CinetPayGateway(api_key=api_key, site_id=site_id)
-            if not gw.verify_webhook(payload, {}):
-                logger.warning("CinetPay webhook verification failed for %s", transaction_id)
-                _log_webhook_event(db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=transaction_id,
-                                    outcome="rejected", reason="verification failed",
-                                    background_tasks=background_tasks)
-                return {"status": "rejected", "reason": "verification failed"}
-            pay_status = gw.parse_webhook_status(payload)
-            if pay_status == "COMPLETED":
-                amount = gw.extract_amount(payload) or 0
-                confirmed = _confirm_gateway_payment(db, transaction_id, amount)
-                if confirmed:
-                    db.commit()
-                    logger.info("CinetPay payment confirmed: %s", transaction_id)
-                    _log_webhook_event(db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=transaction_id,
-                                        outcome="confirmed", reason=None)
-                    return {"status": "ok"}
-            _log_webhook_event(db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=transaction_id,
-                                outcome="processed", reason=f"status={pay_status}")
-            return {"status": "processed"}
-
-        _log_webhook_event(db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=transaction_id,
-                            outcome="ignored", reason="gateway not configured for tenant")
+    if not payment_row:
+        _log_webhook_event(db, tenant_id=None, gateway="cinetpay", transaction_id=transaction_id,
+                           outcome="ignored", reason="no matching payment reference")
         return {"status": "processed"}
 
-    _log_webhook_event(db, tenant_id=None, gateway="cinetpay", transaction_id=transaction_id,
-                        outcome="ignored", reason="no matching payment reference")
-    return {"status": "processed"}
+    tenant_id = str(payment_row["tenant_id"])
+    tenant_settings = _tenant_gateway_settings(db, tenant_id)
+    api_key = tenant_settings.get("cinetPayApiKey", "")
+    site_id = tenant_settings.get("cinetPaySiteId", "")
+    if not (api_key and site_id):
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=transaction_id,
+                           outcome="ignored", reason="gateway not configured for tenant")
+        return {"status": "processed"}
+
+    gw = CinetPayGateway(api_key=api_key, site_id=site_id, secret_key=tenant_settings.get("cinetPaySecretKey", ""))
+    if not gw.verify_webhook(payload, headers):
+        logger.warning("CinetPay webhook verification failed for %s", transaction_id)
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=transaction_id,
+                           outcome="rejected", reason="verification failed",
+                           background_tasks=background_tasks)
+        return {"status": "rejected", "reason": "verification failed"}
+
+    try:
+        check = gw.check_transaction(transaction_id)
+    except GatewayUnavailable as exc:
+        # 503 : CinetPay pourra renvoyer la notification. Un 200 ferait perdre
+        # un paiement réellement encaissé (PAY-RECON-01).
+        logger.error("CinetPay check unavailable for %s: %s", transaction_id, exc)
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=transaction_id,
+                           outcome="error", reason=str(exc))
+        raise HTTPException(status_code=503, detail="Vérification du paiement momentanément impossible")
+
+    if check.status != "COMPLETED":
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="cinetpay", transaction_id=transaction_id,
+                           outcome="processed", reason=f"status={check.status}")
+        return {"status": "processed"}
+    return _settle_gateway_payment(
+        db, background_tasks, gateway="cinetpay", tenant_id=tenant_id, transaction_id=transaction_id,
+        # Devise absente de /check : refusée, jamais supposée.
+        amount=check.amount, currency=check.currency or "?",
+    )
 
 
 @router.post("/payments/webhook/paytech/")
 async def paytech_webhook(request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """PayTech IPN webhook."""
-    try:
-        payload = await request.json()
-    except Exception:
-        form = await request.form()
-        payload = dict(form)
+    payload = await _read_webhook_payload(request)
+    return await run_in_threadpool(_process_paytech, db, background_tasks, payload)
 
+
+def _process_paytech(db: Session, background_tasks: BackgroundTasks, payload: dict) -> dict:
+    transaction_id = _webhook_reference(payload, "ref_command")
     # Contenu complet non journalisé : il peut contenir nom et téléphone du payeur.
-    logger.info("PayTech webhook received (ref=%s)", payload.get("cpm_trans_id") or payload.get("transaction_id") or payload.get("ref_command"))
-    transaction_id = payload.get("ref_command", "")
+    logger.info("PayTech webhook received (ref=%s)", transaction_id)
     if not transaction_id:
         _log_webhook_event(db, tenant_id=None, gateway="paytech", transaction_id=None,
-                            outcome="ignored", reason="no transaction_id in payload")
+                           outcome="ignored", reason="no transaction_id in payload")
         return {"status": "ignored"}
 
     payment_row = _resolve_payment_tenant(db, transaction_id)
-
-    if payment_row:
-        tenant_id = str(payment_row["tenant_id"])
-        tenant_row = db.execute(text(
-            "SELECT settings FROM tenants WHERE id = :tid"
-        ), {"tid": tenant_id}).mappings().first()
-        tenant_settings: dict = {}
-        if tenant_row and tenant_row["settings"]:
-            raw = tenant_row["settings"]
-            tenant_settings = raw if isinstance(raw, dict) else json.loads(raw)
-
-        from app.services.payment_gateways import PayTechGateway
-        api_key = tenant_settings.get("paytechApiKey", "")
-        secret_key = tenant_settings.get("paytechSecretKey", "")
-        if api_key and secret_key:
-            gw = PayTechGateway(api_key=api_key, secret_key=secret_key)
-            signed_amount = gw.verified_amount(payload)
-            if signed_amount is not None:
-                pay_status = gw.parse_webhook_status(payload)
-                if pay_status == "COMPLETED":
-                    # Montant couvert par la signature, comparé au paiement attendu.
-                    amount = signed_amount
-                    confirmed = _confirm_gateway_payment(db, transaction_id, amount)
-                    if confirmed:
-                        db.commit()
-                        logger.info("PayTech payment confirmed: %s", transaction_id)
-                        _log_webhook_event(db, tenant_id=tenant_id, gateway="paytech", transaction_id=transaction_id,
-                                            outcome="confirmed", reason=None)
-                        return {"status": "ok"}
-                _log_webhook_event(db, tenant_id=tenant_id, gateway="paytech", transaction_id=transaction_id,
-                                    outcome="processed", reason=f"status={pay_status}")
-                return {"status": "processed"}
-
-            _log_webhook_event(db, tenant_id=tenant_id, gateway="paytech", transaction_id=transaction_id,
-                                outcome="rejected", reason="verification failed",
-                                background_tasks=background_tasks)
-            return {"status": "processed"}
-
-        _log_webhook_event(db, tenant_id=tenant_id, gateway="paytech", transaction_id=transaction_id,
-                            outcome="ignored", reason="gateway not configured for tenant")
+    if not payment_row:
+        _log_webhook_event(db, tenant_id=None, gateway="paytech", transaction_id=transaction_id,
+                           outcome="ignored", reason="no matching payment reference")
         return {"status": "processed"}
 
-    _log_webhook_event(db, tenant_id=None, gateway="paytech", transaction_id=transaction_id,
-                        outcome="ignored", reason="no matching payment reference")
-    return {"status": "processed"}
+    tenant_id = str(payment_row["tenant_id"])
+    tenant_settings = _tenant_gateway_settings(db, tenant_id)
+    api_key = tenant_settings.get("paytechApiKey", "")
+    secret_key = tenant_settings.get("paytechSecretKey", "")
+    if not (api_key and secret_key):
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="paytech", transaction_id=transaction_id,
+                           outcome="ignored", reason="gateway not configured for tenant")
+        return {"status": "processed"}
+
+    gw = PayTechGateway(api_key=api_key, secret_key=secret_key)
+    signed_amount = gw.verified_amount(payload)
+    if signed_amount is None:
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="paytech", transaction_id=transaction_id,
+                           outcome="rejected", reason="verification failed",
+                           background_tasks=background_tasks)
+        return {"status": "processed"}
+
+    pay_status = gw.parse_webhook_status(payload)
+    if pay_status != "COMPLETED":
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="paytech", transaction_id=transaction_id,
+                           outcome="processed", reason=f"status={pay_status}")
+        return {"status": "processed"}
+    # Montant couvert par la signature, comparé au paiement attendu.
+    return _settle_gateway_payment(
+        db, background_tasks, gateway="paytech", tenant_id=tenant_id,
+        transaction_id=transaction_id, amount=signed_amount,
+    )
 
 
 @router.get("/payments/return/")
