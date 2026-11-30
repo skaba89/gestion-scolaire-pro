@@ -1556,6 +1556,23 @@
     "fieldContactEmailHelp": "Se muestra en su sitio y se usa como dirección de respuesta cuando contesta un mensaje recibido.",
     "fieldContactPhone": "Teléfono de contacto público"
   },
+  "pageHead": {
+    "offer": "Formaciones y sedes",
+    "admissionInfo": "Información de admisión",
+    "admissionForm": "Candidatura",
+    "enrollment": "Inscripción",
+    "applicationStatus": "Seguimiento de la candidatura",
+    "reEnrollment": "Reinscripción",
+    "programs": "Programas",
+    "calendar": "Calendario",
+    "contact": "Contacto",
+    "directory": "Directorio de centros",
+    "connection": "Iniciar sesión",
+    "pricing": "Tarifas",
+    "register": "Inscribir un centro",
+    "privacy": "Privacidad",
+    "terms": "Condiciones de uso"
+  },
   "publicPages": {
     "pageTitle": "Páginas públicas",
     "pageSubtitle": "Gestione las páginas públicas de su centro",

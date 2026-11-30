@@ -1590,6 +1590,23 @@
     "fieldContactEmailHelp": "显示在您的网站上，回复收到的留言时用作回复地址。",
     "fieldContactPhone": "公开联系电话"
   },
+  "pageHead": {
+    "offer": "课程与校区",
+    "admissionInfo": "招生信息",
+    "admissionForm": "申请",
+    "enrollment": "注册",
+    "applicationStatus": "申请进度",
+    "reEnrollment": "重新注册",
+    "programs": "课程",
+    "calendar": "日历",
+    "contact": "联系我们",
+    "directory": "学校名录",
+    "connection": "登录",
+    "pricing": "价格",
+    "register": "注册学校",
+    "privacy": "隐私",
+    "terms": "使用条款"
+  },
   "publicPages": {
     "pageTitle": "公开页面",
     "pageSubtitle": "管理您机构的公开页面",

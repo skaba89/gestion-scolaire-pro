@@ -1635,6 +1635,23 @@
         "fieldContactEmailHelp": "Affiché sur votre site et utilisé comme adresse de réponse quand vous répondez à un message reçu.",
         "fieldContactPhone": "Téléphone de contact public"
     },
+    "pageHead": {
+        "offer": "Formations et implantations",
+        "admissionInfo": "Informations d'admission",
+        "admissionForm": "Candidature",
+        "enrollment": "Inscription",
+        "applicationStatus": "Suivi de candidature",
+        "reEnrollment": "Réinscription",
+        "programs": "Programmes",
+        "calendar": "Calendrier",
+        "contact": "Contact",
+        "directory": "Annuaire des établissements",
+        "connection": "Connexion",
+        "pricing": "Tarifs",
+        "register": "Inscrire un établissement",
+        "privacy": "Confidentialité",
+        "terms": "Conditions d'utilisation"
+    },
     "publicPages": {
         "pageTitle": "Pages publiques",
         "pageSubtitle": "Gérez les pages publiques de votre établissement",

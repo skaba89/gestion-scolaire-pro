@@ -14,7 +14,8 @@
        voir docs/mobile/PWA_AUDIT.md §1/§5) — sans lui, /install attend un
        `beforeinstallprompt` qui ne se déclenche jamais faute de manifeste lié. -->
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="description"
+  <!-- data-rh : remplacées par les valeurs de chaque page (TenantHead, modèles), jamais dupliquées. -->
+  <meta data-rh="true" name="description"
     content="Plateforme SaaS multi-tenant de gestion scolaire complète. Gérez admissions, élèves, notes, finances et communications." />
   <meta name="author" content="Academy Guinée" />
 
@@ -53,20 +54,20 @@
   <!-- Adresse canonique et og:url : propres à chaque page, posées par TenantHead. -->
 
   <!-- Open Graph -->
-  <meta property="og:title" content="Academy Guinée — Gestion Scolaire Intelligente" />
-  <meta property="og:description" content="Plateforme SaaS de gestion scolaire multi-établissements. Inscriptions, notes, paiements, communication — tout en un." />
+  <meta data-rh="true" property="og:title" content="Academy Guinée — Gestion Scolaire Intelligente" />
+  <meta data-rh="true" property="og:description" content="Plateforme SaaS de gestion scolaire multi-établissements. Inscriptions, notes, paiements, communication — tout en un." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="https://academyguinee.com/og-image.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
+  <meta data-rh="true" property="og:image" content="https://academyguinee.com/og-image.png" />
+  <meta data-rh="true" property="og:image:width" content="1200" />
+  <meta data-rh="true" property="og:image:height" content="630" />
   <meta property="og:locale" content="fr_FR" />
   <meta property="og:site_name" content="Academy Guinée" />
 
   <!-- Twitter Card -->
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Academy Guinée — Gestion Scolaire Intelligente" />
-  <meta name="twitter:description" content="Plateforme SaaS de gestion scolaire multi-établissements. Inscriptions, notes, paiements, communication — tout en un." />
-  <meta name="twitter:image" content="/og-image.png" />
+  <meta data-rh="true" name="twitter:card" content="summary_large_image" />
+  <meta data-rh="true" name="twitter:title" content="Academy Guinée — Gestion Scolaire Intelligente" />
+  <meta data-rh="true" name="twitter:description" content="Plateforme SaaS de gestion scolaire multi-établissements. Inscriptions, notes, paiements, communication — tout en un." />
+  <meta data-rh="true" name="twitter:image" content="/og-image.png" />
 </head>
 
 <body>

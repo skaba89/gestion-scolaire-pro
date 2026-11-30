@@ -1635,6 +1635,23 @@
     "fieldContactEmailHelp": "Shown on your site and used as the reply-to address when you answer a received message.",
     "fieldContactPhone": "Public contact phone"
   },
+  "pageHead": {
+    "offer": "Programmes and locations",
+    "admissionInfo": "Admission information",
+    "admissionForm": "Application",
+    "enrollment": "Enrolment",
+    "applicationStatus": "Application status",
+    "reEnrollment": "Re-enrolment",
+    "programs": "Programmes",
+    "calendar": "Calendar",
+    "contact": "Contact",
+    "directory": "School directory",
+    "connection": "Sign in",
+    "pricing": "Pricing",
+    "register": "Register a school",
+    "privacy": "Privacy",
+    "terms": "Terms of use"
+  },
   "publicPages": {
     "pageTitle": "Public pages",
     "pageSubtitle": "Manage the public pages of your institution",

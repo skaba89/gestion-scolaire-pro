@@ -66,6 +66,7 @@ Données publiques : `GET /tenants/public/` (annuaire), `GET /tenants/public/{sl
 | PAGES-LOCK-01 (P1) | Introduit par CMS-1a (#623) : attendre le verrou d'une page figeait un processus de l'API. Prouvé par 3 tests PostgreSQL rouges. | Corrigé en dev (`test_public_pages_lock.py`), non déployé. Ne pas déployer #623 sans ce correctif. |
 | PAGES-PUBLISH-01 (P2) | STAFF peut créer une page déjà publiée par l'API, alors que modifier et publier exigent administration ou direction. | Corrigé en dev (D1 : `test_public_page_drafts.py`), non déployé. |
 | SETTINGS-REPLACE-01 (P2) | Hors site public : `PATCH /tenants/{id}/` remplace tous les réglages, y compris les règles académiques et LMD, que `PATCH /tenants/settings/` refuse pourtant de modifier (lecture du code). | Ouvert — accord requis. Le réglage de relecture, lui, est protégé. |
+| SEO-TITLES-01 (P2) | Titre des pages d'école remplacé par l'identifiant technique pour un compte connecté, titre générique sur quinze pages publiques, description et Open Graph en double (celle de la plateforme en premier). Espaces connectés indexables. | Corrigé en dev (`TenantHead.titles.test.tsx`), non déployé. Limite : sans JavaScript, la page servie garde les valeurs de la plateforme. |
 | STAFF-CYCLES-LOCK-01 (P2) | Hors site public : `PUT /education/staff-cycles/{user_id}/`, seule autre route `async` repérée qui attend un verrou dans la boucle (analyse du code ; les trois imports prennent leur verrou hors de la boucle, sans attente). | Ouvert — accord requis. |
 | PAGES-LINK-01 (P3) | Liens des sections, site web et réseaux sociaux (Primary School) sans filtre d'affichage. Filtre serveur sur les réseaux sociaux ; la CSP limite `javascript:`. | Ouvert. |
 | PAGES-CSV-01 (P2) | Export CSV des messages : un visiteur peut y placer une formule exécutée par le tableur. | Corrigé en dev (`test_public_form_csv_injection.py`), non déployé. Reste : autres exports CSV à auditer. |
@@ -163,7 +164,7 @@ version en ligne. La suppression d'une page emporterait son historique : propose
 | CMS-1d | Relecture : soumettre, demander des corrections, valider, publier, archiver ; journal d'audit. | Non |
 
 CMS-1d est livré en deux lots. **Archivage** (fusionné, #628) : colonne additive `archived_at`
-(migration `20261130_0002`, non prévue au plan initial). **Relecture** : API fusionnée (#629) ; écran fusionné (#630) ; différences avant validation codées, à fusionner. Réglage
+(migration `20261130_0002`, non prévue au plan initial). **Relecture** : API fusionnée (#629) ; écran fusionné (#630) ; différences avant validation fusionnées (#631). Réglage
 `settings.publicPages.editorialWorkflow`, hors de `settings.landing` qui est publié par le profil public. L'effacement définitif
 d'une page (demande RGPD) n'a plus de route : procédure à décider.
 

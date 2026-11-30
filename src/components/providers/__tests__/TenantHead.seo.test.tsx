@@ -5,11 +5,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act, render } from "@testing-library/react";
+import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter, useNavigate, type NavigateFunction } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/contexts/TenantContext", () => ({ useTenant: () => ({ tenant: null }) }));
 vi.mock("@/hooks/useSettings", () => ({ useSettings: () => ({ settings: null }) }));
+
+vi.mock("@/hooks/usePublicTenant", () => ({ usePublicTenant: () => ({ data: undefined }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 import { TenantHead } from "../TenantHead";
 
@@ -27,10 +31,12 @@ const Nav = () => {
 };
 const show = (path: string) =>
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <TenantHead />
-      <Nav />
-    </MemoryRouter>,
+    <HelmetProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <TenantHead />
+        <Nav />
+      </MemoryRouter>
+    </HelmetProvider>,
   );
 
 describe("En-tête des pages publiques", () => {
