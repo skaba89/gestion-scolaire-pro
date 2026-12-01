@@ -119,7 +119,7 @@ const AuditLogs = () => {
 
     const csvContent = [
       headers.join(";"),
-      ...rows.map(row => row.map(csvCell).join(";"))
+      ...rows.map(row => row.map((cell) => csvCell(cell)).join(";"))
     ].join("\n");
 
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });

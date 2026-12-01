@@ -131,7 +131,7 @@ export const useExportAuditLogs = () => {
                 }
 
                 return [date, user, action, entityType, entityId, ipAddress, changes]
-                    .map(csvCell)
+                    .map((cell) => csvCell(cell))
                     .join(";");
             });
 
