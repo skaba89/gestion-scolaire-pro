@@ -1556,6 +1556,23 @@
     "fieldContactEmailHelp": "يظهر في موقعكم ويُستعمل كعنوان للرد عندما تجيبون على رسالة واردة.",
     "fieldContactPhone": "الهاتف العام للاتصال"
   },
+  "pageHead": {
+    "offer": "التكوينات والمواقع",
+    "admissionInfo": "معلومات القبول",
+    "admissionForm": "الترشح",
+    "enrollment": "التسجيل",
+    "applicationStatus": "متابعة الترشح",
+    "reEnrollment": "إعادة التسجيل",
+    "programs": "البرامج",
+    "calendar": "التقويم",
+    "contact": "اتصل بنا",
+    "directory": "دليل المؤسسات",
+    "connection": "تسجيل الدخول",
+    "pricing": "الأسعار",
+    "register": "تسجيل مؤسسة",
+    "privacy": "الخصوصية",
+    "terms": "شروط الاستخدام"
+  },
   "publicPages": {
     "pageTitle": "الصفحات العامة",
     "pageSubtitle": "إدارة الصفحات العامة لمؤسستك",
