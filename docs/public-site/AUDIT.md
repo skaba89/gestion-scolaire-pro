@@ -138,7 +138,7 @@ migration existante modifiée ; aucun droit ajouté par défaut ; isolation test
 | Identifiant | Constat (lecture du code) | Correction proposée |
 |---|---|---|
 | PAGES-RLS-01 | Les quatre routes publiques de `core/public_pages.py` (pages, navigation, page, formulaire) lisent des tables sous RLS **sans poser le contexte de l'établissement**, contrairement au profil public. Prouvé par 4 tests PostgreSQL rouges. Production non vérifiée. | `enter_tenant_context_or_404(db, tenant.id)` après la résolution de l'établissement actif. Aucune politique RLS modifiée. |
-| CONSENT-WITHDRAW-01 | `POST /consent/record/` : `ON CONFLICT DO NOTHING` sans contrainte d'unicité trouvée, donc chaque choix insère une ligne. Après un retrait, l'ancienne ligne « accordé » subsiste, reste comptée et est relue comme valable par `ConsentManager`. | Retrait effectif des lignes précédentes, lecture du dernier choix, sans supprimer l'historique. **Ne pas réutiliser cette table pour les enseignants avant correction.** |
+| CONSENT-WITHDRAW-01 (corrigé en dev, `test_consent_withdrawal.py`, non déployé) | `POST /consent/record/` : `ON CONFLICT DO NOTHING` sans contrainte d'unicité trouvée, donc chaque choix insère une ligne. Après un retrait, l'ancienne ligne « accordé » subsiste, reste comptée et est relue comme valable par `ConsentManager`. | Retrait effectif des lignes précédentes, lecture du dernier choix, sans supprimer l'historique. **Ne pas réutiliser cette table pour les enseignants avant correction.** |
 | PAGES-PUBLISH-01 | STAFF peut créer une page déjà publiée. | Création par STAFF forcée en brouillon (décision D1). |
 
 ### 8.1 CMS-1 — brouillon, aperçu privé, versions, restauration
