@@ -42,9 +42,14 @@ SETTINGS_KEY = "publicPages"
 
 def keep_protected_settings(current, new) -> dict:
     """Nouveaux réglages d'un établissement, sans toucher à ceux que protège leur route dédiée."""
+    from app.services.academic_rules import SETTINGS_KEY as ACADEMIC_KEY
+    from app.services.lmd_validation import SETTINGS_KEY as LMD_KEY
+    from app.services.plan_catalog import ENDED_AT_KEY, QUOTAS_KEY
+
+    protected = {SETTINGS_KEY, ACADEMIC_KEY, LMD_KEY, QUOTAS_KEY, ENDED_AT_KEY}
     current = current if isinstance(current, dict) else {}
-    merged = {key: value for key, value in (new if isinstance(new, dict) else {}).items() if key != SETTINGS_KEY}
-    return {**merged, SETTINGS_KEY: current[SETTINGS_KEY]} if SETTINGS_KEY in current else merged
+    merged = {key: value for key, value in (new if isinstance(new, dict) else {}).items() if key not in protected}
+    return {**merged, **{key: value for key, value in current.items() if key in protected}}
 
 
 def member_id(db: Session, tenant_id, actor_id):

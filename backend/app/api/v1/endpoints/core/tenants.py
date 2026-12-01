@@ -2009,7 +2009,8 @@ async def update_tenant(
             raise HTTPException(status_code=409, detail="Ce slug est déjà utilisé par un autre établissement.")
         tenant_updates["slug"] = new_slug
 
-    # Relecture des pages publiques : ni modifiable ni effaçable par un remplacement des réglages.
+    # Relecture, règles académiques et LMD, quotas, fin d'abonnement : ni modifiables ni effaçables par
+    # un remplacement des réglages (SETTINGS-REPLACE-01, SETTINGS-BILLING-01).
     if "settings" in tenant_updates:
         from app.services.public_page_versions import keep_protected_settings
         tenant_updates["settings"] = keep_protected_settings(tenant.settings, tenant_updates["settings"])
