@@ -1,9 +1,11 @@
 """Tenant-owned education module and pedagogical-cycle configuration."""
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 from uuid import UUID
 
+import anyio
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from sqlalchemy.orm import Session
 
@@ -451,6 +453,19 @@ async def assign_staff_cycles(user_id: UUID, body: StaffCycleChoice, request: Re
     """Remplace les cycles autorisés d'un compte du personnel (liste vide = aucune restriction)."""
     from app.api.v1.endpoints.core.auth import blacklist_all_user_tokens
 
+    # STAFF-CYCLES-LOCK-01 : le verrou s'attend hors de la boucle. Une déconnexion du client pendant
+    # l'attente ne doit pas laisser un accès enregistré sans révocation des sessions.
+    with anyio.CancelScope(shield=True):
+        payload, changed = await run_in_threadpool(_save_staff_cycles, user_id, body, request, db, user)
+        if changed:
+            # The account's offline caches and open sessions reflect the old scope:
+            # force a fresh login, as for any other change of access.
+            await blacklist_all_user_tokens(payload["user_id"])
+    return payload
+
+
+def _save_staff_cycles(user_id: UUID, body: StaffCycleChoice, request: Request, db: Session,
+                       user: dict) -> Tuple[dict, bool]:
     _manager(user)
     tenant = _tenant(request, db, user)
     # Serialises concurrent edits of the same account's restrictions.
@@ -497,7 +512,7 @@ async def assign_staff_cycles(user_id: UUID, body: StaffCycleChoice, request: Re
         raise HTTPException(status_code=409, detail="Un cycle archivé ne peut pas être attribué")
     if not added and not removed:
         db.rollback()
-        return _staff_payload(target, roles, current)
+        return _staff_payload(target, roles, current), False
     for row in current_rows:
         if row.cycle_id in removed:
             db.delete(row)
@@ -511,7 +526,4 @@ async def assign_staff_cycles(user_id: UUID, body: StaffCycleChoice, request: Re
                  "restricted": bool(requested)},
     )
     db.commit()
-    # The account's offline caches and open sessions reflect the old scope:
-    # force a fresh login, as for any other change of access.
-    await blacklist_all_user_tokens(str(target.id))
-    return _staff_payload(target, roles, requested)
+    return _staff_payload(target, roles, requested), True
