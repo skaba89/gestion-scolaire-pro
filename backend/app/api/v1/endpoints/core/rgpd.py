@@ -305,17 +305,27 @@ def get_rgpd_stats(
         pending_query = pending_query.filter(AccountDeletionRequest.tenant_id == tenant_id)
     pending_requests = pending_query.count()
 
+    # Dernier choix de chaque personne pour chaque type (CONSENT-WITHDRAW-01) : un accord retiré,
+    # même avant la correction, n'est plus compté.
     # Count actual granted consents and retention risks in the same tenant scope.
     if tenant_id:
         total_consents = db.execute(sql_text(
             """
-            SELECT COUNT(*) FROM user_consents
-            WHERE consent_given = true AND tenant_id = CAST(:tenant_id AS UUID)
+            SELECT COUNT(*) FROM (
+                SELECT DISTINCT ON (user_id, consent_type) consent_given, withdrawal_date
+                FROM user_consents WHERE tenant_id = CAST(:tenant_id AS UUID)
+                ORDER BY user_id, consent_type, created_at DESC, id DESC
+            ) AS latest WHERE consent_given = true AND withdrawal_date IS NULL
             """
         ), {"tenant_id": str(tenant_id)}).scalar() or 0
     else:
         total_consents = db.execute(sql_text(
-            "SELECT COUNT(*) FROM user_consents WHERE consent_given = true"
+            """
+            SELECT COUNT(*) FROM (
+                SELECT DISTINCT ON (user_id, consent_type) consent_given, withdrawal_date
+                FROM user_consents ORDER BY user_id, consent_type, created_at DESC, id DESC
+            ) AS latest WHERE consent_given = true AND withdrawal_date IS NULL
+            """
         )).scalar() or 0
 
     retention_cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=365 * 5)
@@ -753,10 +763,21 @@ def record_consent(
     if not consent_type:
         raise HTTPException(status_code=400, detail="consent_type is required")
 
-    # Upsert: update existing row or insert
+    # CONSENT-WITHDRAW-01 : historique en ajout seul, dernier choix faisant foi. Les choix d'une même
+    # personne pour un même type sont mis en file (verrou consultatif, sans bloquer son compte) et
+    # horodatés après l'attente.
+    db.execute(_text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+               {"key": f"consent:{user_id}:{consent_type}"})
+    if not consent_given:
+        db.execute(_text("""
+            UPDATE user_consents
+            SET withdrawal_date = clock_timestamp(), updated_at = clock_timestamp()
+            WHERE user_id = :user_id AND consent_type = :consent_type
+              AND consent_given = TRUE AND withdrawal_date IS NULL
+        """), {"user_id": user_id, "consent_type": consent_type})
     row = db.execute(_text("""
-        INSERT INTO user_consents (tenant_id, user_id, consent_type, consent_given, consent_version, details)
-        VALUES (:tenant_id, :user_id, :consent_type, :consent_given, :consent_version, :details)
+        INSERT INTO user_consents (tenant_id, user_id, consent_type, consent_given, consent_version, details, created_at)
+        VALUES (:tenant_id, :user_id, :consent_type, :consent_given, :consent_version, :details, clock_timestamp())
         ON CONFLICT DO NOTHING
         RETURNING id, user_id, consent_type, consent_given, consent_version, created_at
     """), {
@@ -769,7 +790,7 @@ def record_consent(
     }).mappings().first()
 
     if not row:
-        # Update existing
+        # Base portant une contrainte d'unicité (absente du dépôt) : la ligne existante est mise à jour.
         row = db.execute(_text("""
             UPDATE user_consents
             SET consent_given = :consent_given,

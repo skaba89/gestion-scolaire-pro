@@ -81,11 +81,13 @@ export function ConsentManager({ open, onOpenChange, onConsentGiven }: ConsentMa
 
             if (data && Array.isArray(data)) {
                 const consentMap: Record<string, boolean> = { ESSENTIAL: true };
-                data.forEach((consent: any) => {
-                    if (consent.withdrawal_date === null) {
-                        consentMap[consent.consent_type] = consent.consent_given;
-                    }
-                });
+                // Historique : le dernier choix de chaque type fait foi, un accord retiré ne compte plus.
+                [...data]
+                    .sort((a: any, b: any) => Date.parse(a.created_at) - Date.parse(b.created_at))
+                    .forEach((consent: any) => {
+                        if (consent.consent_type === 'ESSENTIAL') return;
+                        consentMap[consent.consent_type] = consent.consent_given === true && consent.withdrawal_date === null;
+                    });
                 setConsents(consentMap);
             }
         } catch (error) {
