@@ -30,7 +30,7 @@ function cells(text: string, delimiter: string): string[] {
   }
   return [...out, cell];
 }
-const formulas = (text: string) => [",", ";", "\t"].flatMap((d) => cells(text.replace(/^﻿/, ""), d))
+const formulas = (text: string) => [",", ";", "\t"].flatMap((d) => cells(text.replace(/^\uFEFF/, ""), d))
   .filter((c) => c.includes("HYPERLINK") && /^[\s"]*[=+\-@]/.test(c));
 
 let file = "";
@@ -54,7 +54,7 @@ describe("Exports élèves, utilisateurs et factures (outil commun)", () => {
 
   it("conserve une valeur contenant guillemets et séparateurs", () => {
     exportToCSV([{ nom: 'Dit "Awa"; Bah', autre: "x" }], "fichier");
-    expect(cells(file, ";")).toEqual(["﻿nom", "autre", 'Dit "Awa"; Bah', "x"]);
+    expect(cells(file, ";")).toEqual(["\uFEFFnom", "autre", 'Dit "Awa"; Bah', "x"]);
   });
 
   it("laisse intacts les nombres et les textes ordinaires", () => {
