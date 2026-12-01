@@ -1,4 +1,5 @@
 import { format as formatDate } from "date-fns";
+import { csvCell } from "@/lib/security";
 
 /**
  * Exports data to CSV format and triggers download
@@ -12,12 +13,7 @@ export const exportToCSV = (data: Record<string, any>[], filename: string, selec
     const csvContent = [
         headers.join(";"),
         ...data.map((row) =>
-            headers.map((h) => {
-                const value = row[h];
-                if (value === null || value === undefined) return "";
-                const str = String(value);
-                return str.includes(";") || str.includes("\n") ? `"${str.replace(/"/g, '""')}"` : str;
-            }).join(";")
+            headers.map((h) => csvCell(row[h])).join(";")
         ),
     ].join("\n");
 

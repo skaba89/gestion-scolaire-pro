@@ -1,6 +1,7 @@
 import { apiClient } from "@/api/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { csvCell } from "@/lib/security";
 
 export interface AuditLog {
     id: string;
@@ -130,10 +131,7 @@ export const useExportAuditLogs = () => {
                 }
 
                 return [date, user, action, entityType, entityId, ipAddress, changes]
-                    .map((field) => {
-                        const str = String(field);
-                        return str.includes(";") || str.includes("\n") ? `"${str.replace(/"/g, '""')}"` : str;
-                    })
+                    .map(csvCell)
                     .join(";");
             });
 

@@ -156,6 +156,8 @@ def export_national_overview_csv(
     scope = _institutional_scope(request, db, current_user)
     data = _compute_overview(db, scope=scope)
 
+    from app.utils.csv_safety import csv_safe
+
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(["categorie", "cle", "valeur"])
@@ -163,13 +165,13 @@ def export_national_overview_csv(
     writer.writerow(["total", "etablissements_actifs", data["active_establishments"]])
     writer.writerow(["total", "etablissements_inactifs", data["inactive_establishments"]])
     for region, count in data["by_region"].items():
-        writer.writerow(["region", region, count])
+        writer.writerow(["region", csv_safe(region), count])
     for prefecture, count in data["by_prefecture"].items():
-        writer.writerow(["prefecture", prefecture, count])
+        writer.writerow(["prefecture", csv_safe(prefecture), count])
     for commune, count in data["by_commune"].items():
-        writer.writerow(["commune", commune, count])
+        writer.writerow(["commune", csv_safe(commune), count])
     for etype, count in data["by_type"].items():
-        writer.writerow(["type", etype, count])
+        writer.writerow(["type", csv_safe(etype), count])
     buffer.seek(0)
 
     return StreamingResponse(

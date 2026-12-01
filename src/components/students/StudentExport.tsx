@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
+import { csvCell } from "@/lib/security";
 import { intlLocale } from "@/lib/locale";
 import { useTranslation } from "react-i18next";
 
@@ -122,14 +123,7 @@ export const StudentExport = () => {
       const headers = selectedColumns.map(col => t(col.label)).join(";");
       const rows = students.map(student =>
         selectedColumns
-          .map(col => {
-            const value = formatValue(student[col.key as keyof typeof student], col.key);
-            // Escape quotes and wrap in quotes if contains separator
-            if (value.includes(";") || value.includes('"') || value.includes("\n")) {
-              return `"${value.replace(/"/g, '""')}"`;
-            }
-            return value;
-          })
+          .map(col => csvCell(formatValue(student[col.key as keyof typeof student], col.key)))
           .join(";")
       );
 

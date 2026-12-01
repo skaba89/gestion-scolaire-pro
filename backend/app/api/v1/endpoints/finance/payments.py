@@ -306,14 +306,17 @@ def export_payments_csv(
         LIMIT 5000
     """).bindparams(*scope_binds), params).fetchall()
 
+    from app.utils.csv_safety import csv_safe
+
+    # Textes neutralisés ; le montant reste un nombre.
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(["reference", "date", "eleve", "matricule", "facture", "montant", "devise", "mode", "statut"])
     for r in rows:
         writer.writerow([
-            r.reference or "", r.payment_date.isoformat() if r.payment_date else "",
-            f"{r.first_name or ''} {r.last_name or ''}".strip(), r.registration_number or "",
-            r.invoice_number or "", r.amount, r.currency or "GNF", r.payment_method, r.status,
+            csv_safe(r.reference), r.payment_date.isoformat() if r.payment_date else "",
+            csv_safe(f"{r.first_name or ''} {r.last_name or ''}".strip()), csv_safe(r.registration_number),
+            csv_safe(r.invoice_number), r.amount, csv_safe(r.currency or "GNF"), r.payment_method, r.status,
         ])
     buffer.seek(0)
     content = "﻿" + buffer.getvalue()  # BOM for Excel UTF-8 compatibility
