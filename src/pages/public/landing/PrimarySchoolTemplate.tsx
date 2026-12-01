@@ -19,6 +19,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import type { TenantPublicResponse, TenantLandingSettings } from '@/types/tenant';
+import { sanitizeUrl } from "@/lib/sanitize";
 import { resolveUploadUrl } from "@/utils/url";
 import { useCustomNavLinks } from "@/hooks/usePublicPages";
 import { sortAnnouncementsPinnedFirst } from "@/lib/landingAnnouncements";
@@ -608,7 +609,7 @@ export const PrimarySchoolTemplate = ({ tenant, settings }: LandingTemplateProps
                 <div className="flex justify-center gap-4">
                   {settings.facebook && (
                     <a
-                      href={settings.facebook}
+                      href={sanitizeUrl(settings.facebook)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-12 h-12 rounded-2xl flex items-center justify-center bg-blue-100 text-blue-700 hover:bg-blue-200 transition-colors text-xl shadow-sm"
@@ -618,7 +619,7 @@ export const PrimarySchoolTemplate = ({ tenant, settings }: LandingTemplateProps
                   )}
                   {settings.instagram && (
                     <a
-                      href={settings.instagram}
+                      href={sanitizeUrl(settings.instagram)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-12 h-12 rounded-2xl flex items-center justify-center bg-pink-100 text-pink-600 hover:bg-pink-200 transition-colors shadow-sm"
@@ -628,7 +629,7 @@ export const PrimarySchoolTemplate = ({ tenant, settings }: LandingTemplateProps
                   )}
                   {settings.youtube && (
                     <a
-                      href={settings.youtube}
+                      href={sanitizeUrl(settings.youtube)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-12 h-12 rounded-2xl flex items-center justify-center bg-red-100 text-red-600 hover:bg-red-200 transition-colors shadow-sm"

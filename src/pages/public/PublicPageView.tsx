@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { sanitizeHtml, sanitizeUrl } from '@/lib/sanitize';
+import { safeLink, sanitizeHtml, sanitizeUrl } from '@/lib/sanitize';
 import { apiClient } from '@/api/client';
 import {
   Menu,
@@ -403,7 +403,7 @@ export function PublicFooter({
               {website && (
                 <li>
                   <a
-                    href={website}
+                    href={safeLink(website)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-white/70 text-sm hover:text-white transition-colors inline-flex items-center gap-1"
@@ -562,7 +562,7 @@ function HeroSection({
               {s.cta_label && (
                 s.cta_url ? (
                   <a
-                    href={s.cta_url}
+                    href={safeLink(s.cta_url)}
                     className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-semibold bg-white hover:bg-gray-50 transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 text-gray-900"
                   >
                     {s.cta_label}
@@ -577,7 +577,7 @@ function HeroSection({
               {s.cta_label_2 && (
                 s.cta_url_2 ? (
                   <a
-                    href={s.cta_url_2}
+                    href={safeLink(s.cta_url_2)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-semibold border-2 border-white/40 text-white hover:bg-white/10 transition-all"
@@ -1041,7 +1041,7 @@ function CTASection({
             <div className="flex flex-col sm:flex-row gap-3 flex-shrink-0">
               {s.cta_label && (
                 <Link
-                  to={s.cta_url || `/${tenantSlug}/auth`}
+                  to={safeLink(s.cta_url) || `/${tenantSlug}/auth`}
                   className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-semibold bg-white hover:bg-gray-50 transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5"
                   style={{ color: primaryColor }}
                 >
@@ -1051,7 +1051,7 @@ function CTASection({
               )}
               {s.cta_label_2 && (
                 <a
-                  href={s.cta_url_2 || '#'}
+                  href={safeLink(s.cta_url_2) || '#'}
                   className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-semibold border-2 border-white/40 text-white hover:bg-white/10 transition-all"
                 >
                   {s.cta_label_2}
