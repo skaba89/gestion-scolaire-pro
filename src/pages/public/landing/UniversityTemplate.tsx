@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { sanitizeUrl } from '@/lib/sanitize';
+import { safeLink, sanitizeUrl } from '@/lib/sanitize';
 import {
   GraduationCap,
   LogIn,
@@ -750,7 +750,7 @@ export const UniversityTemplate = ({ tenant, settings }: LandingTemplateProps) =
                           Site officiel
                         </p>
                         <a
-                          href={tenant.website}
+                          href={safeLink(tenant.website)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-medium hover:underline"

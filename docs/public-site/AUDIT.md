@@ -68,7 +68,7 @@ Données publiques : `GET /tenants/public/` (annuaire), `GET /tenants/public/{sl
 | SETTINGS-REPLACE-01 (P2) | Hors site public : `PATCH /tenants/{id}/` remplace tous les réglages, y compris les règles académiques et LMD, que `PATCH /tenants/settings/` refuse pourtant de modifier (lecture du code). | Ouvert — accord requis. Le réglage de relecture, lui, est protégé. |
 | SEO-TITLES-01 (P2) | Titre des pages d'école remplacé par l'identifiant technique pour un compte connecté, titre générique sur quinze pages publiques, description et Open Graph en double (celle de la plateforme en premier). Espaces connectés indexables. | Corrigé en dev (`TenantHead.titles.test.tsx`), non déployé. Limite : sans JavaScript, la page servie garde les valeurs de la plateforme. |
 | STAFF-CYCLES-LOCK-01 (P2) | Hors site public : `PUT /education/staff-cycles/{user_id}/`, seule autre route `async` repérée qui attend un verrou dans la boucle (analyse du code ; les trois imports prennent leur verrou hors de la boucle, sans attente). | Ouvert — accord requis. |
-| PAGES-LINK-01 (P3) | Liens des sections, site web et réseaux sociaux (Primary School) sans filtre d'affichage. Filtre serveur sur les réseaux sociaux ; la CSP limite `javascript:`. | Ouvert. |
+| PAGES-LINK-01 (P2, relevé de P3) | Liens des sections, site web et réseaux sociaux (Primary School) sans filtre d'affichage ; l'accueil d'école **suivait d'office** le site saisi. La CSP limite l'exécution de `javascript:`. | Corrigé en dev (`PublicLinks.security.test.tsx`), non déployé. |
 | PAGES-CSV-01 (P2) | Export CSV des messages : un visiteur peut y placer une formule exécutée par le tableur. | Corrigé en dev (`test_public_form_csv_injection.py`), non déployé. Reste : autres exports CSV à auditer. |
 | PAGES-PREVIEW-01 (P2) | « Prévisualiser » un brouillon ouvre une page introuvable. | Corrigé en dev (aperçu privé, `PublicPagesManager.history.test.tsx`), non déployé. |
 | PAGES-TEMPLATE-01 (P2) | Le choix « Moderne / Classique / Minimal » d'une page n'a aucun effet à l'affichage. | Ouvert — à brancher ou retirer. |
@@ -91,9 +91,9 @@ certificats TLS côté proxy et une vérification DNS automatisée.
 | CMS et constructeur de pages | 15 | 12 | Pages libres, sections, ordre, publication ; perte de contenu et routes publiques corrigées en dev (PAGES-WIPE-01, PAGES-RLS-01) ; modèles de page sans effet ; historique, restauration, brouillon et publication (CMS-1a, 1b, 1c), aperçu privé, éditeur de brouillon, archivage ; relecture (désactivée par défaut, sans notification). |
 | Admissions et parcours visiteurs | 10 | 7 | Candidature, statut, réinscription, contact, protections anti-spam. |
 | Sécurité et isolation multi-tenant | 15 | 11 | Isolation testée sous rôle restreint ; domaines personnalisés à construire. |
-| SEO, accessibilité et performance | 10 | 2 | `robots.txt`, métadonnées partielles ; adresse canonique et zoom corrigés en dev ; pas de sitemap ni de mesure Lighthouse. |
+| SEO, accessibilité et performance | 10 | 3 | `robots.txt`, métadonnées partielles ; adresse canonique, zoom, titres et indexation corrigés en dev ; pas de sitemap ni de mesure Lighthouse. |
 | Tests, qualité et déploiement | 10 | 6 | Tests unitaires et PostgreSQL des routes publiques ; aucun parcours E2E du constructeur de pages en CI. |
-| **Total** | **100** | **≈ 57** | Objectif 99/100 non atteint. |
+| **Total** | **100** | **≈ 58** | Objectif 99/100 non atteint. |
 
 ## 6. Feuille de route proposée (chaque lot : plan validé, PR, CI verte)
 

@@ -85,3 +85,24 @@ export function sanitizeUrl(url: string): string {
   if (safe.test(url.trim())) return url.trim();
   return "#";
 }
+
+/**
+ * Lien saisi par un établissement (PAGES-LINK-01) : adresse http(s), mail, téléphone, page interne
+ * (« /x », « #x », « ?x ») ou nom de domaine seul. Tout le reste devient "#", y compris « //hôte » et
+ * les barres inversées, que le navigateur comprend comme un autre site.
+ */
+export function safeLink(url: string | null | undefined): string {
+  const value = (url ?? "").trim();
+  if (!value) return "";
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\\]/.test(value)) return "#";
+  if (/^(\/(?!\/)|#|\?)/.test(value)) return value;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(value)) return `https://${value}`;
+  return sanitizeUrl(value);
+}
+
+/** Site externe d'un établissement, ou chaîne vide s'il n'est pas sûr (il ne doit alors pas être suivi). */
+export function externalSite(url: string | null | undefined): string {
+  const link = safeLink(url);
+  return /^https?:\/\//i.test(link) ? link : "";
+}

@@ -5,6 +5,7 @@ import { usePublicTenant, useTenantByDomain } from '@/hooks/usePublicTenant';
 import { usePublicPages } from '@/hooks/usePublicPages';
 import { getLandingSettings } from '@/types/tenant';
 import { resolveUploadUrl } from '@/utils/url';
+import { externalSite } from '@/lib/sanitize';
 import { getTenantTemplateGroup } from '@/lib/tenantTemplateGroup';
 import { customDomainFor } from '@/lib/customDomain';
 import { getSiteTemplate } from '@/public-site/registry/siteTemplateRegistry';
@@ -156,12 +157,15 @@ const TenantLanding = () => {
   const hasPublicPages = publicPages.length > 0;
   const pagesLoading = pagesQuery.isLoading;
 
+  // PAGES-LINK-01 : adresse saisie par l'établissement, filtrée avant d'être affichée ou suivie.
+  const website = externalSite(tenant?.website);
+
   // Redirect to tenant's external website ONLY if no public pages exist
   useEffect(() => {
-    if (tenant?.website && !pagesLoading && !hasPublicPages) {
-      window.location.href = tenant.website;
+    if (website && !pagesLoading && !hasPublicPages) {
+      window.location.href = website;
     }
-  }, [tenant?.website, pagesLoading, hasPublicPages]);
+  }, [website, pagesLoading, hasPublicPages]);
 
   if (isLoading) {
     return <LandingSkeleton />;
@@ -183,8 +187,8 @@ const TenantLanding = () => {
   const primaryColor = settings.primary_color || '#1e3a5f';
 
   // If tenant has an external website and NO public pages, redirect
-  if (tenant.website && !pagesLoading && !hasPublicPages) {
-    return <TenantRedirect website={tenant.website} name={tenant.name} />;
+  if (website && !pagesLoading && !hasPublicPages) {
+    return <TenantRedirect website={website} name={tenant.name} />;
   }
 
   // A page explicitly marked "is_home" is a deliberate full takeover of the
@@ -366,10 +370,10 @@ function TenantPagesDirectory({
             </div>
 
             {/* External website link */}
-            {tenant.website && (
+            {externalSite(tenant.website) && (
               <div className="mt-10 text-center">
                 <a
-                  href={tenant.website}
+                  href={externalSite(tenant.website)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-6 py-3 text-gray-600 hover:text-gray-900 transition-colors font-medium"

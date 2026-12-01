@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { School, LogIn, RefreshCw, FileText, Loader2, AlertCircle, Phone, Mail, Globe } from "lucide-react";
+import { safeLink } from "@/lib/sanitize";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import axios from "axios";
@@ -194,7 +195,7 @@ export default function EnrollmentHub() {
               </a>
             )}
             {school.website && (
-              <a href={school.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-indigo-600">
+              <a href={safeLink(school.website)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-indigo-600">
                 <Globe className="h-4 w-4" /> {t("publicJourney.hub.website")}
               </a>
             )}
