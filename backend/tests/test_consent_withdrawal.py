@@ -57,7 +57,7 @@ def _rows(tenant_id, user_id):
 
 
 def _total(tenant_id, user_id):
-    resp = client.get("/api/v1/rgpd/stats/", headers=_as(tenant_id, user_id, "TENANT_ADMIN"))
+    resp = client.get("/api/v1/rgpd/stats/", headers=_as(tenant_id, user_id, "DIRECTOR"))
     assert resp.status_code == 200, resp.text
     return resp.json()["totalConsents"]
 
