@@ -121,6 +121,10 @@ def is_on_quote(features: dict | None) -> bool:
     return bool((features or {}).get("on_quote"))
 
 
+# Limites de l'offre : écrites par la facturation seulement (keep_protected_settings).
+QUOTAS_KEY = "quotas"
+
+
 def apply_quota_limits(tenant: Any, max_students: int | None, max_storage_gb: int | None) -> None:
     """Copie les limites d'une offre dans tenant.settings["quotas"] (QuotaMiddleware).
 
@@ -129,10 +133,10 @@ def apply_quota_limits(tenant: Any, max_students: int | None, max_storage_gb: in
     ce qui plafonnait en silence les offres illimitées.
     """
     settings_dict = dict(tenant.settings or {})
-    quotas = dict(settings_dict.get("quotas") or {})
+    quotas = dict(settings_dict.get(QUOTAS_KEY) or {})
     quotas["max_students"] = max_students
     quotas["max_storage_mb"] = max_storage_gb * 1024 if max_storage_gb is not None else None
-    settings_dict["quotas"] = quotas
+    settings_dict[QUOTAS_KEY] = quotas
     tenant.settings = settings_dict  # réassignation : détection du changement JSON
 
 
