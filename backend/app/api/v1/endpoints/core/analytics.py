@@ -892,15 +892,17 @@ def export_ministry_csv(
     ).fetchone()
     school_name = tenant_row.name if tenant_row else tenant_id
 
+    from app.utils.csv_safety import csv_safe
+
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
 
     # ── Header ──────────────────────────────────────────────────────────────────
     writer.writerow(["RAPPORT OFFICIEL — GESTION SCOLAIRE"])
-    writer.writerow(["Établissement", school_name])
+    writer.writerow(["Établissement", csv_safe(school_name)])
     writer.writerow(["Date d'export", datetime.now().strftime("%d/%m/%Y %H:%M")])
     if academic_year:
-        writer.writerow(["Année scolaire", academic_year])
+        writer.writerow(["Année scolaire", csv_safe(academic_year)])
     writer.writerow([])
 
     # ── Section 1 : Indicateurs clés ────────────────────────────────────────────
@@ -970,7 +972,7 @@ def export_ministry_csv(
             female = int(r["female"] or 0)
             girl_rate = round(female / total * 100, 1) if total > 0 else 0
             writer.writerow([
-                r["niveau"], total, int(r["male"] or 0), female,
+                csv_safe(r["niveau"]), total, int(r["male"] or 0), female,
                 f"{girl_rate}%", float(r["avg_grade"] or 0)
             ])
     except Exception as exc:
@@ -999,7 +1001,7 @@ def export_ministry_csv(
             present = int(r["present"] or 0)
             rate = round(present / total * 100, 1) if total > 0 else 0
             writer.writerow([
-                r["niveau"], total, present,
+                csv_safe(r["niveau"]), total, present,
                 int(r["absent"] or 0), int(r["late"] or 0), f"{rate}%"
             ])
     except Exception as exc:
@@ -1040,9 +1042,9 @@ def export_ministry_csv(
         for s in student_rows:
             dob = s["date_of_birth"].strftime("%d/%m/%Y") if s["date_of_birth"] else ""
             writer.writerow([
-                s["registration_number"], s["last_name"], s["first_name"],
+                csv_safe(s["registration_number"]), csv_safe(s["last_name"]), csv_safe(s["first_name"]),
                 "M" if s["gender"] == "MALE" else "F",
-                dob, s["level"] or "", s["class_name"] or "", s["status"] or ""
+                dob, csv_safe(s["level"]), csv_safe(s["class_name"]), s["status"] or ""
             ])
     except Exception as exc:
         raise _indicator_unavailable("export_ministry_csv", exc) from exc

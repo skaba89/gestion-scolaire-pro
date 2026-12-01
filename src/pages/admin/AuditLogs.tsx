@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useAuditLogs } from "@/hooks/queries/useAuditLogs";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
-import { escapeHTML } from '@/lib/security';
+import { csvCell, escapeHTML } from '@/lib/security';
 
 // Modular components
 import { AuditLogHeader } from "@/components/admin/audit/AuditLogHeader";
@@ -114,12 +114,12 @@ const AuditLogs = () => {
       getActionInfo(log.action_type || log.action).label,
       TABLE_LABELS[log.entity_type || ""] || log.entity_type || "",
       log.severity || "INFO",
-      log.new_values ? JSON.stringify(log.new_values).replace(/"/g, '""') : "",
+      log.new_values ? JSON.stringify(log.new_values) : "",
     ]);
 
     const csvContent = [
       headers.join(";"),
-      ...rows.map(row => row.map(cell => `"${String(cell)}"`).join(";"))
+      ...rows.map(row => row.map((cell) => csvCell(cell)).join(";"))
     ].join("\n");
 
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });

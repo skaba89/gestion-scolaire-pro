@@ -10,14 +10,18 @@
 export const sanitizeForCSV = (value: any): string => {
     if (value === null || value === undefined) return '';
     const str = String(value);
-    if (str.length === 0) return '';
+    // Un nombre reste un nombre (montant négatif, par exemple).
+    if (/^-?\d+([.,]\d+)?$/.test(str)) return str;
 
-    // Dangerous characters that can trigger formula execution in Excel/Sheets
-    const dangerousChars = ['=', '+', '-', '@', '\t', '\r'];
-    if (dangerousChars.includes(str.charAt(0))) {
-        return `'${str}`;
-    }
-    return str;
+    // CSV-EXPORTS-01 : début de cellule, ou après un séparateur que le tableur peut interpréter
+    // (« ; » en français, « , » en anglais), éventuellement suivi d'espaces ou de guillemets.
+    return str.replace(/(^|[;,\t\r\n])([\s"]*)(?=[=+\-@＝＋－＠])/g, "$1$2'");
+};
+
+/** Cellule CSV prête à écrire : texte neutralisé, entre guillemets si nécessaire. */
+export const csvCell = (value: unknown): string => {
+    const str = sanitizeForCSV(value);
+    return /[;,"\t\r\n]/.test(str) && !/^-?\d+[.,]\d+$/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 };
 
 /**

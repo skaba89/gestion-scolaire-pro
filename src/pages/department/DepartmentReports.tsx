@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { format, startOfMonth, endOfMonth, subDays, startOfWeek, endOfWeek, subMonths } from "date-fns";
 import { Download, FileText, AlertTriangle, Filter, Bell, FileSpreadsheet, Mail, Loader2 } from "lucide-react";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { csvCell } from "@/lib/security";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { dateFnsLocale } from "@/lib/locale";
@@ -28,13 +29,7 @@ const exportToCSV = (data: any[], filename: string) => {
   const headers = Object.keys(data[0]);
   const csvContent = [
     headers.join(';'),
-    ...data.map(row => headers.map(header => {
-      const value = row[header];
-      if (typeof value === 'string' && (value.includes(';') || value.includes(','))) {
-        return `"${value}"`;
-      }
-      return value ?? '';
-    }).join(';'))
+    ...data.map(row => headers.map(header => csvCell(row[header])).join(';'))
   ].join('\n');
 
   const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
