@@ -148,5 +148,10 @@
     "vite": "^7.3.7",
     "vite-plugin-compression2": "^2.5.3",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "^8.0.5"
+    }
   }
 }

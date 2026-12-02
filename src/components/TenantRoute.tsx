@@ -1,62 +1,60 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useParams, Navigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePublicTenant } from "@/hooks/usePublicTenant";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SubscriptionGate } from "@/components/SubscriptionGate";
+import type { Tenant } from "@/lib/types";
 
+function TenantSkeleton() {
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-background">
+            <div className="space-y-4 w-full max-w-md p-8">
+                <Skeleton className="h-8 w-3/4 mx-auto" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-5/6" />
+                <Skeleton className="h-32 w-full" />
+            </div>
+        </div>
+    );
+}
+
+/**
+ * Met dans le contexte l'établissement de l'adresse, et ne rend les écrans qu'une fois le contexte
+ * aligné sur elle (TENANT-CONTEXT-01) :
+ * - l'établissement du compte connecté : sa fiche complète (réglages compris), jamais la fiche publique ;
+ * - tout autre établissement : sa fiche publique.
+ * L'alignement est vérifié à chaque rendu : un changement d'adresse ne laisse jamais un écran
+ * recevoir l'établissement précédent.
+ */
 export function TenantRoute({ children }: { children: React.ReactNode }) {
     const { tenantSlug } = useParams<{ tenantSlug: string }>();
+    const { tenant: authTenant } = useAuth();
     const { tenant, isLoading: tenantCtxLoading, setCurrentTenant } = useTenant();
     const { data: publicTenant, isLoading: publicLoading } = usePublicTenant(tenantSlug);
-    const [synced, setSynced] = useState(false);
 
-    // Use the public tenant data to populate the tenant context
-    // This avoids needing authentication to resolve the slug
+    const isOwn = Boolean(authTenant && authTenant.slug === tenantSlug);
+    // Sans fiche publique, un contexte déjà posé sur cette adresse reste valable (comportement conservé).
+    const target: Tenant | null = isOwn
+        ? authTenant
+        : ((publicTenant as Tenant | undefined) ?? (tenant?.slug === tenantSlug ? tenant : null));
+
+    // Son établissement n'est prêt qu'avec ses réglages : la fiche publique n'en a pas.
+    const missingSettings = isOwn && Boolean(authTenant?.settings) && !tenant?.settings;
+    const aligned = Boolean(tenant && target && tenant.slug === target.slug && !missingSettings);
+
     useEffect(() => {
-        if (publicTenant && (!tenant || tenant.slug !== publicTenant.slug)) {
-            setCurrentTenant(publicTenant as any);
-            setSynced(true);
-        } else if (tenant && tenant.slug === tenantSlug) {
-            setSynced(true);
-        }
-    }, [publicTenant, tenant, tenantSlug, setCurrentTenant]);
+        if (target && !aligned) setCurrentTenant(target);
+    }, [target, aligned, setCurrentTenant]);
 
-    const isLoading = tenantCtxLoading || publicLoading;
+    if (tenantCtxLoading || (!isOwn && publicLoading)) return <TenantSkeleton />;
 
-    // Show loading while resolving tenant
-    if (isLoading) {
-        return (
-            <div className="flex items-center justify-center min-h-screen bg-background">
-                <div className="space-y-4 w-full max-w-md p-8">
-                    <Skeleton className="h-8 w-3/4 mx-auto" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-5/6" />
-                    <Skeleton className="h-32 w-full" />
-                </div>
-            </div>
-        );
-    }
-
-    // Wait for sync effect to run before deciding — publicTenant/tenant exists
-    // but synced hasn't been set yet (effect runs after render)
-    if (!synced && (publicTenant || (tenant && tenant.slug === tenantSlug))) {
-        return (
-            <div className="flex items-center justify-center min-h-screen bg-background">
-                <div className="space-y-4 w-full max-w-md p-8">
-                    <Skeleton className="h-8 w-3/4 mx-auto" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-5/6" />
-                    <Skeleton className="h-32 w-full" />
-                </div>
-            </div>
-        );
-    }
-
-    // If no tenant found after loading and sync attempt, redirect to auth
-    if (!synced && !tenant && !publicTenant) {
+    if (!target) {
         return <Navigate to={tenantSlug ? `/${tenantSlug}/auth` : "/"} replace />;
     }
+
+    if (!aligned) return <TenantSkeleton />;
 
     return <SubscriptionGate>{children}</SubscriptionGate>;
 }
