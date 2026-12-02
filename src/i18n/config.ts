@@ -252,7 +252,8 @@ i18n
         returnNull: false,
         returnEmptyString: false,
         // Synchronous init — resources are bundled, no async loading needed
-        initImmediate: false,
+        // (i18next 26 : `initImmediate` retiré, remplacé par `initAsync`).
+        initAsync: false,
         interpolation: {
             escapeValue: false,
         },
