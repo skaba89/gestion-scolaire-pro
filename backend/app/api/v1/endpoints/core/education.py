@@ -1,4 +1,6 @@
 """Tenant-owned education module and pedagogical-cycle configuration."""
+import asyncio
+import logging
 import re
 from typing import Dict, List, Optional, Tuple
 from uuid import UUID
@@ -26,6 +28,7 @@ from app.models import EducationConfiguration, EducationCycle, Level, StaffCycle
 from app.services.education_modules import configuration_payload, current_configuration, record_configuration_audit
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class ConfigurationChoice(BaseModel):
@@ -453,15 +456,35 @@ async def assign_staff_cycles(user_id: UUID, body: StaffCycleChoice, request: Re
     """Remplace les cycles autorisés d'un compte du personnel (liste vide = aucune restriction)."""
     from app.api.v1.endpoints.core.auth import blacklist_all_user_tokens
 
-    # STAFF-CYCLES-LOCK-01 : le verrou s'attend hors de la boucle. Une déconnexion du client pendant
-    # l'attente ne doit pas laisser un accès enregistré sans révocation des sessions.
-    with anyio.CancelScope(shield=True):
+    # STAFF-CYCLES-LOCK-01 : le verrou s'attend hors de la boucle. Une annulation de la requête pendant
+    # l'attente (déconnexion du client, arrêt du serveur) ne doit pas laisser un accès enregistré sans
+    # révocation des sessions. Les deux tournent dans une tâche à part, protégée de l'annulation anyio
+    # (CancelScope) comme de l'annulation native d'asyncio (asyncio.shield) ; la requête attend sa fin
+    # avant de laisser passer l'annulation, pour que la session `db` ne soit pas refermée en cours d'usage.
+    async def save_then_revoke() -> dict:
         payload, changed = await run_in_threadpool(_save_staff_cycles, user_id, body, request, db, user)
         if changed:
             # The account's offline caches and open sessions reflect the old scope:
             # force a fresh login, as for any other change of access.
             await blacklist_all_user_tokens(payload["user_id"])
-    return payload
+        return payload
+
+    task = asyncio.ensure_future(save_then_revoke())
+    interrupted = False
+    with anyio.CancelScope(shield=True):
+        while not task.done():
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                if task.done():
+                    raise
+                interrupted = True
+    if interrupted:
+        if not task.cancelled() and task.exception() is not None:
+            logger.warning("Cycles du personnel : requête annulée, enregistrement refusé",
+                           exc_info=task.exception())
+        raise asyncio.CancelledError
+    return task.result()
 
 
 def _save_staff_cycles(user_id: UUID, body: StaffCycleChoice, request: Request, db: Session,
