@@ -1,9 +1,8 @@
 # Statut actuel — source de vérité datée
 
-**Dernière mise à jour : 2026-11-23 — production en `61b9740` depuis le 2026-11-18 (base
-`20261116_0001`) ; `main` en `1aeb97f` (#583) : #572 à #583 et les migrations `20261121_0001`,
-`20261122_0001` sont fusionnées mais **non déployées**. (Mention antérieure : « 2026-11-11,
-production en `81eaf4a` ».) Le
+**Dernière mise à jour : 2026-12-02 — production en `874e0575` depuis le 2026-12-02 (base
+`20261130_0002`), à égalité avec `main` (#641). (Mentions antérieures : « 2026-11-23, production
+en `61b9740` » ; « 2026-11-11, production en `81eaf4a` ».) Le
 tableau « vérifié comme implémenté » a été relu contre le code le 2026-09-14
 (`73623a5`) ; seules ses lignes WhatsApp et RLS ont été revérifiées le 2026-10-06.**
 
@@ -1633,3 +1632,15 @@ La règle métier de l’auto-pointage reste à valider.
   ajoutée. Non vérifié : doublons et dates inventées déjà présents en production. Reste : le
   texte de l'écran « l'import s'arrête sur la première erreur » est inexact (les lignes en erreur
   sont ignorées dans tous les cas).
+
+- **2026-12-02 — production sur `874e0575` (depuis `dfe81dd`, 33 commits, #609 à #641).** Tous les
+  lots notés « Non déployé » ci-dessus jusqu'à cette date sont en production, ainsi que les
+  constats corrigés du registre `docs/public-site/AUDIT.md` (site public, CMS-1a à 1d, réglages
+  protégés, exports CSV, consentement, paiements CinetPay, RH, imports, TENANT-CONTEXT-01,
+  STAFF-CYCLES-LOCK-01, `tar` 8.0.5). Migrations `20261130_0001` (table `public_page_versions`, RLS
+  `ENABLE` + `FORCE`, une politique) et `20261130_0002` (`public_pages.archived_at`), additives.
+  Sauvegarde avant déploiement : `infra/backups/predeploy-20261202T1434Z-dfe81dd.dump` (sur le
+  VPS). Vérifié après déploiement : `/api/health/ready` `healthy` en `874e0575` (schéma à jour, RLS
+  active), site public 200 depuis l'extérieur, 7 conteneurs sains ; seul message d'erreur des
+  journaux : l'avertissement connu « (trapped) error reading bcrypt version » (passlib), sans
+  effet. Relecture CMS et relance CinetPay restent désactivées par défaut.
