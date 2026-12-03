@@ -1,8 +1,9 @@
 # Statut actuel — source de vérité datée
 
-**Dernière mise à jour : 2026-12-02 — production en `874e0575` depuis le 2026-12-02 (base
-`20261130_0002`), à égalité avec `main` (#641). (Mentions antérieures : « 2026-11-23, production
-en `61b9740` » ; « 2026-11-11, production en `81eaf4a` ».) Le
+**Dernière mise à jour : 2026-12-03 — production en `bde342e2` depuis le 2026-12-03 (base
+`20261130_0002`), à égalité avec `main` (#644). (Mentions antérieures : « 2026-12-02, production
+en `874e0575` » ; « 2026-11-23, production en `61b9740` » ; « 2026-11-11, production en
+`81eaf4a` ».) Le
 tableau « vérifié comme implémenté » a été relu contre le code le 2026-09-14
 (`73623a5`) ; seules ses lignes WhatsApp et RLS ont été revérifiées le 2026-10-06.**
 
@@ -1644,3 +1645,14 @@ La règle métier de l’auto-pointage reste à valider.
   active), site public 200 depuis l'extérieur, 7 conteneurs sains ; seul message d'erreur des
   journaux : l'avertissement connu « (trapped) error reading bcrypt version » (passlib), sans
   effet. Relecture CMS et relance CinetPay restent désactivées par défaut.
+
+- **2026-12-03 — production sur `bde342e2` (depuis `874e0575`, 3 commits : #642 à #644).**
+  Dépendances npm : plus aucun avis `npm audit` (20 la veille, dont 19 MODERATE) ; #643 met à
+  jour les dépendances vulnérables sans version majeure (typescript-eslint 8.74, overrides
+  `glob` 14.0.7 et `postcss-selector-parser` 6.1.6), #644 passe i18next en 26.7.2
+  (`initImmediate` → `initAsync`). Ni migration, ni configuration, ni dépendance Python.
+  Sauvegarde avant déploiement : `infra/backups/predeploy-20261203T0628Z-874e0575.dump` (sur le
+  VPS). Vérifié après déploiement : `/api/health/ready` `healthy` en `bde342e2`, accueil 200
+  depuis l'extérieur, bundle servi avec `initAsync` (plus de `initImmediate`), 7 conteneurs
+  sains, aucune erreur dans les journaux hors l'avertissement passlib connu. Non vérifié dans un
+  navigateur : l'affichage des 5 langues (couvert par la CI).
