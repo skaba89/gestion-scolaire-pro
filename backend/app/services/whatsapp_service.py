@@ -156,7 +156,8 @@ def mark_event_failed(db: Session, event: NotificationEvent, error_reason: str) 
 
 
 def apply_webhook_status(
-    db: Session, provider_message_id: str, new_status: str, at: Optional[datetime] = None
+    db: Session, provider_message_id: str, new_status: str, at: Optional[datetime] = None,
+    *, tenant_id: Optional[str] = None,
 ) -> bool:
     """Idempotently advance a NotificationEvent's status from a webhook
     payload. Returns False if no event matches this provider_message_id
@@ -165,11 +166,12 @@ def apply_webhook_status(
     (e.g. a duplicate/late 'sent' after 'read' already arrived) is a no-op,
     not an error — this is what makes replayed webhooks safe.
     """
-    event = (
-        db.query(NotificationEvent)
-        .filter(NotificationEvent.provider_message_id == provider_message_id)
-        .first()
+    query = db.query(NotificationEvent).filter(
+        NotificationEvent.provider_message_id == provider_message_id
     )
+    if tenant_id:
+        query = query.filter(NotificationEvent.tenant_id == tenant_id)
+    event = query.first()
     if not event:
         return False
 
@@ -484,7 +486,9 @@ def _find_or_create_thread(
     return thread
 
 
-def apply_webhook_status_to_message_item(db: Session, provider_message_id: str, new_status: str) -> bool:
+def apply_webhook_status_to_message_item(
+    db: Session, provider_message_id: str, new_status: str, *, tenant_id: Optional[str] = None,
+) -> bool:
     """Mirror of apply_webhook_status() for MessageItem (Phase 4 replies) —
     a school→parent reply sent via send_whatsapp_reply() has its own
     provider_message_id independent of NotificationEvent, so a delivery
@@ -493,7 +497,10 @@ def apply_webhook_status_to_message_item(db: Session, provider_message_id: str, 
     error."""
     from app.models import MessageItem
 
-    item = db.query(MessageItem).filter(MessageItem.provider_message_id == provider_message_id).first()
+    query = db.query(MessageItem).filter(MessageItem.provider_message_id == provider_message_id)
+    if tenant_id:
+        query = query.filter(MessageItem.tenant_id == tenant_id)
+    item = query.first()
     if not item:
         return False
 
@@ -552,7 +559,7 @@ def send_whatsapp_reply(
     db.commit()
 
 
-def process_webhook_event(db: Session, payload: dict) -> dict:
+def process_webhook_event(db: Session, payload: dict, *, tenant_id: Optional[str] = None) -> dict:
     """POST /whatsapp/webhook/ body handler. Never raises — a malformed or
     unrecognized payload is logged and counted, not a 500. Applies status
     updates (sent/delivered/read/failed) idempotently via
@@ -587,8 +594,12 @@ def process_webhook_event(db: Session, payload: dict) -> dict:
                         continue
                     ts_raw = status.get("timestamp")
                     ts = datetime.fromtimestamp(int(ts_raw), tz=timezone.utc) if ts_raw else None
-                    matched = apply_webhook_status(db, provider_message_id, raw_status, ts)
-                    matched_reply = apply_webhook_status_to_message_item(db, provider_message_id, raw_status)
+                    matched = apply_webhook_status(
+                        db, provider_message_id, raw_status, ts, tenant_id=tenant_id,
+                    )
+                    matched_reply = apply_webhook_status_to_message_item(
+                        db, provider_message_id, raw_status, tenant_id=tenant_id,
+                    )
                     if matched or matched_reply:
                         summary["statuses_processed"] += 1
                     else:
@@ -613,8 +624,10 @@ def process_webhook_event(db: Session, payload: dict) -> dict:
                         already = (
                             db.query(MessageItem)
                             .filter(MessageItem.provider_message_id == provider_message_id)
-                            .first()
                         )
+                        if tenant_id:
+                            already = already.filter(MessageItem.tenant_id == tenant_id)
+                        already = already.first()
                         if already:
                             continue
 
@@ -622,11 +635,12 @@ def process_webhook_event(db: Session, payload: dict) -> dict:
                         resolve_tenant_settings_by_phone_id(db, phone_number_id)
                         if phone_number_id else None
                     )
-                    if not resolved:
+                    if not resolved or (tenant_id and str(resolved[0]) != str(tenant_id)):
                         summary["unmatched"] += 1
                         logger.warning("WhatsApp inbound message for an unresolved phone_number_id")
                         continue
-                    tenant_id, _tenant_settings = resolved
+                    resolved_tenant_id, _tenant_settings = resolved
+                    event_tenant_id = tenant_id or resolved_tenant_id
 
                     msg_type = message.get("type") or "unknown"
                     if msg_type == "text":
@@ -640,7 +654,10 @@ def process_webhook_event(db: Session, payload: dict) -> dict:
                     body = body[:10000]  # defensive cap, mirrors other free-text fields in this codebase
 
                     from_phone = message.get("from")
-                    parent_user = _find_parent_by_phone(db, tenant_id, from_phone) if from_phone else None
+                    parent_user = (
+                        _find_parent_by_phone(db, event_tenant_id, from_phone)
+                        if from_phone else None
+                    )
 
                     student_id = None
                     if parent_user:
@@ -648,7 +665,7 @@ def process_webhook_event(db: Session, payload: dict) -> dict:
                             db.query(ParentStudent)
                             .filter(
                                 ParentStudent.parent_id == parent_user.id,
-                                ParentStudent.tenant_id == tenant_id,
+                                ParentStudent.tenant_id == event_tenant_id,
                             )
                             .first()
                         )
@@ -658,12 +675,12 @@ def process_webhook_event(db: Session, payload: dict) -> dict:
                     sender_hash = None
                     sender_masked = None
                     if not parent_user and from_phone:
-                        sender_hash = hash_external_sender(from_phone, tenant_id)
+                        sender_hash = hash_external_sender(from_phone, event_tenant_id)
                         sender_masked = mask_phone_for_display(from_phone)
 
                     thread = _find_or_create_thread(
                         db,
-                        tenant_id=tenant_id,
+                        tenant_id=event_tenant_id,
                         parent_id=str(parent_user.id) if parent_user else None,
                         student_id=str(student_id) if student_id else None,
                         external_sender_hash=sender_hash,
@@ -671,7 +688,7 @@ def process_webhook_event(db: Session, payload: dict) -> dict:
                     )
 
                     item = MessageItem(
-                        tenant_id=tenant_id,
+                        tenant_id=event_tenant_id,
                         thread_id=thread.id,
                         sender_type="parent" if parent_user else "unknown",
                         sender_user_id=str(parent_user.id) if parent_user else None,
