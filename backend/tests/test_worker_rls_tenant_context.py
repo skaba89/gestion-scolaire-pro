@@ -30,8 +30,12 @@ function (purge_expired_idempotency_keys), not just the bare helper.
 """
 from __future__ import annotations
 
+import asyncio
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from threading import Event, Lock
+from unittest.mock import Mock
 
 import pytest
 
@@ -50,8 +54,14 @@ from app.core.database import (  # noqa: E402
 )
 from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
-from sqlalchemy.orm import sessionmaker  # noqa: E402
-from sqlalchemy.pool import StaticPool  # noqa: E402
+from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
+from sqlalchemy.pool import NullPool, StaticPool  # noqa: E402
+
+from app.models.notification_event import NotificationEvent  # noqa: E402
+from app.models.user import User  # noqa: E402
+from app.services import whatsapp_service  # noqa: E402
+from app.services.notifications import WhatsAppSender  # noqa: E402
+from app.workers.tasks import retry_failed_notifications  # noqa: E402
 
 requires_postgres = pytest.mark.skipif(
     engine.dialect.name != "postgresql",
@@ -81,6 +91,10 @@ def _make_job(admin_conn, tenant_id: str | None, job_type: str = "test_job") -> 
         {"id": job_id, "tid": tenant_id, "jt": job_type},
     )
     return job_id
+
+
+class DuplicateWhatsAppSend(AssertionError):
+    """Two provider calls with distinct persisted IDs for one failed event."""
 
 
 @requires_postgres
@@ -479,3 +493,182 @@ class TestWorkerRlsTenantContext:
             ).fetchone()
         assert expired_row is None, "expired key must have been purged by the real job function"
         assert live_row is not None, "non-expired key must survive the purge"
+
+    @pytest.fixture
+    def whatsapp_retry_sessions(self, restricted_session_local, monkeypatch):
+        # The existing RLS fixture uses StaticPool to exercise connection reuse.
+        # Concurrent workers need one physical PostgreSQL connection each.
+        worker_engine = create_engine(
+            restricted_session_local.kw["bind"].url, poolclass=NullPool,
+        )
+        sessions = sessionmaker(bind=worker_engine, autoflush=False)
+        monkeypatch.setattr(db_module, "SessionLocal", sessions)
+        try:
+            yield sessions
+        finally:
+            worker_engine.dispose()
+
+    @pytest.fixture
+    def whatsapp_retry_events(self, whatsapp_retry_sessions):
+        tenant_ids = []
+        events = []
+        try:
+            phones = ("+12025550101", "+12025550102")
+            with engine.begin() as conn:
+                for _ in phones:
+                    tenant_id = _make_tenant(conn, "C02 WhatsApp synthetic tenant")
+                    tenant_ids.append(tenant_id)
+                    conn.execute(
+                        text("UPDATE tenants SET settings = :settings WHERE id = :id"),
+                        {
+                            "settings": '{"whatsappAccessToken":"test-only","whatsappPhoneId":"1"}',
+                            "id": tenant_id,
+                        },
+                    )
+            for tenant_id, phone in zip(tenant_ids, phones):
+                with worker_db_session(tenant_id) as db:
+                    suffix = uuid.uuid4().hex[:12]
+                    user = User(
+                        tenant_id=tenant_id, email=f"{suffix}@example.test",
+                        username=f"wa-{suffix}", password_hash="x",
+                        first_name="Synthetic", last_name="Parent", phone=phone,
+                        is_active=True,
+                    )
+                    db.add(user)
+                    db.flush()
+                    event = NotificationEvent(
+                        tenant_id=tenant_id, parent_id=user.id,
+                        channel="whatsapp", status="FAILED", retry_count=1,
+                        event_type="payment_reminder",
+                        template_name=WhatsAppSender.TEMPLATES["payment_reminder"],
+                        payload_json={"body_vars": ["synthetic"]},
+                    )
+                    db.add(event)
+                    db.flush()
+                    events.append((tenant_id, event.id, phone))
+            yield events
+        finally:
+            with engine.begin() as conn:
+                for tenant_id in tenant_ids:
+                    conn.execute(text("DELETE FROM tenants WHERE id = :id"), {"id": tenant_id})
+
+    @staticmethod
+    def _assert_one_whatsapp_send(tenant_id, calls, results, phone):
+        assert all("error" not in result for result in results), results
+        assert all(destination == phone for destination in calls), calls
+        with worker_db_session(tenant_id) as db:
+            persisted = {
+                row.provider_message_id for row in db.query(NotificationEvent)
+                .filter_by(tenant_id=tenant_id, status="SENT").all()
+            }
+        assert persisted == {f"wamid.c02-{tenant_id}-{index}" for index in range(1, len(calls) + 1)}
+        assert sum(result["retried"] for result in results) == len(calls)
+        if len(calls) == 2:
+            raise DuplicateWhatsAppSend("provider called 2 times for the same FAILED event")
+        assert len(calls) == 1
+
+    @pytest.mark.xfail(strict=True, raises=DuplicateWhatsAppSend, reason="C02-WA-01 sequential duplicate")
+    def test_whatsapp_retry_sends_only_once_sequentially(self, whatsapp_retry_events, monkeypatch):
+        (tenant_id, _, phone), _ = whatsapp_retry_events
+        calls = []
+
+        def send(_sender, *, to_phone, **_kwargs):
+            calls.append(to_phone)
+            return True, f"wamid.c02-{tenant_id}-{len(calls)}", None
+
+        monkeypatch.setattr(WhatsAppSender, "send_smart_full", send)
+        first = asyncio.run(retry_failed_notifications({}, tenant_id=tenant_id))
+        assert first.get("retried") == 1 and calls == [phone]
+        second = asyncio.run(retry_failed_notifications({}, tenant_id=tenant_id))
+
+        self._assert_one_whatsapp_send(tenant_id, calls, [first, second], phone)
+
+    @pytest.mark.xfail(strict=True, raises=DuplicateWhatsAppSend, reason="C02-WA-01 concurrent duplicate")
+    def test_whatsapp_retry_sends_only_once_concurrently(self, whatsapp_retry_events, monkeypatch):
+        (tenant_id, _, phone), _ = whatsapp_retry_events
+        first_at_provider = Event()
+        second_finished = Event()
+        call_lock = Lock()
+        calls = []
+
+        def send(_sender, *, to_phone, **_kwargs):
+            with call_lock:
+                calls.append(to_phone)
+                number = len(calls)
+            if number == 1:
+                first_at_provider.set()
+                assert second_finished.wait(15), "second retry did not finish during the first provider call"
+            return True, f"wamid.c02-{tenant_id}-{number}", None
+
+        def run_second():
+            try:
+                return asyncio.run(retry_failed_notifications({}, tenant_id=tenant_id))
+            finally:
+                second_finished.set()
+
+        monkeypatch.setattr(WhatsAppSender, "send_smart_full", send)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(lambda: asyncio.run(retry_failed_notifications({}, tenant_id=tenant_id)))
+            assert first_at_provider.wait(15), "first retry never reached the provider"
+            second = pool.submit(run_second)
+            results = [first.result(timeout=20), second.result(timeout=20)]
+
+        self._assert_one_whatsapp_send(tenant_id, calls, results, phone)
+
+    def test_whatsapp_retry_isolates_tenants(self, whatsapp_retry_events, monkeypatch):
+        (tenant_a, _, phone_a), (tenant_b, failed_b, _) = whatsapp_retry_events
+        sender = Mock(return_value=(True, "wamid.c02-tenant-a", None))
+        monkeypatch.setattr(WhatsAppSender, "send_smart_full", sender)
+
+        with worker_db_session(tenant_a) as db:
+            assert db.get(NotificationEvent, failed_b) is None
+        result = asyncio.run(retry_failed_notifications({}, tenant_id=tenant_a))
+
+        assert "error" not in result and result["retried"] == 1
+        assert sender.call_count == 1
+        assert sender.call_args.kwargs["to_phone"] == phone_a
+        with worker_db_session(tenant_b) as db:
+            event = db.get(NotificationEvent, failed_b)
+            assert (event.status, event.retry_count) == ("FAILED", 1)
+            assert db.query(NotificationEvent).filter_by(tenant_id=tenant_b).count() == 1
+
+    def test_whatsapp_retry_rolls_back_and_closes_session(self, whatsapp_retry_events, monkeypatch):
+        (tenant_id, event_id, _), _ = whatsapp_retry_events
+        lifecycle = []
+        dispatch_session = None
+
+        class TrackedSession(Session):
+            def rollback(self):
+                super().rollback()
+                if self is dispatch_session:
+                    lifecycle.append("rollback")
+
+            def close(self):
+                super().close()
+                if self is dispatch_session:
+                    lifecycle.append("close")
+
+        bind = db_module.SessionLocal.kw["bind"]
+        monkeypatch.setattr(
+            db_module, "SessionLocal", sessionmaker(bind=bind, class_=TrackedSession, autoflush=False),
+        )
+        sender = Mock(side_effect=AssertionError("unexpected provider call"))
+        monkeypatch.setattr(WhatsAppSender, "send_smart_full", sender)
+
+        def fail_before_service_commit(db, **_kwargs):
+            nonlocal dispatch_session
+            dispatch_session = db
+            event = db.get(NotificationEvent, event_id)
+            event.error_reason = "uncommitted change"
+            db.flush()
+            raise RuntimeError("C02 forced rollback")
+
+        monkeypatch.setattr(whatsapp_service, "send_whatsapp_template", fail_before_service_commit)
+        result = asyncio.run(retry_failed_notifications({}, tenant_id=tenant_id))
+
+        assert result.get("error") == "C02 forced rollback"
+        assert lifecycle == ["rollback", "close"]
+        sender.assert_not_called()
+        with worker_db_session(tenant_id) as db:
+            event = db.get(NotificationEvent, event_id)
+            assert (event.status, event.retry_count, event.error_reason) == ("FAILED", 1, None)
