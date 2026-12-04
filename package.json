@@ -161,6 +161,7 @@
     },
     "workbox-build": {
       "glob": "^14.0.7"
-    }
+    },
+    "cross-spawn": "^7.1.2"
   }
 }
