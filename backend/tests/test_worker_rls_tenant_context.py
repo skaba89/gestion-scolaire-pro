@@ -93,10 +93,6 @@ def _make_job(admin_conn, tenant_id: str | None, job_type: str = "test_job") -> 
     return job_id
 
 
-class DuplicateWhatsAppSend(AssertionError):
-    """Two provider calls with distinct persisted IDs for one failed event."""
-
-
 @requires_postgres
 class TestWorkerRlsTenantContext:
     """All tests below share one disposable restricted role and one
@@ -553,23 +549,34 @@ class TestWorkerRlsTenantContext:
                     conn.execute(text("DELETE FROM tenants WHERE id = :id"), {"id": tenant_id})
 
     @staticmethod
-    def _assert_one_whatsapp_send(tenant_id, calls, results, phone):
+    def _assert_one_whatsapp_send(tenant_id, event_id, calls, results, phone):
         assert all("error" not in result for result in results), results
         assert all(destination == phone for destination in calls), calls
         with worker_db_session(tenant_id) as db:
-            persisted = {
-                row.provider_message_id for row in db.query(NotificationEvent)
-                .filter_by(tenant_id=tenant_id, status="SENT").all()
-            }
-        assert persisted == {f"wamid.c02-{tenant_id}-{index}" for index in range(1, len(calls) + 1)}
-        assert sum(result["retried"] for result in results) == len(calls)
-        if len(calls) == 2:
-            raise DuplicateWhatsAppSend("provider called 2 times for the same FAILED event")
+            source = db.get(NotificationEvent, event_id)
+            attempts = db.query(NotificationEvent).filter_by(
+                tenant_id=tenant_id, status="SENT",
+            ).all()
+            source_status = source.status
+            attempt_values = [
+                (row.provider_message_id, dict(row.payload_json), row.retry_count)
+                for row in attempts
+            ]
+        assert source_status == "CANCELED"
+        assert attempt_values == [(
+            f"wamid.c02-{tenant_id}-1",
+            {
+                "body_vars": ["synthetic"],
+                "retry_of_event_id": str(event_id),
+                "retry_attempt": 2,
+            },
+            2,
+        )]
+        assert sum(result["retried"] for result in results) == 1
         assert len(calls) == 1
 
-    @pytest.mark.xfail(strict=True, raises=DuplicateWhatsAppSend, reason="C02-WA-01 sequential duplicate")
     def test_whatsapp_retry_sends_only_once_sequentially(self, whatsapp_retry_events, monkeypatch):
-        (tenant_id, _, phone), _ = whatsapp_retry_events
+        (tenant_id, event_id, phone), _ = whatsapp_retry_events
         calls = []
 
         def send(_sender, *, to_phone, **_kwargs):
@@ -581,11 +588,10 @@ class TestWorkerRlsTenantContext:
         assert first.get("retried") == 1 and calls == [phone]
         second = asyncio.run(retry_failed_notifications({}, tenant_id=tenant_id))
 
-        self._assert_one_whatsapp_send(tenant_id, calls, [first, second], phone)
+        self._assert_one_whatsapp_send(tenant_id, event_id, calls, [first, second], phone)
 
-    @pytest.mark.xfail(strict=True, raises=DuplicateWhatsAppSend, reason="C02-WA-01 concurrent duplicate")
     def test_whatsapp_retry_sends_only_once_concurrently(self, whatsapp_retry_events, monkeypatch):
-        (tenant_id, _, phone), _ = whatsapp_retry_events
+        (tenant_id, event_id, phone), _ = whatsapp_retry_events
         first_at_provider = Event()
         second_finished = Event()
         call_lock = Lock()
@@ -613,7 +619,7 @@ class TestWorkerRlsTenantContext:
             second = pool.submit(run_second)
             results = [first.result(timeout=20), second.result(timeout=20)]
 
-        self._assert_one_whatsapp_send(tenant_id, calls, results, phone)
+        self._assert_one_whatsapp_send(tenant_id, event_id, calls, results, phone)
 
     def test_whatsapp_retry_isolates_tenants(self, whatsapp_retry_events, monkeypatch):
         (tenant_a, _, phone_a), (tenant_b, failed_b, _) = whatsapp_retry_events
@@ -631,6 +637,37 @@ class TestWorkerRlsTenantContext:
             event = db.get(NotificationEvent, failed_b)
             assert (event.status, event.retry_count) == ("FAILED", 1)
             assert db.query(NotificationEvent).filter_by(tenant_id=tenant_b).count() == 1
+
+    def test_whatsapp_retry_timeout_is_not_blindly_resent(self, whatsapp_retry_events, monkeypatch):
+        (tenant_id, event_id, phone), _ = whatsapp_retry_events
+        calls = []
+
+        def timeout(_sender, *, to_phone, **_kwargs):
+            calls.append(to_phone)
+            raise TimeoutError("provider response lost")
+
+        monkeypatch.setattr(WhatsAppSender, "send_smart_full", timeout)
+        first = asyncio.run(retry_failed_notifications({}, tenant_id=tenant_id))
+        second = asyncio.run(retry_failed_notifications({}, tenant_id=tenant_id))
+
+        assert calls == [phone]
+        assert first["uncertain"] == 1
+        assert second["retried"] == second["failed"] == second["uncertain"] == 0
+        with worker_db_session(tenant_id) as db:
+            source = db.get(NotificationEvent, event_id)
+            uncertain = db.query(NotificationEvent).filter_by(
+                tenant_id=tenant_id, status="QUEUED",
+            ).one()
+            source_status = source.status
+            uncertain_values = (
+                uncertain.retry_count,
+                dict(uncertain.payload_json),
+                uncertain.error_reason,
+            )
+        assert source_status == "CANCELED"
+        assert uncertain_values[0] == 2
+        assert uncertain_values[1]["retry_of_event_id"] == str(event_id)
+        assert "incertain" in uncertain_values[2]
 
     def test_whatsapp_retry_rolls_back_and_closes_session(self, whatsapp_retry_events, monkeypatch):
         (tenant_id, event_id, _), _ = whatsapp_retry_events

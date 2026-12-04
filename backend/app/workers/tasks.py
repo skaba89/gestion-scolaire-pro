@@ -923,6 +923,8 @@ async def retry_failed_notifications(ctx: dict, *, tenant_id: Optional[str] = No
     from app.services.whatsapp_service import send_whatsapp_template
 
     retried = 0
+    failed = 0
+    uncertain = 0
     skipped = 0
     job_id = _job_started("retry_failed_notifications", tenant_id, {"max_retry_count": max_retry_count})
     try:
@@ -967,22 +969,74 @@ async def retry_failed_notifications(ctx: dict, *, tenant_id: Optional[str] = No
                         continue
                     tenant_settings = _fetch_tenant_settings(db, event_tenant_id)
                     body_vars = (event.payload_json or {}).get("body_vars", [])
+
+                    # Atomically reserve the source attempt. The UPDATE is
+                    # conditional, so concurrent workers can both observe the
+                    # FAILED row but only one can change it to QUEUED. The
+                    # service's create_pending_event() commits this reservation
+                    # together with the linked child attempt before contacting
+                    # the provider.
+                    claimed = (
+                        db.query(NotificationEvent)
+                        .filter(
+                            NotificationEvent.id == event.id,
+                            NotificationEvent.tenant_id == event_tenant_id,
+                            NotificationEvent.channel == "whatsapp",
+                            NotificationEvent.status == "FAILED",
+                            NotificationEvent.retry_count < max_retry_count,
+                        )
+                        .update({NotificationEvent.status: "QUEUED"}, synchronize_session=False)
+                    )
+                    if claimed != 1:
+                        skipped += 1
+                        continue
+
+                    retry_attempt = (event.retry_count or 0) + 1
                     new_event = send_whatsapp_template(
                         db, tenant_id=event_tenant_id, tenant_settings=tenant_settings, to_phone=user.phone,
                         template_key=template_key, event_type=event.event_type, body_vars=body_vars,
                         fallback_text="", user_id=event.user_id, student_id=event.student_id, parent_id=event.parent_id,
+                        payload_context={
+                            "retry_of_event_id": str(event.id),
+                            "retry_attempt": retry_attempt,
+                        },
+                        uncertain_on_provider_exception=True,
                     )
+                    # The source row remains as history but is no longer
+                    # eligible. A certain failure is represented by the linked
+                    # child FAILED row. An uncertain provider result stays
+                    # QUEUED and requires reconciliation, never blind resend.
+                    event.status = "CANCELED"
+                    new_event.retry_count = retry_attempt
+                    db.commit()
                 finally:
                     if not tenant_id:
                         reset_tenant_context(db)
                 if new_event.status == "SENT":
                     retried += 1
-        _job_finished(job_id, success=True, result={"retried": retried, "skipped": skipped})
-        return {"job_id": job_id, "retried": retried, "skipped": skipped}
+                elif new_event.status == "FAILED":
+                    failed += 1
+                elif new_event.status == "QUEUED":
+                    uncertain += 1
+        result = {
+            "retried": retried,
+            "failed": failed,
+            "uncertain": uncertain,
+            "skipped": skipped,
+        }
+        _job_finished(job_id, success=True, result=result)
+        return {"job_id": job_id, **result}
     except Exception as exc:
         logger.warning("retry_failed_notifications crashed: %s", exc)
         _job_finished(job_id, success=False, error=str(exc))
-        return {"job_id": job_id, "retried": retried, "skipped": skipped, "error": str(exc)}
+        return {
+            "job_id": job_id,
+            "retried": retried,
+            "failed": failed,
+            "uncertain": uncertain,
+            "skipped": skipped,
+            "error": str(exc),
+        }
 
 
 async def sync_whatsapp_statuses(ctx: dict, *, tenant_id: Optional[str] = None, stale_after_hours: int = 6) -> dict:

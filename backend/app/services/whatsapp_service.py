@@ -208,12 +208,18 @@ def send_whatsapp_template(
     user_id: Optional[str] = None,
     student_id: Optional[str] = None,
     parent_id: Optional[str] = None,
+    payload_context: Optional[dict] = None,
+    uncertain_on_provider_exception: bool = False,
 ) -> NotificationEvent:
     """Send one WhatsApp message (template-first, text-fallback within the
     24h session window) and record it as a NotificationEvent regardless of
     outcome. `template_key` is a key into WhatsAppSender.TEMPLATES (e.g.
     "payment_reminder"), not the raw Meta template name.
     """
+    payload = {"body_vars": body_vars or []}
+    if payload_context:
+        payload.update(payload_context)
+
     event = create_pending_event(
         db,
         tenant_id=tenant_id,
@@ -221,7 +227,7 @@ def send_whatsapp_template(
         channel="whatsapp",
         recipient_phone=to_phone,
         template_name=WhatsAppSender.TEMPLATES.get(template_key, template_key),
-        payload={"body_vars": body_vars or []},
+        payload=payload,
         user_id=user_id,
         student_id=student_id,
         parent_id=parent_id,
@@ -237,13 +243,25 @@ def send_whatsapp_template(
         return event
 
     sender = WhatsAppSender(token, phone_id)
-    success, message_id, error = sender.send_smart_full(
-        to_phone=to_phone,
-        body=fallback_text,
-        template=template_key,
-        template_vars=body_vars,
-        language=language,
-    )
+    try:
+        success, message_id, error = sender.send_smart_full(
+            to_phone=to_phone,
+            body=fallback_text,
+            template=template_key,
+            template_vars=body_vars,
+            language=language,
+        )
+    except Exception as exc:
+        if not uncertain_on_provider_exception:
+            raise
+        # A transport exception does not prove that the provider rejected the
+        # message. The request may have reached Meta before the connection was
+        # interrupted. Keep the attempt visible and ineligible for automatic
+        # retry until an operator reconciles it with provider/webhook evidence.
+        event.status = "QUEUED"
+        event.error_reason = f"Résultat fournisseur incertain: {str(exc)[:450]}"
+        db.commit()
+        return event
     if success:
         mark_event_sent(db, event, message_id)
     else:
