@@ -213,9 +213,9 @@ class TestInboundMessagePersistence:
         ))
         assert resp.status_code == 200
         body = resp.json()
-        assert body["unmatched"] >= 1
-        assert body["errors"] == 0
-        assert body["messages_persisted"] == 0
+        assert body == {"processed": False}
+        with SessionLocal() as db:
+            assert db.query(MessageItem).filter(MessageItem.provider_message_id == mid).count() == 0
 
 class TestUnknownSenderThreadIsolation:
     """Fine-points brief, Phase 1: two different unrecognized numbers must

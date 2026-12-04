@@ -15,6 +15,9 @@ from conftest import get_test_client
 client = get_test_client()
 
 from app.core.database import SessionLocal  # noqa: E402
+from app.models.message_item import MessageItem  # noqa: E402
+from app.models.message_thread import MessageThread  # noqa: E402
+from app.models.notification_event import NotificationEvent  # noqa: E402
 from app.models.tenant import Tenant  # noqa: E402
 from app.services import whatsapp_service  # noqa: E402
 
@@ -71,7 +74,8 @@ class TestVerifyHandshake:
 
 class TestPostDelivery:
     def test_valid_status_update_is_processed(self):
-        tenant_id = _make_tenant(whatsappAccessToken="x", whatsappPhoneId="9998887770")
+        phone_number_id = f"pnid-{uuid.uuid4().hex}"
+        tenant_id = _make_tenant(whatsappAccessToken="x", whatsappPhoneId=phone_number_id)
         mid = f"wamid.{uuid.uuid4().hex}"
         with SessionLocal() as db:
             event = whatsapp_service.create_pending_event(
@@ -83,7 +87,7 @@ class TestPostDelivery:
             "entry": [{
                 "changes": [{
                     "value": {
-                        "metadata": {"phone_number_id": "9998887770"},
+                        "metadata": {"phone_number_id": phone_number_id},
                         "statuses": [{"id": mid, "status": "delivered", "timestamp": "1700000000"}],
                     }
                 }]
@@ -107,7 +111,86 @@ class TestPostDelivery:
         }
         resp = client.post(WEBHOOK_URL, json=payload)
         assert resp.status_code == 200
-        assert resp.json()["processed"] is True
+        assert resp.json()["processed"] is False
+
+    def test_unknown_phone_number_id_cannot_mutate_existing_records(self, monkeypatch):
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        tenant_id = _make_tenant(
+            whatsappAccessToken="x", whatsappPhoneId=f"known-{uuid.uuid4().hex}",
+            whatsappAppSecret="tenant-secret",
+        )
+        event_mid = f"wamid.event-{uuid.uuid4().hex}"
+        item_mid = f"wamid.item-{uuid.uuid4().hex}"
+        with SessionLocal() as db:
+            event = whatsapp_service.create_pending_event(
+                db, tenant_id=tenant_id, event_type="absence_alert", channel="whatsapp",
+            )
+            whatsapp_service.mark_event_sent(db, event, event_mid)
+            thread = MessageThread(tenant_id=tenant_id, status="OPEN", source_channel="whatsapp")
+            db.add(thread)
+            db.flush()
+            db.add(MessageItem(
+                tenant_id=tenant_id, thread_id=thread.id, sender_type="school",
+                direction="OUTBOUND", channel="whatsapp", body="Test",
+                provider_message_id=item_mid, status="SENT",
+            ))
+            db.commit()
+
+        payload = {"entry": [{"changes": [{"value": {
+            "metadata": {"phone_number_id": "unknown-phone-id"},
+            "statuses": [
+                {"id": event_mid, "status": "delivered", "timestamp": "1700000000"},
+                {"id": item_mid, "status": "delivered", "timestamp": "1700000000"},
+            ],
+        }}]}]}
+        resp = client.post(WEBHOOK_URL, json=payload)
+
+        assert resp.status_code == 200
+        assert resp.json() == {"processed": False}
+        with SessionLocal() as db:
+            event = db.query(NotificationEvent).filter_by(provider_message_id=event_mid).one()
+            item = db.query(MessageItem).filter_by(provider_message_id=item_mid).one()
+            assert event.status == "SENT"
+            assert item.status == "SENT"
+
+    def test_signed_tenant_a_webhook_cannot_update_tenant_b(self, monkeypatch):
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        tenant_a_phone_id = f"tenant-a-{uuid.uuid4().hex}"
+        tenant_a_secret = "tenant-a-secret"
+        _make_tenant(
+            whatsappAccessToken="x", whatsappPhoneId=tenant_a_phone_id,
+            whatsappAppSecret=tenant_a_secret,
+        )
+        tenant_b = _make_tenant(
+            whatsappAccessToken="x", whatsappPhoneId=f"tenant-b-{uuid.uuid4().hex}",
+            whatsappAppSecret="tenant-b-secret",
+        )
+        tenant_b_mid = f"wamid.tenant-b-{uuid.uuid4().hex}"
+        with SessionLocal() as db:
+            event = whatsapp_service.create_pending_event(
+                db, tenant_id=tenant_b, event_type="grade_alert", channel="whatsapp",
+            )
+            whatsapp_service.mark_event_sent(db, event, tenant_b_mid)
+
+        payload = {"entry": [{"changes": [{"value": {
+            "metadata": {"phone_number_id": tenant_a_phone_id},
+            "statuses": [{"id": tenant_b_mid, "status": "delivered", "timestamp": "1700000000"}],
+        }}]}]}
+        body_bytes = json.dumps(payload).encode()
+        signature = "sha256=" + hmac.new(
+            tenant_a_secret.encode(), body_bytes, hashlib.sha256,
+        ).hexdigest()
+        resp = client.post(
+            WEBHOOK_URL, content=body_bytes,
+            headers={"Content-Type": "application/json", "X-Hub-Signature-256": signature},
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["statuses_processed"] == 0
+        assert resp.json()["unmatched"] == 1
+        with SessionLocal() as db:
+            event = db.query(NotificationEvent).filter_by(provider_message_id=tenant_b_mid).one()
+            assert event.status == "SENT"
 
     def test_malformed_json_body_returns_200_not_500(self):
         resp = client.post(
@@ -121,7 +204,7 @@ class TestPostDelivery:
     def test_empty_entry_list_is_processed_without_error(self):
         resp = client.post(WEBHOOK_URL, json={"entry": []})
         assert resp.status_code == 200
-        assert resp.json()["processed"] is True
+        assert resp.json()["processed"] is False
 
 
 class TestSignatureVerification:

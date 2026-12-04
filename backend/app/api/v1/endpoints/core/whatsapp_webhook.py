@@ -139,9 +139,16 @@ async def whatsapp_webhook_receive(request: Request):
                     "rejected in production.", tenant_id,
                 )
         else:
-            logger.warning("WhatsApp webhook: no tenant matches phone_number_id in payload")
+            # Acknowledge unknown Meta numbers to avoid an endless provider
+            # retry loop, but never process their unverified payload. Without
+            # this guard a caller could supply any known provider_message_id
+            # and mutate another tenant through the platform session below.
+            logger.warning(
+                "WhatsApp webhook: ignored payload because no tenant matches phone_number_id"
+            )
+            return {"processed": False}
 
-        summary = whatsapp_service.process_webhook_event(db, payload)
+        summary = whatsapp_service.process_webhook_event(db, payload, tenant_id=tenant_id)
 
     return {"processed": True, **summary}
 
