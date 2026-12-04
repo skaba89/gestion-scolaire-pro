@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import uuid
 from urllib.parse import urlparse
 
 SAFE_DATABASE = re.compile(r"(test|demo|e2e|restore|jetable)", re.I)
@@ -48,9 +49,26 @@ def as_integer_money(value: object) -> int:
     return int(amount)
 
 
-def extract(conn, slugs: list[str]) -> dict:
-    if len(slugs) < 2 or len(set(slugs)) != len(slugs):
-        raise ValueError("au moins deux slugs distincts sont exigés")
+def parse_tenants(values: list[str]) -> dict[str, str]:
+    if len(values) < 2:
+        raise ValueError("deux établissements fictifs requis")
+    tenants = {}
+    for value in values:
+        if ":" not in value:
+            raise ValueError("format attendu : slug:UUID")
+        slug, identifier = value.split(":", 1)
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,63}", slug) or slug in tenants:
+            raise ValueError("slug invalide ou dupliqué")
+        try:
+            tenants[slug] = str(uuid.UUID(identifier))
+        except (ValueError, AttributeError) as exc:
+            raise ValueError("UUID établissement invalide") from exc
+    return tenants
+
+
+def extract(conn, tenants: dict[str, str]) -> dict:
+    if len(tenants) < 2:
+        raise ValueError("au moins deux établissements exigés")
     report = []
     with conn.cursor() as cur:
         cur.execute("BEGIN READ ONLY")
@@ -62,13 +80,12 @@ def extract(conn, slugs: list[str]) -> dict:
             role, superuser, bypass = cur.fetchone()
             if role != "schoolflow_app" or superuser or bypass:
                 raise ValueError("rôle schoolflow_app NOBYPASSRLS requis")
-            cur.execute("SELECT id, slug FROM tenants WHERE slug = ANY(%s) ORDER BY slug", (slugs,))
-            tenants = {slug: str(tenant_id) for tenant_id, slug in cur.fetchall()}
-            if set(tenants) != set(slugs):
-                raise ValueError("deux établissements synthétiques demandés non trouvés")
-            for slug in sorted(slugs):
+            for slug in sorted(tenants):
                 tenant_id = tenants[slug]
                 cur.execute("SELECT set_config('app.current_tenant_id', %s, true)", (tenant_id,))
+                cur.execute("SELECT count(*) FROM tenants WHERE id::text = %s AND slug = %s", (tenant_id, slug))
+                if cur.fetchone()[0] != 1:
+                    raise ValueError(f"{slug} : établissement absent ou inaccessible sous RLS")
                 cur.execute("SELECT count(*) FROM students WHERE tenant_id::text <> %s", (tenant_id,))
                 foreign = cur.fetchone()[0]
                 if foreign != 0:
@@ -119,7 +136,7 @@ def extract(conn, slugs: list[str]) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--slug", action="append", required=True, help="Slug synthétique (répéter 2 fois)")
+    parser.add_argument("--tenant", action="append", required=True, help="slug:UUID fictif (répéter 2 fois)")
     parser.add_argument("--output", type=Path, required=True, help="Chemin local JSON, pas dans Git")
     args = parser.parse_args(argv)
     try:
@@ -132,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         # psycopg n'accepte pas le suffixe SQLAlchemy dans l'URL.
         with psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://", 1),
                              connect_timeout=5) as conn:
-            data = extract(conn, args.slug)
+            data = extract(conn, parse_tenants(args.tenant))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as file:
             os.chmod(args.output, 0o600)
