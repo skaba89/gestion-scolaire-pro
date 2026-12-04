@@ -19,4 +19,4 @@ def test_c01a_readonly_export_safety_contract():
         check=False,
     )
     assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-3000:]
-    assert "Ran 10 tests" in result.stderr, result.stderr[-2000:]
+    assert "Ran 13 tests" in result.stderr, result.stderr[-2000:]
