@@ -1,0 +1,41 @@
+# Registre des risques de préparation — 4 décembre 2026
+
+Référence : `fe11acde`. Les statuts reposent sur le code, la CI #1791 et les
+documents d'exploitation disponibles. Aucun contrôle direct du VPS n'a été
+effectué dans cette phase.
+
+| ID | Priorité | Risque | Preuve | Traitement |
+|---|---|---|---|---|
+| C02-WA-01 | P0 | deux relances peuvent envoyer deux messages | deux `xfail` PostgreSQL fusionnés par #646 | PR A, réservation atomique et gestion du résultat incertain |
+| PROD-DRIFT-01 | P0 | production connue derrière `main` | production `bde342e2`, main `fe11acde` | prévol VPS en lecture seule avant décision |
+| DRP-BUSINESS-01 | P0 | reprise métier multi-tenant non démontrée | restauration SQL historique seulement | PR B, jeu synthétique et rapport bloquant |
+| AUTH-TOKEN-01 | P1 | bearer token persistant accessible au JavaScript | `AuthContext.tsx` et `api/client.ts` utilisent localStorage/sessionStorage | audit de menace et tests avant tout changement d'auth |
+| AUTH-SEC-01 | P1 | couverture sécurité à reconfirmer sur la version présentée | sécurité CI verte, production non observée | PR C, revue ciblée sans refonte |
+| FIN-SANDBOX-01 | P1 | intégration paiement réelle non qualifiée | paiements simulés couverts, sandbox actuelle absente | recette isolée avec montants fictifs |
+| DRP-RTO-01 | P1 | RTO de 20 s limité à la restauration SQL | preuve historique | mesurer reprise application et validation métier |
+| DEMO-ENV-01 | P1 | environnement de démonstration autonome absent | aucun candidat de démo qualifié | construire puis geler avant le 24 décembre |
+| PERF-01 | P1 | capacité représentative non mesurée | scripts k6 présents, résultat actuel absent | PR F, campagne isolée et seuils |
+| HR-RBAC-01 | P1 | périmètre RH et paie à confirmer | risque historique HR-PERMS et synchronisation frontend | tests 403 et décision métier |
+| OBS-01 | P2 | alertes de sauvegarde et worker non prouvées actuellement | documentation et scripts présents | exercice supervisé et preuve d'alerte |
+| UX-A11Y-01 | P2 | expérience mobile et accessibilité incomplètement qualifiées | tests ciblés seulement | PR E limitée aux défauts reproduits |
+| INSTITUTION-01 | P2 | dossier institutionnel incomplet | livrables finaux absents | PR G et supports exportés |
+| BRANCH-HYGIENE-01 | P3 | trois branches fusionnées restent distantes | branches `docs/deploy-2026-12-03`, C02 et DOMPurify | nettoyer après validation, sans force-push |
+
+## Conditions bloquantes
+
+Le GO de présentation complète exige au minimum :
+
+- correction C02-WA-01 avec tests PostgreSQL passants sans `xfail`
+- preuve de la version de démonstration et absence d'envois réels
+- restauration métier synthétique réussie
+- parcours de démonstration répété
+- zéro vulnérabilité haute ou critique non traitée
+- six contrôles CI verts sur chaque PR intégrée
+
+## Risques résiduels acceptables pour une démonstration limitée
+
+Une démonstration isolée peut accepter des fonctions non connectées à un
+fournisseur externe, des paiements simulés et des notifications capturées. Le
+support doit présenter clairement ces limites. Les données doivent être
+entièrement fictives.
+
