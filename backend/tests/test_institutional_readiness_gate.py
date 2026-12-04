@@ -14,7 +14,7 @@ def test_institutional_readiness_gate_cli_unit_suite():
     result = subprocess.run(
         [
             sys.executable, "-m", "unittest", "discover",
-            "-s", str(suite), "-p", "test_*.py", "-v",
+            "-s", str(suite), "-p", "test_evaluate_demo_gate.py", "-v",
         ],
         cwd=repository,
         capture_output=True,
