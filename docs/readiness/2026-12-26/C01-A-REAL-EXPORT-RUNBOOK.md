@@ -7,7 +7,7 @@ Ne pas employer les vrais élèves, mots de passe, données financières ou un d
 
 1. Créer et migrer **deux bases PostgreSQL 16 distinctes et jetables** depuis l'environnement de test. L'outil ne les crée pas.
 2. Peupler la première avec deux établissements fictifs (slugs ci-dessous), leurs utilisateurs/parents/enseignants, étudiants inscrits, factures et versements simulés. Le seed E2E existant ne crée pas à lui seul toutes ces données : compléter via les parcours de test autorisés.
-3. Vérifier la connexion locale au rôle `schoolflow_app` (non superutilisateur et NOBYPASSRLS) pour **chaque** base. Si les noms de rôles diffèrent, faire valider l'adaptation ; ne pas élever les privilèges.
+3. Vérifier la connexion locale au rôle `schoolflow_app` (non superutilisateur et NOBYPASSRLS) pour **chaque** base. Si les noms de rôles diffèrent, faire valider l'adaptation ; ne pas élever les privilèges. Relever les UUID fictifs des deux établissements de manière sécurisée avant la connexion sous rôle restreint.
 4. Mettre la connexion PostgreSQL de test dans `C01A_TEST_DATABASE_URL` **dans l'environnement local uniquement**. Ne jamais coller son contenu dans Git, une commande publiée ou un rapport.
 5. Le nom de la base doit contenir `test`, `e2e`, `demo` ou `restore`, et l'hôte doit être `localhost` / `127.0.0.1` / `::1`.
 6. L'outil exige `C01A_ALLOW_READONLY_EXPORT=1`, ouvre une transaction `READ ONLY`, refuse les rôles `SUPERUSER` et `BYPASSRLS`, et ne restitue que des agrégats.
@@ -52,3 +52,5 @@ Un retour 0 démontre la cohérence des **agrégats fournis** ; il ne valide pas
 - L'extracteur ne génère ni factures ni paiements ; il requiert le jeu métier créé via tests.
 - La comparaison des montants `paid_amount` et des seuls versements `COMPLETED` peut révéler des statuts métier à investiguer ; ne pas contourner ces écarts.
 - Seul un exercice de reprise applicative complet pourra établir le RTO de bout en bout.
+
+**Les UUID ci-dessus sont illustratifs et doivent être remplacés par les UUID réellement générés sur les bases de test.** Cette correspondance explicite évite toute requête de découverte des établissements sans contexte RLS. Le script vérifie chaque slug après avoir posé son contexte tenant local.
