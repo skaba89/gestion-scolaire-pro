@@ -166,15 +166,28 @@ class TestPostDelivery:
             whatsappAppSecret="tenant-b-secret",
         )
         tenant_b_mid = f"wamid.tenant-b-{uuid.uuid4().hex}"
+        tenant_b_item_mid = f"wamid.tenant-b-item-{uuid.uuid4().hex}"
         with SessionLocal() as db:
             event = whatsapp_service.create_pending_event(
                 db, tenant_id=tenant_b, event_type="grade_alert", channel="whatsapp",
             )
             whatsapp_service.mark_event_sent(db, event, tenant_b_mid)
+            thread = MessageThread(tenant_id=tenant_b, status="OPEN", source_channel="whatsapp")
+            db.add(thread)
+            db.flush()
+            db.add(MessageItem(
+                tenant_id=tenant_b, thread_id=thread.id, sender_type="school",
+                direction="OUTBOUND", channel="whatsapp", body="Tenant B",
+                provider_message_id=tenant_b_item_mid, status="SENT",
+            ))
+            db.commit()
 
         payload = {"entry": [{"changes": [{"value": {
             "metadata": {"phone_number_id": tenant_a_phone_id},
-            "statuses": [{"id": tenant_b_mid, "status": "delivered", "timestamp": "1700000000"}],
+            "statuses": [
+                {"id": tenant_b_mid, "status": "delivered", "timestamp": "1700000000"},
+                {"id": tenant_b_item_mid, "status": "delivered", "timestamp": "1700000000"},
+            ],
         }}]}]}
         body_bytes = json.dumps(payload).encode()
         signature = "sha256=" + hmac.new(
@@ -187,10 +200,12 @@ class TestPostDelivery:
 
         assert resp.status_code == 200
         assert resp.json()["statuses_processed"] == 0
-        assert resp.json()["unmatched"] == 1
+        assert resp.json()["unmatched"] == 2
         with SessionLocal() as db:
             event = db.query(NotificationEvent).filter_by(provider_message_id=tenant_b_mid).one()
+            item = db.query(MessageItem).filter_by(provider_message_id=tenant_b_item_mid).one()
             assert event.status == "SENT"
+            assert item.status == "SENT"
 
     def test_malformed_json_body_returns_200_not_500(self):
         resp = client.post(
