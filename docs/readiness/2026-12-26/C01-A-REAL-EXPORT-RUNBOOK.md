@@ -16,7 +16,7 @@ Ne pas employer les vrais élèves, mots de passe, données financières ou un d
 
 ```bash
 C01A_ALLOW_READONLY_EXPORT=1 python3 scripts/readiness/export_c01a_postgres.py \
-  --slug etablissement-demo-a --slug etablissement-demo-b \
+  --tenant etablissement-demo-a:11111111-1111-4111-8111-111111111111 --tenant etablissement-demo-b:22222222-2222-4222-8222-222222222222 \
   --output /tmp/c01a-source.json
 ```
 
@@ -32,7 +32,7 @@ Basculer **localement** `C01A_TEST_DATABASE_URL` sur la seconde base ; conserver
 
 ```bash
 C01A_ALLOW_READONLY_EXPORT=1 python3 scripts/readiness/export_c01a_postgres.py \
-  --slug etablissement-demo-a --slug etablissement-demo-b \
+  --tenant etablissement-demo-a:11111111-1111-4111-8111-111111111111 --tenant etablissement-demo-b:22222222-2222-4222-8222-222222222222 \
   --output /tmp/c01a-restored.json
 ```
 
