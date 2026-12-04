@@ -86,6 +86,38 @@ class TestSendWhatsappTemplate:
             assert event.error_reason == "Template not approved"
             assert event.retry_count == 1
 
+    def test_provider_timeout_can_be_recorded_as_uncertain(self, monkeypatch):
+        def _timeout(*_args, **_kwargs):
+            raise TimeoutError("provider response lost")
+
+        monkeypatch.setattr(WhatsAppSender, "send_smart_full", _timeout)
+        tenant_id = _make_tenant()
+        with SessionLocal() as db:
+            event = whatsapp_service.send_whatsapp_template(
+                db, tenant_id=tenant_id, tenant_settings=CONFIGURED_SETTINGS,
+                to_phone="+224623456789", template_key="grade_alert", event_type="grade_alert",
+                payload_context={"retry_of_event_id": "source-1", "retry_attempt": 2},
+                uncertain_on_provider_exception=True,
+            )
+            assert event.status == "QUEUED"
+            assert event.provider_message_id is None
+            assert "incertain" in event.error_reason
+            assert event.payload_json["retry_of_event_id"] == "source-1"
+            assert event.payload_json["retry_attempt"] == 2
+
+    def test_provider_exception_still_propagates_by_default(self, monkeypatch):
+        def _timeout(*_args, **_kwargs):
+            raise TimeoutError("provider response lost")
+
+        monkeypatch.setattr(WhatsAppSender, "send_smart_full", _timeout)
+        tenant_id = _make_tenant()
+        with SessionLocal() as db:
+            with pytest.raises(TimeoutError, match="provider response lost"):
+                whatsapp_service.send_whatsapp_template(
+                    db, tenant_id=tenant_id, tenant_settings=CONFIGURED_SETTINGS,
+                    to_phone="+224623456789", template_key="grade_alert", event_type="grade_alert",
+                )
+
     def test_not_configured_fails_without_calling_provider(self, monkeypatch):
         def _fail_if_called(*a, **kw):
             raise AssertionError("Must not call Meta API when WhatsApp isn't configured")

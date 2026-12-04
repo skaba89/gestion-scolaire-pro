@@ -168,6 +168,42 @@ class TestRetryFailedNotificationsJob:
         assert result["retried"] == 0
 
     @pytest.mark.asyncio
+    async def test_max_retry_count_applies_across_linked_attempts(self, monkeypatch):
+        tenant_id = _make_tenant()
+        parent_id = _make_user(tenant_id)
+        with SessionLocal() as db:
+            source = whatsapp_service.create_pending_event(
+                db, tenant_id=tenant_id, event_type="absence_alert", channel="whatsapp",
+                template_name="absence_alert_school", parent_id=parent_id,
+            )
+            whatsapp_service.mark_event_failed(db, source, "initial failure")
+            source_id = source.id
+
+        calls = []
+
+        def _reject(*_args, **_kwargs):
+            calls.append("called")
+            return False, None, "provider rejected"
+
+        monkeypatch.setattr(WhatsAppSender, "send_smart_full", _reject)
+        first = await retry_failed_notifications({}, tenant_id=tenant_id, max_retry_count=2)
+        second = await retry_failed_notifications({}, tenant_id=tenant_id, max_retry_count=2)
+
+        assert calls == ["called"]
+        assert first["failed"] == 1
+        assert second["retried"] == second["failed"] == 0
+        with SessionLocal() as db:
+            source = db.get(NotificationEvent, source_id)
+            child = db.query(NotificationEvent).filter(
+                NotificationEvent.tenant_id == tenant_id,
+                NotificationEvent.id != source_id,
+            ).one()
+            assert source.status == "CANCELED"
+            assert child.status == "FAILED"
+            assert child.retry_count == 2
+            assert child.payload_json["retry_of_event_id"] == str(source_id)
+
+    @pytest.mark.asyncio
     async def test_skips_event_with_no_resolvable_recipient(self):
         tenant_id = _make_tenant()
         with SessionLocal() as db:
