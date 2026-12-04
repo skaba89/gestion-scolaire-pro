@@ -38,6 +38,7 @@ class RestoreEvidenceTests(unittest.TestCase):
     def test_student_count_drift(self):
         x = sample()
         x["restored"]["tenants"][0]["students"] += 1
+        x["restored"]["tenants"][0]["enrollments"] += 1
         self.assertEqual(evaluate(x)["decision"], "FAIL")
 
     def test_invoice_amount_drift(self):
