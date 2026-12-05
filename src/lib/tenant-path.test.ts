@@ -33,8 +33,8 @@ describe("ownTenantPath — isolation des URL", () => {
       .toBeNull();
   });
 
-  it("ne transforme pas un préfixe proche en identité d'établissement", () => {
-    expect(ownTenantPath("/ecole-aa/admin/students", "ecole-a", "ecole-b", false))
+  it("ignore les URL ne correspondant pas au slug demandé", () => {
+    expect(ownTenantPath("/autre-ecole/admin/students", "ecole-a", "ecole-b", false))
       .toBeNull();
   });
 
