@@ -14,7 +14,7 @@ la fonction pure `ownTenantPath()` :
 - rediriger l'URL d'un autre établissement vers le tenant authentifié ;
 - préserver la sous-route, sans accorder de droits via une URL ;
 - ne pas rediriger le `SUPER_ADMIN` ni l'utilisateur de son propre tenant ;
-- rejeter les préfixes similaires et les contextes incomplets.
+- rejeter les URL sans préfixe correspondant et les contextes incomplets.
 
 Exécution dans le dépôt :
 
@@ -44,3 +44,7 @@ ni autoriser l'URL étrangère par défaut.
 3. Les accès API étrangers continuent de répondre 403/404.
 4. Le parcours et la CI complète passent sur le même SHA candidat.
 5. Le correctif ne modifie pas les droits du SUPER_ADMIN.
+
+## Anomalie supplémentaire identifiée (non corrigée dans ce lot)
+
+La fonction actuelle utilise `pathname.startsWith(`/${urlSlug}`)` sans vérifier la frontière de segment. Ainsi, pour un slug `ecole-a`, le chemin `/ecole-aa/admin/students` partage ce préfixe et peut être transformé en une route inattendue. Ce cas doit être traité comme une correction de routage à risque sécurité, avec plan et validation humaine, plus un test de régression dédié avant fusion. Les tests de cette PR ne prétendent pas démontrer que ce cas est résolu.
