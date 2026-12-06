@@ -92,7 +92,10 @@ test.describe("URL d'un autre établissement", () => {
   test("l'admin du témoin est renvoyé vers son propre établissement", async ({ page }) => {
     const { uls, witness } = credentials();
     await page.goto(`/${uls.slug}/admin/students`);
-    await page.waitForURL(new RegExp(`/${witness.slug}/admin/students`));
+    // Assert the tenant URL itself. waitForURL() also waits for a full "load"
+    // navigation by default; SPA client-side redirects can change the URL
+    // without such a navigation. Keep an exact path assertion (no timeout bump).
+    await expect(page).toHaveURL((url) => url.pathname === `/${witness.slug}/admin/students`);
     await expect(page.getByText('Université La Source')).toHaveCount(0);
   });
 });
