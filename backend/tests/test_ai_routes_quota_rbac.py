@@ -10,7 +10,7 @@ Chaque appel consomme le quota Groq partagé de la plateforme :
     derrière un même Wi-Fi ne partage plus un seul compteur).
 
 Mini-application avec le seul routeur IA : get_current_user est surchargé,
-require_plan lit un faux SessionLocal (offre « pro » active) et groq_service
+require_plan lit un faux AuthSessionLocal (offre « pro » active) et groq_service
 est remplacé par un double qui enregistre ses appels.
 """
 from __future__ import annotations
@@ -68,6 +68,8 @@ def _user(role: str) -> dict:
 @pytest.fixture
 def env(monkeypatch):
     monkeypatch.setattr(db_module, "SessionLocal", _FakeSession)
+    # require_plan lit sur le pool d'authentification (DB-POOL-DEADLOCK-01).
+    monkeypatch.setattr(db_module, "AuthSessionLocal", _FakeSession)
     groq = _FakeGroq()
     monkeypatch.setattr(ai, "groq_service", groq)
     ai.limiter.reset()
