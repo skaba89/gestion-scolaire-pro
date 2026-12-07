@@ -80,6 +80,10 @@ class TenantMiddleware(BaseHTTPMiddleware):
             # live payment test, not just locally).
             "/parents/payments/webhook/cinetpay", "/parents/payments/webhook/cinetpay/",
             "/parents/payments/webhook/paytech", "/parents/payments/webhook/paytech/",
+            # Connexions directes Wave (signature HMAC du corps brut) et Orange
+            # Money (notification jamais crue : statut relu chez Orange).
+            "/parents/payments/webhook/wave", "/parents/payments/webhook/wave/",
+            "/parents/payments/webhook/orange-money", "/parents/payments/webhook/orange-money/",
 
             # --- QR kiosk scan. A kiosk is a shared, unattended device with
             # no staff JWT on it by design — it authenticates itself via the

@@ -30,7 +30,9 @@ from app.crud import parents as crud_parents
 from app.utils.audit import log_audit
 from app.models.base import GUID
 from app.services import appointments as appointments_svc
-from app.services.payment_gateways import CinetPayGateway, GatewayUnavailable, PayTechGateway, get_gateway
+from app.services.payment_gateways import (
+    CinetPayGateway, GatewayUnavailable, OrangeMoneyGateway, PayTechGateway, WaveGateway, get_gateway,
+)
 from app.services.notifications import EmailSender
 from app.services.mobile_money_initiation import idempotency_key_from, initiate_mobile_money
 from app.models import ParentStudent as ParentStudentModel, User, UserRole
@@ -795,7 +797,7 @@ def list_parent_payment_schedules(
 
 # --- POST /parents/payments/create/ --- Create payment for an invoice ---
 
-ONLINE_METHODS = {"CINETPAY", "PAYTECH", "MOBILE_MONEY", "CARD", "STRIPE"}
+ONLINE_METHODS = {"CINETPAY", "PAYTECH", "WAVE", "ORANGE_MONEY", "MOBILE_MONEY", "CARD", "STRIPE"}
 
 
 class ParentPaymentCreate(BaseModel):
@@ -823,7 +825,8 @@ def create_parent_payment(
     Parent creates or initiates a payment against an invoice.
 
     - CASH / BANK_TRANSFER  → recorded immediately as COMPLETED
-    - CINETPAY / PAYTECH    → returns a redirect URL; marked PENDING until webhook confirms
+    - CINETPAY / PAYTECH / WAVE / ORANGE_MONEY / MOBILE_MONEY → returns a redirect
+      URL; marked PENDING until the operator confirms
     """
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     user_id = current_user.get("id")
@@ -888,8 +891,8 @@ def create_parent_payment(
         # Build callback URLs
         backend_url = settings.BACKEND_URL or str(request.base_url).rstrip("/")
         return_url = f"{backend_url}/api/v1/parents/payments/return/?invoice_id={body.invoice_id}"
-        gateway_name = "cinetpay" if isinstance(gateway, CinetPayGateway) else "paytech"
-        notify_url = f"{backend_url}/api/v1/parents/payments/webhook/{gateway_name}/"
+        gateway_name = gateway.provider
+        notify_url = f"{backend_url}/api/v1/parents/payments/webhook/{gateway.webhook_path}/"
 
         invoice_number = body.invoiceNumber or str(inv["invoice_number"] or body.invoice_id)
         # Réservation durable avant l'appel opérateur (P0 Mobile Money) : une
@@ -1162,13 +1165,14 @@ _LOCK_PENDING_INVOICE_SQL = text("""
      WHERE i.id = (SELECT p.invoice_id FROM payments p WHERE p.reference = :ref AND p.status = 'PENDING')
        FOR UPDATE
 """)
-# Les références des opérateurs (CP-/PT- et 16 caractères) ne sont pas des saisies.
+# Les références des opérateurs (CP-/PT-/WV-/OM- et 16 caractères) ne sont pas des saisies.
 _MANUAL_PAYMENT_SQL = text("""
     SELECT 1 FROM payments p
       JOIN payments m ON m.tenant_id = p.tenant_id AND m.invoice_id = p.invoice_id
      WHERE p.reference = :ref AND p.status = 'PENDING'
        AND m.status = 'COMPLETED' AND m.created_at >= p.created_at
        AND COALESCE(m.reference, '') NOT LIKE :cinetpay AND COALESCE(m.reference, '') NOT LIKE :paytech
+       AND COALESCE(m.reference, '') NOT LIKE :wave AND COALESCE(m.reference, '') NOT LIKE :orange_money
      LIMIT 1
 """)
 
@@ -1183,6 +1187,7 @@ def _manual_payment_since(db: Session, transaction_id: str) -> bool:
         db.execute(_LOCK_PENDING_INVOICE_SQL, {"ref": transaction_id})
     return db.execute(_MANUAL_PAYMENT_SQL, {
         "ref": transaction_id, "cinetpay": "CP-" + "_" * 16, "paytech": "PT-" + "_" * 16,
+        "wave": "WV-" + "_" * 16, "orange_money": "OM-" + "_" * 16,
     }).first() is not None
 
 
@@ -1193,7 +1198,7 @@ def _settle_gateway_payment(
     """Crédite un paiement confirmé par l'opérateur, ou explique pourquoi non."""
     if _manual_payment_since(db, transaction_id):
         # Peut-être ce même argent, saisi à la main : le paiement reste PENDING.
-        # Alerte unique : CinetPay et PayTech renvoient leurs notifications. Le
+        # Alerte unique : les opérateurs renvoient leurs notifications. Le
         # verrou du paiement, tenu jusqu'au commit du journal, évite un doublon.
         known = db.query(PaymentWebhookEvent.id).filter(
             PaymentWebhookEvent.tenant_id == tenant_id, PaymentWebhookEvent.transaction_id == transaction_id,
@@ -1345,6 +1350,148 @@ def _process_paytech(db: Session, background_tasks: BackgroundTasks, payload: di
     return _settle_gateway_payment(
         db, background_tasks, gateway="paytech", tenant_id=tenant_id,
         transaction_id=transaction_id, amount=signed_amount,
+    )
+
+
+# ─── Wave (connexion directe) ─────────────────────────────────────────────────
+
+@router.post("/payments/webhook/wave/")
+async def wave_webhook(request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """Webhook Wave Checkout. Corps brut signé (`Wave-Signature`) : il est lu
+    tel quel, avant tout décodage, pour que la signature porte sur les octets
+    réellement reçus."""
+    raw_body = await request.body()
+    return await run_in_threadpool(
+        _process_wave, db, background_tasks, raw_body, request.headers.get("wave-signature"),
+    )
+
+
+def _process_wave(db: Session, background_tasks: BackgroundTasks, raw_body: bytes,
+                  signature: Optional[str]) -> dict:
+    try:
+        payload = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+    except (UnicodeDecodeError, ValueError):
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    # Référence lue avant la signature pour trouver l'établissement (et donc son
+    # secret) ; rien d'autre n'est utilisé tant que la signature n'est pas valide.
+    transaction_id, state, amount, currency = WaveGateway.parse_event(payload)
+    logger.info("Wave webhook received (ref=%s)", transaction_id)
+    if not transaction_id:
+        _log_webhook_event(db, tenant_id=None, gateway="wave", transaction_id=None,
+                           outcome="ignored", reason="no client_reference in payload")
+        return {"status": "ignored"}
+
+    payment_row = _resolve_payment_tenant(db, transaction_id)
+    if not payment_row:
+        _log_webhook_event(db, tenant_id=None, gateway="wave", transaction_id=transaction_id,
+                           outcome="ignored", reason="no matching payment reference")
+        return {"status": "processed"}
+
+    tenant_id = str(payment_row["tenant_id"])
+    tenant_settings = _tenant_gateway_settings(db, tenant_id)
+    api_key = tenant_settings.get("waveApiKey", "")
+    webhook_secret = tenant_settings.get("waveWebhookSecret", "")
+    if not (api_key and webhook_secret):
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="wave", transaction_id=transaction_id,
+                           outcome="ignored", reason="gateway not configured for tenant")
+        return {"status": "processed"}
+
+    gw = WaveGateway(api_key=api_key, webhook_secret=webhook_secret)
+    if not gw.verify_signature(raw_body, signature):
+        logger.warning("Wave webhook signature verification failed for %s", transaction_id)
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="wave", transaction_id=transaction_id,
+                           outcome="rejected", reason="verification failed",
+                           background_tasks=background_tasks)
+        return {"status": "rejected", "reason": "verification failed"}
+
+    if state != "COMPLETED":
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="wave", transaction_id=transaction_id,
+                           outcome="processed", reason=f"status={state}")
+        return {"status": "processed"}
+    # Montant et devise couverts par la signature, comparés au paiement attendu.
+    return _settle_gateway_payment(
+        db, background_tasks, gateway="wave", tenant_id=tenant_id, transaction_id=transaction_id,
+        amount=amount, currency=currency or "?",
+    )
+
+
+# ─── Orange Money (connexion directe) ─────────────────────────────────────────
+
+_PENDING_GATEWAY_TOKEN_SQL = text("""
+    SELECT p.amount, p.currency, p.transaction_id FROM payments p
+     WHERE p.reference = :ref AND p.tenant_id = :tid AND p.status = 'PENDING'
+     LIMIT 1
+""")
+
+
+@router.post("/payments/webhook/orange-money/")
+async def orange_money_webhook(
+    request: Request, background_tasks: BackgroundTasks, ref: Optional[str] = Query(None, max_length=64),
+    db: Session = Depends(get_db),
+):
+    """Notification Orange Money Web Payment : simple déclencheur. Le statut
+    est relu chez Orange (transactionstatus) ; le corps reçu n'est jamais cru.
+    Appel HTTP sortant : exécuté hors de la boucle d'événements."""
+    payload = await _read_webhook_payload(request)
+    return await run_in_threadpool(_process_orange_money, db, background_tasks, (ref or "").strip(), payload)
+
+
+def _process_orange_money(db: Session, background_tasks: BackgroundTasks, transaction_id: str,
+                          payload: dict) -> dict:
+    logger.info("Orange Money webhook received (ref=%s, status=%s)",
+                transaction_id, str(payload.get("status") or "")[:20])
+    if not transaction_id:
+        _log_webhook_event(db, tenant_id=None, gateway="orange_money", transaction_id=None,
+                           outcome="ignored", reason="no ref in notification URL")
+        return {"status": "ignored"}
+
+    payment_row = _resolve_payment_tenant(db, transaction_id)
+    if not payment_row:
+        _log_webhook_event(db, tenant_id=None, gateway="orange_money", transaction_id=transaction_id,
+                           outcome="ignored", reason="no matching payment reference")
+        return {"status": "processed"}
+
+    tenant_id = str(payment_row["tenant_id"])
+    tenant_settings = _tenant_gateway_settings(db, tenant_id)
+    try:
+        gw = OrangeMoneyGateway(
+            client_id=tenant_settings.get("orangeMoneyClientId", ""),
+            client_secret=tenant_settings.get("orangeMoneyClientSecret", ""),
+            merchant_key=tenant_settings.get("orangeMoneyMerchantKey", ""),
+            country=tenant_settings.get("orangeMoneyCountry", ""),
+        )
+    except ValueError:
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="orange_money", transaction_id=transaction_id,
+                           outcome="ignored", reason="gateway not configured for tenant")
+        return {"status": "processed"}
+
+    pending = db.execute(_PENDING_GATEWAY_TOKEN_SQL, {"ref": transaction_id, "tid": tenant_id}).mappings().first()
+    if not pending:
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="orange_money", transaction_id=transaction_id,
+                           outcome="processed", reason="already settled")
+        return {"status": "processed"}
+    # Aucune transaction (ni verrou) gardée pendant l'appel à Orange.
+    db.rollback()
+
+    try:
+        check = gw.check_transaction(transaction_id, float(pending["amount"]), str(pending["transaction_id"] or ""))
+    except GatewayUnavailable as exc:
+        # 503 : Orange pourra renvoyer la notification.
+        logger.error("Orange Money check unavailable for %s: %s", transaction_id, exc)
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="orange_money", transaction_id=transaction_id,
+                           outcome="error", reason=str(exc))
+        raise HTTPException(status_code=503, detail="Vérification du paiement momentanément impossible")
+
+    if check.status != "COMPLETED":
+        _log_webhook_event(db, tenant_id=tenant_id, gateway="orange_money", transaction_id=transaction_id,
+                           outcome="processed", reason=f"status={check.status}")
+        return {"status": "processed"}
+    enter_tenant_context_or_404(db, tenant_id)
+    return _settle_gateway_payment(
+        db, background_tasks, gateway="orange_money", tenant_id=tenant_id, transaction_id=transaction_id,
+        amount=check.amount, currency=str(pending["currency"] or "GNF").upper(),
     )
 
 

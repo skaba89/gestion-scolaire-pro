@@ -114,6 +114,19 @@ def _conflict(row: PaymentInitiation) -> HTTPException:
 
 
 def _expire_stale(db: Session, row: PaymentInitiation) -> None:
+    # Paiement déjà réglé (confirmé par l'opérateur) ou refusé : l'initiation
+    # est close, une nouvelle demande sur la facture (reste à payer) est
+    # permise. Sans cela, elle restait « active » jusqu'à ACTIVE_TTL et une
+    # seconde demande du même montant recevait l'ancien lien, déjà payé.
+    if row.status in ACTIVE_STATUSES and row.payment_id is not None:
+        payment_status = db.execute(text("SELECT status FROM payments WHERE id = :id"),
+                                    {"id": str(row.payment_id)}).scalar()
+        if payment_status is not None and str(payment_status).upper() != "PENDING":
+            row.status = "EXPIRED"
+            row.updated_at = _now()
+            logger.info("Payment initiation %s closed: payment %s", row.transaction_id, payment_status)
+            db.flush()
+            return
     age = _age(row)
     if row.status == "RESERVED" and age > RESERVATION_LEASE:
         row.status = "UNCERTAIN"

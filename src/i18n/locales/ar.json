@@ -465,6 +465,7 @@
     "cinetpayMethods": "Wave · Orange Money · MTN · بطاقة",
     "cinetpayCountries": "CI · SN · ML · BF · TG · CM وغيرها",
     "paytechCountry": "السنغال",
+    "directPayment": "دفع مباشر",
     "installments": "{{count}} أقساط"
   },
   "teacherHours": {

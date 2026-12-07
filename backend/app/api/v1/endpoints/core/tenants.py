@@ -353,6 +353,8 @@ async def list_tenants(
 # every route returning tenant.settings applies the same redaction.
 _TENANT_SETTINGS_SECRET_KEYS = {
     "cinetPayApiKey", "cinetPaySecretKey", "paytechApiKey", "paytechSecretKey",
+    "waveApiKey", "waveWebhookSecret",
+    "orangeMoneyClientId", "orangeMoneyClientSecret", "orangeMoneyMerchantKey",
     "smtpPass", "resendApiKey",
     "whatsappAccessToken", "whatsappVerifyToken", "whatsappAppSecret",
     "oneSignalApiKey", "androidSmsGatewayToken", "africastalkingApiKey",

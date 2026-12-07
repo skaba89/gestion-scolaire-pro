@@ -499,6 +499,7 @@
     "cinetpayMethods": "Wave · Orange Money · MTN · 银行卡",
     "cinetpayCountries": "CI · SN · ML · BF · TG · CM 等",
     "paytechCountry": "塞内加尔",
+    "directPayment": "直接支付",
     "installments": "{{count}} 期"
   },
   "teacherHours": {

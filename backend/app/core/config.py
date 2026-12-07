@@ -276,6 +276,17 @@ class Settings(BaseSettings):
     # aucun débit réel) par défaut ; "prod" uniquement quand l'encaissement
     # réel est autorisé. Toute autre valeur fait refuser le démarrage.
     PAYTECH_ENV: str = "test"
+    # Orange Money Web Payment (connexion directe) : "test" = environnement de
+    # développement d'Orange (URL « dev », monnaie fictive OUV, aucun débit
+    # réel, défaut) ; "prod" = encaissement réel dans le pays configuré par
+    # l'établissement. Toute autre valeur fait refuser le démarrage.
+    ORANGE_MONEY_ENV: str = "test"
+    # Wave Checkout (connexion directe) : la documentation publique de Wave ne
+    # décrit pas d'environnement de test séparé ; une clé Wave Business
+    # débite réellement. Désactivé par défaut : tant que WAVE_ENABLED n'est
+    # pas explicitement vrai, aucune initiation Wave n'est possible, même si
+    # un établissement a saisi ses clés.
+    WAVE_ENABLED: bool = False
 
     ADMIN_DEFAULT_EMAIL: str = get_secret("ADMIN_DEFAULT_EMAIL", "admin@schoolflow.local")
     ADMIN_DEFAULT_PASSWORD: str = get_secret("ADMIN_DEFAULT_PASSWORD", "")
@@ -447,6 +458,14 @@ class Settings(BaseSettings):
         value = str(v or "").strip().lower()
         if value not in ("test", "prod"):
             raise ValueError("PAYTECH_ENV doit valoir « test » ou « prod ».")
+        return value
+
+    @field_validator("ORANGE_MONEY_ENV", mode="before")
+    @classmethod
+    def _validate_orange_money_env(cls, v) -> str:
+        value = str(v or "").strip().lower()
+        if value not in ("test", "prod"):
+            raise ValueError("ORANGE_MONEY_ENV doit valoir « test » ou « prod ».")
         return value
 
     @field_validator("WORKER_POLL_DELAY_SECONDS", mode="after")

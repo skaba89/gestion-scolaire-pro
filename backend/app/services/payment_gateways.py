@@ -2,11 +2,14 @@
 Payment Gateway Service — African Mobile Money integrations.
 
 Supported gateways:
-  - CinetPay  (Côte d'Ivoire, Sénégal, Mali, Burkina Faso, Togo, Cameroun, Congo)
-  - PayTech   (Sénégal — Wave, Orange Money, MTN via PayTech aggregator)
+  - CinetPay      (agrégateur : Guinée, Côte d'Ivoire, Sénégal, Mali, Burkina Faso, Togo, Cameroun…)
+  - PayTech       (agrégateur sénégalais : Wave, Orange Money, MTN)
+  - Wave          (connexion directe, API Checkout, compte Wave Business)
+  - Orange Money  (connexion directe, API Web Payment, compte marchand Orange)
 
 Flow:
-  1. Backend receives POST /parents/payments/create/ with method = CINETPAY | PAYTECH
+  1. Backend receives POST /parents/payments/create/ with method =
+     CINETPAY | PAYTECH | WAVE | ORANGE_MONEY | MOBILE_MONEY
   2. Gateway.initiate() calls the 3rd-party API and returns a redirect URL
   3. Parent is redirected to the gateway checkout page
   4. Gateway posts back to our webhook when payment completes
@@ -19,6 +22,8 @@ import hmac
 import logging
 import math
 import secrets
+import threading
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Optional
@@ -47,7 +52,7 @@ class GatewayResult:
 
 def new_transaction_id(provider: str) -> str:
     """Référence interne émise AVANT l'appel à l'opérateur (≤ 40 caractères)."""
-    prefix = {"cinetpay": "CP", "paytech": "PT"}[provider]
+    prefix = {"cinetpay": "CP", "paytech": "PT", "wave": "WV", "orange_money": "OM"}[provider]
     return f"{prefix}-{secrets.token_hex(8).upper()}"
 
 
@@ -70,6 +75,11 @@ FRACTIONAL_AMOUNT_ERROR = "Le montant d'un paiement Mobile Money doit être un n
 
 class PaymentGateway(ABC):
     """Abstract base for all payment gateways."""
+
+    # Nom interne (payment_initiations.provider, journal des webhooks) et
+    # segment d'URL du webhook (/parents/payments/webhook/<segment>/).
+    provider: str = ""
+    webhook_path: str = ""
 
     @abstractmethod
     def initiate(
@@ -107,6 +117,8 @@ class CinetPayGateway(PaymentGateway):
     Docs: https://docs.cinetpay.com/api/1.0-fr
     """
 
+    provider = "cinetpay"
+    webhook_path = "cinetpay"
     API_URL = "https://api-checkout.cinetpay.com/v2/payment"
     CHECK_URL = "https://api-checkout.cinetpay.com/v2/payment/check"
 
@@ -300,6 +312,8 @@ class PayTechGateway(PaymentGateway):
     Docs: https://paytech.sn/documentation
     """
 
+    provider = "paytech"
+    webhook_path = "paytech"
     API_URL = "https://paytech.sn/api/payment/request-payment"
 
     def __init__(self, api_key: str, secret_key: str, env: Optional[str] = None):
@@ -467,6 +481,355 @@ class PayTechGateway(PaymentGateway):
         return self.verified_amount(payload)
 
 
+# ─── Wave (connexion directe) ─────────────────────────────────────────────────
+
+class WaveGateway(PaymentGateway):
+    """
+    Wave Checkout API (compte Wave Business). Documentation publique :
+    https://docs.wave.com/checkout (lue le 2026-12-07).
+
+    - Création : POST /v1/checkout/sessions, jeton porteur, montant en
+      texte, `client_reference` = notre référence interne (WV-…),
+      `Idempotency-Key` = la même référence (une relance ne crée pas de
+      seconde session).
+    - Wave ne reçoit pas d'URL de notification par requête : l'URL du webhook
+      (/api/v1/parents/payments/webhook/wave/) se déclare dans le portail
+      Wave Business, avec la stratégie « signature » (secret de webhook).
+    - Webhook : en-tête `Wave-Signature: t=<horodatage>,v1=<hmac>` ;
+      HMAC-SHA256(secret, horodatage + corps brut). Le corps signé fait foi
+      (statut, montant, devise) ; une notification non signée, mal signée ou
+      trop ancienne est refusée.
+    """
+
+    provider = "wave"
+    webhook_path = "wave"
+    API_URL = "https://api.wave.com/v1/checkout/sessions"
+    # Fenêtre d'acceptation d'une signature : borne le rejeu d'une
+    # notification interceptée (le crédit reste de toute façon unique).
+    SIGNATURE_TOLERANCE_SECONDS = 300
+
+    def __init__(self, api_key: str, webhook_secret: str = ""):
+        if not api_key:
+            raise ValueError("Wave requires api_key")
+        self.api_key = api_key
+        self.webhook_secret = webhook_secret or ""
+
+    def initiate(
+        self,
+        *,
+        amount: float,
+        currency: str,
+        invoice_id: str,
+        invoice_number: str,
+        student_name: str,
+        tenant_name: str,
+        return_url: str,
+        notify_url: str,
+        customer_phone: Optional[str] = None,
+        customer_email: Optional[str] = None,
+        transaction_id: Optional[str] = None,
+    ) -> GatewayResult:
+        if amount != int(amount):
+            return GatewayResult(success=False, payment_url=None, transaction_id="",
+                                 gateway_ref=None, error=FRACTIONAL_AMOUNT_ERROR)
+        transaction_id = transaction_id or new_transaction_id("wave")
+        payload = {
+            "amount": str(int(amount)),
+            "currency": currency,
+            "client_reference": transaction_id,
+            "success_url": return_url,
+            "error_url": return_url,
+        }
+        try:
+            response = httpx.post(
+                self.API_URL,
+                json=payload,
+                timeout=15.0,
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Idempotency-Key": transaction_id,
+                    "Content-Type": "application/json",
+                },
+            )
+        except httpx.HTTPError as e:
+            logger.error("Wave transport error for invoice %s: %s", invoice_id, type(e).__name__)
+            return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                                 gateway_ref=None, error="Opérateur injoignable : résultat inconnu.",
+                                 uncertain=True)
+        try:
+            data = response.json()
+            if not isinstance(data, dict):
+                raise ValueError("non-object response")
+        except ValueError:
+            logger.error("Wave unreadable response (HTTP %s)", response.status_code)
+            return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                                 gateway_ref=None, error="Réponse de l'opérateur illisible : résultat inconnu.",
+                                 uncertain=True)
+        if 200 <= response.status_code < 300:
+            launch_url = data.get("wave_launch_url")
+            if not launch_url:
+                logger.error("Wave accepted without wave_launch_url")
+                return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                                     gateway_ref=data.get("id"),
+                                     error="Réponse de l'opérateur incomplète : résultat inconnu.",
+                                     uncertain=True)
+            return GatewayResult(success=True, payment_url=launch_url, transaction_id=transaction_id,
+                                 gateway_ref=data.get("id"))
+        # Corps complet non journalisé (peut contenir des données du payeur).
+        logger.error("Wave refusal: code=%s HTTP %s", str(data.get("code"))[:60], response.status_code)
+        return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                             gateway_ref=None, error=str(data.get("message") or "Erreur Wave inconnue"),
+                             uncertain=response.status_code >= 500)
+
+    def verify_signature(self, raw_body: bytes, signature_header: Optional[str],
+                         now: Optional[float] = None) -> bool:
+        """Signature `Wave-Signature` du corps brut. Sans secret configuré, toute
+        notification est refusée : le corps Wave est la seule source du statut."""
+        if not self.webhook_secret or not signature_header:
+            return False
+        timestamp, signatures = None, []
+        for part in signature_header.split(","):
+            key, _, value = part.strip().partition("=")
+            if key == "t":
+                timestamp = value.strip()
+            elif key == "v1" and value.strip():
+                signatures.append(value.strip().lower())
+        if not timestamp or not timestamp.isdigit() or not signatures:
+            return False
+        current = time.time() if now is None else now
+        if abs(current - int(timestamp)) > self.SIGNATURE_TOLERANCE_SECONDS:
+            return False
+        expected = hmac.new(self.webhook_secret.encode(), timestamp.encode() + raw_body,
+                            hashlib.sha256).hexdigest()
+        return any(hmac.compare_digest(expected, candidate) for candidate in signatures)
+
+    def verify_webhook(self, payload: dict, headers: dict) -> bool:
+        """`headers` doit porter `wave-signature` et le corps brut sous `raw_body`."""
+        raw_body = headers.get("raw_body")
+        if not isinstance(raw_body, (bytes, bytearray)):
+            return False
+        return self.verify_signature(bytes(raw_body), headers.get("wave-signature"))
+
+    @staticmethod
+    def parse_event(payload: dict) -> tuple[Optional[str], str, Optional[float], Optional[str]]:
+        """(référence interne, statut, montant, devise) d'un événement signé."""
+        data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+        reference = data.get("client_reference")
+        reference = reference.strip() if isinstance(reference, str) and reference.strip() else None
+        event_type = payload.get("type")
+        if event_type == "checkout.session.completed" and data.get("payment_status") == "succeeded":
+            state = "COMPLETED"
+        elif event_type == "checkout.session.payment_failed":
+            state = "FAILED"
+        else:
+            state = f"IGNORED:{str(event_type)[:40]}"
+        try:
+            amount = float(data.get("amount"))
+            if not math.isfinite(amount):
+                amount = None
+        except (TypeError, ValueError):
+            amount = None
+        currency = str(data.get("currency") or "").upper() or None
+        return reference, state, amount, currency
+
+
+# ─── Orange Money (connexion directe) ─────────────────────────────────────────
+
+class OrangeMoneyAuthError(Exception):
+    """Jeton OAuth Orange refusé ou indisponible : aucune demande n'est partie."""
+
+
+class OrangeMoneyGateway(PaymentGateway):
+    """
+    Orange Money Web Payment (compte marchand Orange Money). Documentation
+    publique : https://developer.orange.com/apis/om-webpay (lue le 2026-12-07).
+
+    - Jeton : POST /oauth/v3/token (client_credentials, identifiants de
+      l'application Orange Developer), mis en cache jusqu'à expiration.
+    - Création : POST /orange-money-webpay/{pays}/v1/webpayment avec la clé
+      marchand ; `order_id` = notre référence interne (OM-…). Réponse :
+      `payment_url`, `pay_token`, `notif_token`.
+    - Notification : ne porte ni montant ni référence exploitable ; elle sert
+      uniquement de déclencheur. Le statut est TOUJOURS relu chez Orange
+      (POST …/transactionstatus avec order_id, montant attendu et pay_token),
+      jamais déduit du corps reçu. La référence est passée dans l'URL de
+      notification (`?ref=OM-…`).
+    - ORANGE_MONEY_ENV=test : URL « dev » et monnaie fictive OUV d'Orange.
+    """
+
+    provider = "orange_money"
+    webhook_path = "orange-money"
+    TOKEN_URL = "https://api.orange.com/oauth/v3/token"
+    BASE_URL = "https://api.orange.com/orange-money-webpay"
+    SANDBOX_PATH = "dev"
+    SANDBOX_CURRENCY = "OUV"
+    SUCCESS_STATUSES = {"SUCCESS"}
+    PENDING_STATUSES = {"INITIATED", "PENDING"}
+    FAILED_STATUSES = {"FAILED", "EXPIRED"}
+
+    _token_cache: dict[str, tuple[str, float]] = {}
+    _token_lock = threading.Lock()
+
+    def __init__(self, client_id: str, client_secret: str, merchant_key: str, country: str,
+                 env: Optional[str] = None):
+        if not (client_id and client_secret and merchant_key):
+            raise ValueError("Orange Money requires client_id, client_secret and merchant_key")
+        country = str(country or "").strip().lower()
+        if len(country) != 2 or not country.isalpha():
+            raise ValueError("Orange Money country must be a two-letter code (e.g. 'gn')")
+        if env is None:
+            from app.core.config import settings
+            env = settings.ORANGE_MONEY_ENV
+        if env not in ("test", "prod"):
+            raise ValueError("Orange Money env must be 'test' or 'prod'")
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.merchant_key = merchant_key
+        self.country = country
+        self.env = env
+
+    @property
+    def _path(self) -> str:
+        return self.SANDBOX_PATH if self.env == "test" else self.country
+
+    def _api_currency(self, currency: str) -> str:
+        return self.SANDBOX_CURRENCY if self.env == "test" else currency
+
+    def _access_token(self) -> str:
+        cache_key = hashlib.sha256(f"{self.client_id}:{self.client_secret}".encode()).hexdigest()
+        with self._token_lock:
+            cached = self._token_cache.get(cache_key)
+            if cached and cached[1] > time.monotonic():
+                return cached[0]
+        try:
+            response = httpx.post(self.TOKEN_URL, timeout=10.0, auth=(self.client_id, self.client_secret),
+                                  data={"grant_type": "client_credentials"},
+                                  headers={"Accept": "application/json"})
+            body = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise OrangeMoneyAuthError(type(exc).__name__) from exc
+        token = body.get("access_token") if isinstance(body, dict) else None
+        if response.status_code != 200 or not token:
+            raise OrangeMoneyAuthError(f"HTTP {response.status_code}")
+        try:
+            lifetime = max(60, int(body.get("expires_in") or 3600) - 60)
+        except (TypeError, ValueError):
+            lifetime = 3540
+        with self._token_lock:
+            self._token_cache[cache_key] = (token, time.monotonic() + lifetime)
+        return token
+
+    def initiate(
+        self,
+        *,
+        amount: float,
+        currency: str,
+        invoice_id: str,
+        invoice_number: str,
+        student_name: str,
+        tenant_name: str,
+        return_url: str,
+        notify_url: str,
+        customer_phone: Optional[str] = None,
+        customer_email: Optional[str] = None,
+        transaction_id: Optional[str] = None,
+    ) -> GatewayResult:
+        if amount != int(amount):
+            return GatewayResult(success=False, payment_url=None, transaction_id="",
+                                 gateway_ref=None, error=FRACTIONAL_AMOUNT_ERROR)
+        transaction_id = transaction_id or new_transaction_id("orange_money")
+        try:
+            token = self._access_token()
+        except OrangeMoneyAuthError as exc:
+            # Aucune demande de paiement n'a été envoyée : échec certain.
+            logger.error("Orange Money token unavailable for invoice %s: %s", invoice_id, exc)
+            return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                                 gateway_ref=None, error="Authentification Orange Money impossible.")
+        payload = {
+            "merchant_key": self.merchant_key,
+            "currency": self._api_currency(currency),
+            "order_id": transaction_id,
+            "amount": int(amount),
+            "return_url": return_url,
+            "cancel_url": return_url,
+            # La notification Orange ne contient pas order_id : la référence
+            # interne voyage dans l'URL (sans donnée personnelle).
+            "notif_url": f"{notify_url}{'&' if '?' in notify_url else '?'}ref={transaction_id}",
+            "lang": "fr",
+            "reference": (tenant_name or "Frais scolaires")[:30],
+        }
+        try:
+            response = httpx.post(
+                f"{self.BASE_URL}/{self._path}/v1/webpayment",
+                json=payload,
+                timeout=15.0,
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json",
+                         "Content-Type": "application/json"},
+            )
+        except httpx.HTTPError as e:
+            logger.error("Orange Money transport error for invoice %s: %s", invoice_id, type(e).__name__)
+            return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                                 gateway_ref=None, error="Opérateur injoignable : résultat inconnu.",
+                                 uncertain=True)
+        try:
+            data = response.json()
+            if not isinstance(data, dict):
+                raise ValueError("non-object response")
+        except ValueError:
+            logger.error("Orange Money unreadable response (HTTP %s)", response.status_code)
+            return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                                 gateway_ref=None, error="Réponse de l'opérateur illisible : résultat inconnu.",
+                                 uncertain=True)
+        if 200 <= response.status_code < 300:
+            if not (data.get("payment_url") and data.get("pay_token")):
+                logger.error("Orange Money accepted without payment_url or pay_token")
+                return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                                     gateway_ref=data.get("pay_token"),
+                                     error="Réponse de l'opérateur incomplète : résultat inconnu.",
+                                     uncertain=True)
+            return GatewayResult(success=True, payment_url=data["payment_url"], transaction_id=transaction_id,
+                                 gateway_ref=data["pay_token"])
+        logger.error("Orange Money refusal: HTTP %s", response.status_code)
+        return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
+                             gateway_ref=None,
+                             error=str(data.get("message") or data.get("description") or "Erreur Orange Money inconnue"),
+                             uncertain=response.status_code >= 500)
+
+    def check_transaction(self, order_id: str, amount: float, pay_token: str) -> GatewayCheck:
+        """Statut lu chez Orange pour (commande, montant attendu, pay_token).
+        COMPLETED porte le montant attendu : Orange l'a confirmé pour cette
+        commande. Devise : celle du paiement, vérifiée par l'appelant."""
+        if not pay_token:
+            raise GatewayUnavailable("pay_token inconnu")
+        try:
+            token = self._access_token()
+            response = httpx.post(
+                f"{self.BASE_URL}/{self._path}/v1/transactionstatus",
+                json={"order_id": order_id, "amount": int(amount), "pay_token": pay_token},
+                timeout=10.0,
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json",
+                         "Content-Type": "application/json"},
+            )
+            body = response.json()
+        except (OrangeMoneyAuthError, httpx.HTTPError, ValueError) as exc:
+            raise GatewayUnavailable(f"check failed: {type(exc).__name__}") from exc
+        if not isinstance(body, dict) or response.status_code >= 300:
+            raise GatewayUnavailable(f"unexpected check response (HTTP {response.status_code})")
+        state = str(body.get("status") or "").upper()
+        if state in self.SUCCESS_STATUSES:
+            return GatewayCheck("COMPLETED", float(amount), None)
+        if state in self.PENDING_STATUSES:
+            return GatewayCheck("PENDING", None, None)
+        if state in self.FAILED_STATUSES:
+            return GatewayCheck("FAILED", None, None)
+        raise GatewayUnavailable(f"unrecognized check answer (status={state[:20]})")
+
+    def verify_webhook(self, payload: dict, headers: dict) -> bool:
+        """La notification Orange n'est jamais crue : seul check_transaction()
+        décide. Toujours vrai, comme CinetPay sans clé secrète."""
+        return True
+
+
 # ─── Factory ──────────────────────────────────────────────────────────────────
 
 def get_gateway(method: str, tenant_settings: dict) -> Optional[PaymentGateway]:
@@ -489,9 +852,10 @@ def get_gateway(method: str, tenant_settings: dict) -> Optional[PaymentGateway]:
     if method_upper == "MOBILE_MONEY":
         # MOBILE_MONEY is a business method, not a provider.  A tenant can
         # explicitly select its provider; otherwise prefer CinetPay because it
-        # supports Guinea, then retain PayTech as a configured fallback.
+        # supports Guinea, then PayTech, then the direct Orange Money and Wave
+        # connections.
         preferred = str(tenant_settings.get("mobileMoneyGateway", "")).upper()
-        if preferred in ("CINETPAY", "PAYTECH"):
+        if preferred in ("CINETPAY", "PAYTECH", "WAVE", "ORANGE_MONEY"):
             return get_gateway(preferred, tenant_settings)
 
         if tenant_settings.get("cinetPayApiKey") and tenant_settings.get("cinetPaySiteId"):
@@ -504,6 +868,11 @@ def get_gateway(method: str, tenant_settings: dict) -> Optional[PaymentGateway]:
                 api_key=tenant_settings["paytechApiKey"],
                 secret_key=tenant_settings["paytechSecretKey"],
             )
+        # Connexions directes, si l'établissement n'a configuré qu'elles.
+        for direct in ("ORANGE_MONEY", "WAVE"):
+            gateway = get_gateway(direct, tenant_settings)
+            if gateway is not None:
+                return gateway
         logger.warning("No Mobile Money gateway configured for this tenant")
         return None
 
@@ -513,6 +882,33 @@ def get_gateway(method: str, tenant_settings: dict) -> Optional[PaymentGateway]:
         if api_key and secret_key:
             return PayTechGateway(api_key=api_key, secret_key=secret_key)
         logger.warning("PayTech credentials not configured for this tenant")
+        return None
+
+    if method_upper == "WAVE":
+        from app.core.config import settings
+        if not settings.WAVE_ENABLED:
+            logger.warning("Wave is disabled on this platform (WAVE_ENABLED=false)")
+            return None
+        api_key = tenant_settings.get("waveApiKey", "")
+        webhook_secret = tenant_settings.get("waveWebhookSecret", "")
+        if api_key and webhook_secret:
+            return WaveGateway(api_key=api_key, webhook_secret=webhook_secret)
+        logger.warning("Wave credentials not configured for this tenant")
+        return None
+
+    if method_upper == "ORANGE_MONEY":
+        client_id = tenant_settings.get("orangeMoneyClientId", "")
+        client_secret = tenant_settings.get("orangeMoneyClientSecret", "")
+        merchant_key = tenant_settings.get("orangeMoneyMerchantKey", "")
+        country = tenant_settings.get("orangeMoneyCountry", "")
+        if client_id and client_secret and merchant_key and country:
+            try:
+                return OrangeMoneyGateway(client_id=client_id, client_secret=client_secret,
+                                          merchant_key=merchant_key, country=country)
+            except ValueError as exc:
+                logger.warning("Orange Money misconfigured for this tenant: %s", exc)
+                return None
+        logger.warning("Orange Money credentials not configured for this tenant")
         return None
 
     return None

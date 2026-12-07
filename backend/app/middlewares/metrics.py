@@ -77,6 +77,8 @@ _BUSINESS_EVENTS = {
     ("POST", "/api/v1/payments/intent"): "payment_intent_created",
     ("POST", "/api/v1/parents/payments/webhook/cinetpay"): "payment_webhook_received",
     ("POST", "/api/v1/parents/payments/webhook/paytech"): "payment_webhook_received",
+    ("POST", "/api/v1/parents/payments/webhook/wave"): "payment_webhook_received",
+    ("POST", "/api/v1/parents/payments/webhook/orange-money"): "payment_webhook_received",
 }
 
 

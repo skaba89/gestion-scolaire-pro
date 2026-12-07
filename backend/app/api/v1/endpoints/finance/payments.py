@@ -28,7 +28,7 @@ from app.core.parent_scope import parent_student_filter
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_refs import ensure_refs_in_tenant
 from app.core.tenant_resolution import resolve_current_tenant_id
-from app.services.payment_gateways import CinetPayGateway, get_gateway
+from app.services.payment_gateways import get_gateway
 from app.utils.audit import log_audit
 from app.core.idempotency import get_idempotent_response_or_lock, new_idempotency_record
 from app.services.mobile_money_initiation import idempotency_key_from, initiate_mobile_money
@@ -1397,7 +1397,7 @@ def send_invoice_email(
 def create_payment_intent(
     request: Request,
     amount: float = Query(..., gt=0, le=10_000_000),
-    method: str = Query(..., description="MOBILE_MONEY, CINETPAY, PAYTECH"),
+    method: str = Query(..., description="MOBILE_MONEY, CINETPAY, PAYTECH, WAVE, ORANGE_MONEY"),
     invoice_id: Optional[UUID] = None,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("payments:write")),
@@ -1405,7 +1405,7 @@ def create_payment_intent(
     """Create a real online payment intent, confirmed later by a signed webhook.
 
     The invoice is deliberately not marked as paid here.  A PENDING payment is
-    persisted first so the CinetPay/PayTech webhook can reconcile it safely.
+    persisted first so the operator's webhook can reconcile it safely.
     """
     tenant_id = _get_tenant_id(request, current_user, db)
     if not invoice_id:
@@ -1414,7 +1414,7 @@ def create_payment_intent(
     require_invoice_in_scope(db, tenant_id, current_user, invoice_id)
 
     method_upper = method.upper()
-    if method_upper not in {"MOBILE_MONEY", "CINETPAY", "PAYTECH"}:
+    if method_upper not in {"MOBILE_MONEY", "CINETPAY", "PAYTECH", "WAVE", "ORANGE_MONEY"}:
         raise HTTPException(
             status_code=400,
             detail="Cette méthode ne peut pas être initiée en ligne",
@@ -1462,13 +1462,13 @@ def create_payment_intent(
             detail="Aucune passerelle Mobile Money n'est configurée pour cet établissement",
         )
 
-    gateway_name = "cinetpay" if isinstance(gateway, CinetPayGateway) else "paytech"
+    gateway_name = gateway.provider
     backend_url = settings.BACKEND_URL or str(request.base_url).rstrip("/")
     return_url = (
         f"{settings.FRONTEND_URL}/{invoice['tenant_slug']}/admin/finances"
         f"?payment=processing&invoice_id={invoice_id}"
     )
-    notify_url = f"{backend_url}/api/v1/parents/payments/webhook/{gateway_name}/"
+    notify_url = f"{backend_url}/api/v1/parents/payments/webhook/{gateway.webhook_path}/"
 
     # Réservation durable avant l'appel opérateur, une seule initiation active
     # par facture, issue incertaine conservée (P0 Mobile Money).
