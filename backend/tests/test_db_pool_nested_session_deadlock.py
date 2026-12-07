@@ -1,12 +1,15 @@
 """DB-POOL-DEADLOCK-01 — interblocage du pool sous charge (REC, 2026-12-07).
 
-Avant le correctif, get_db() ouvrait la transaction (et empruntait une
-connexion) dès la résolution des dépendances, puis get_current_user() en
-empruntait une seconde. Avec plus de requêtes simultanées que de connexions
-dans le pool, chaque requête tenait la première connexion « idle in
-transaction » en attendant la seconde : blocage jusqu'à pool_timeout puis 500
-(reproduit sur la REC : 25 utilisateurs, 30 connexions idle in transaction,
-46 % d'erreurs).
+Avant le correctif, chaque requête tenait sa connexion du pool principal
+(get_db) pendant que get_current_user() en demandait une seconde au MÊME pool,
+et cette attente s'exécutait dans la boucle d'événements (dépendance async) ;
+le middleware de quota faisait de même sur les POST de création. Avec plus de
+requêtes simultanées que de connexions : attente circulaire jusqu'à
+pool_timeout puis 500 (REC : 25 utilisateurs, 30 connexions idle in
+transaction ; 50 utilisateurs en charge mixte : 100 % d'erreurs).
+
+Correctif : pool d'authentification dédié (AuthSessionLocal), SQL
+d'authentification et de quota exécuté dans le pool de threads.
 
 PostgreSQL réel, rôle NOSUPERUSER NOBYPASSRLS, VRAI jeton JWT (aucune
 substitution de get_current_user) : la seconde session est bien ouverte.
@@ -36,7 +39,8 @@ from app.models.user_role import UserRole  # noqa: E402
 pytestmark = pytest.mark.skipif(engine.dialect.name != "postgresql", reason="pool et RLS : PostgreSQL")
 
 POOL_SIZE, MAX_OVERFLOW, POOL_TIMEOUT = 2, 0, 5
-CONCURRENT = 12  # six fois la capacité du pool
+AUTH_POOL_SIZE = 1
+CONCURRENT = 18  # neuf fois la capacité du pool principal
 
 
 def _school(label: str) -> dict:
@@ -70,7 +74,10 @@ def small_pool_runtime_role(monkeypatch):
         conn.execute(text(f'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO "{role}"'))
     small = create_engine(make_url(engine.url).set(username=role, password=password), pool_size=POOL_SIZE,
                           max_overflow=MAX_OVERFLOW, pool_timeout=POOL_TIMEOUT, pool_pre_ping=True)
+    auth = create_engine(make_url(engine.url).set(username=role, password=password), pool_size=AUTH_POOL_SIZE,
+                         max_overflow=0, pool_timeout=POOL_TIMEOUT, pool_pre_ping=True)
     monkeypatch.setattr(db_module, "SessionLocal", sessionmaker(bind=small, autoflush=False))
+    monkeypatch.setattr(db_module, "AuthSessionLocal", sessionmaker(bind=auth, autoflush=False))
     from app.api.v1.endpoints.academic import students
     if hasattr(students, "limiter"):
         monkeypatch.setattr(students.limiter, "enabled", False)
@@ -80,6 +87,7 @@ def small_pool_runtime_role(monkeypatch):
         yield small
     finally:
         small.dispose()
+        auth.dispose()
         with engine.begin() as conn:
             conn.execute(text(f'REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM "{role}"'))
             conn.execute(text(f'REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM "{role}"'))
@@ -104,16 +112,10 @@ def _concurrently(fn, n):
     return results
 
 
-def test_get_db_does_not_hold_a_connection_before_the_first_query():
-    gen = db_module.get_db()
-    db = next(gen)
-    try:
-        assert not db.in_transaction(), "get_db ne doit pas ouvrir la transaction d'avance"
-        # La première requête ouvre la transaction et le contexte RLS y est posé.
-        assert db.execute(text("SELECT current_setting('app.current_tenant_id', true)")).scalar() in ("", None)
-        assert db.in_transaction()
-    finally:
-        gen.close()
+def test_authentication_uses_its_own_pool():
+    assert db_module.AuthSessionLocal.kw["bind"] is db_module.auth_engine
+    assert db_module.auth_engine is not db_module.engine
+    assert db_module.auth_engine.pool.size() == db_module.settings.DATABASE_AUTH_POOL_SIZE
 
 
 def test_concurrent_authenticated_requests_beyond_pool_size_do_not_deadlock(small_pool_runtime_role):
@@ -121,16 +123,24 @@ def test_concurrent_authenticated_requests_beyond_pool_size_do_not_deadlock(smal
 
     def call(i):
         school = a if i % 2 == 0 else b
-        return school, client.get("/api/v1/students/?limit=50", headers=school["headers"])
+        kind = i % 3
+        if kind == 0:  # point d'entrée synchrone
+            return school, kind, client.get("/api/v1/students/?limit=50", headers=school["headers"])
+        if kind == 1:  # point d'entrée async + get_db
+            return school, kind, client.get("/api/v1/tenants/settings/", headers=school["headers"])
+        # POST de création : passe par QuotaMiddleware
+        return school, kind, client.post("/api/v1/students/", headers=school["headers"], json={
+            "first_name": "Concurrent", "last_name": f"Élève{i}", "registration_number": f"CC-{uuid.uuid4().hex[:8]}",
+            "date_of_birth": "2012-02-02", "gender": "MALE"})
 
     results = _concurrently(call, CONCURRENT)
-    codes = [r.status_code for (_, r), _ in results]
-    assert codes == [200] * CONCURRENT, codes
+    codes = [r.status_code for (_, _, r), _ in results]
+    assert all(c in (200, 201) for c in codes), codes
     # Aucune requête n'a attendu le délai du pool (signature de l'interblocage).
     assert max(elapsed for _, elapsed in results) < POOL_TIMEOUT, [round(e, 2) for _, e in results]
-    # Isolation RLS intacte avec le contexte posé paresseusement.
-    for (school, response), _ in results:
-        body = response.json()
-        items = body["items"] if isinstance(body, dict) else body
-        assert len(items) == 3
-        assert {s["tenant_id"] for s in items} == {school["tid"]}
+    # Isolation RLS intacte : chaque liste est limitée à son établissement.
+    for (school, kind, response), _ in results:
+        if kind == 0:
+            body = response.json()
+            items = body["items"] if isinstance(body, dict) else body
+            assert items and {s["tenant_id"] for s in items} == {school["tid"]}

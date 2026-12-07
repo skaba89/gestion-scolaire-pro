@@ -65,6 +65,25 @@ if settings.is_sqlite:
 # Create SessionLocal class
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# DB-POOL-DEADLOCK-01 (REC 2026-12-07) : pool dédié aux lectures
+# d'authentification (get_current_user, require_plan). Une requête tient sa
+# connexion du pool principal (get_db) pendant la résolution des
+# dépendances ; si l'authentification puisait dans le MÊME pool, au-delà de
+# pool_size + max_overflow requêtes simultanées toutes attendaient une seconde
+# connexion (attente circulaire, 30 s puis 500). Les connexions de ce pool ne
+# sont tenues que le temps d'une lecture et n'attendent jamais le pool
+# principal : aucune attente circulaire possible. Même URL, donc même rôle
+# runtime NOBYPASSRLS et même RLS.
+if settings.is_sqlite:
+    auth_engine = engine
+else:
+    auth_engine = create_engine(settings.DATABASE_URL_SYNC, **{
+        **_engine_kwargs,
+        "pool_size": settings.DATABASE_AUTH_POOL_SIZE,
+        "max_overflow": settings.DATABASE_AUTH_MAX_OVERFLOW,
+    })
+AuthSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=auth_engine)
+
 # Create Base class for models
 Base = declarative_base()
 
@@ -122,15 +141,10 @@ def get_db():
             # One SET LOCAL round-trip per transaction — the price of being
             # correct behind a transaction-mode pooler.
             #
-            # DB-POOL-DEADLOCK-01 (REC 2026-12-07) : ne pas ouvrir la
-            # transaction ici. Sinon la requête tient une connexion pendant
-            # toute la résolution des dépendances, alors que
-            # get_current_user() en emprunte une seconde : au-delà de
-            # pool_size + max_overflow requêtes simultanées par processus,
-            # toutes attendent la seconde connexion (blocage de 30 s puis
-            # 500). Le contexte est appliqué par le hook after_begin dès la
-            # première requête SQL de la session.
-            _set_rls_context(db, tenant_context.get(), begin=False)
+            # La connexion est empruntée ici, dans le pool de threads : un
+            # point d'entrée async n'attend donc jamais le pool dans la boucle
+            # d'événements (DB-POOL-DEADLOCK-01).
+            _set_rls_context(db, tenant_context.get())
         except Exception:
             # Fail-closed: never serve a request whose tenant context could
             # not be positioned (rule: no silent degradation).

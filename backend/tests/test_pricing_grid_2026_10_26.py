@@ -125,7 +125,8 @@ def _check_plan(tenant: SimpleNamespace, min_plan: str = "standard"):
     factory = MagicMock()
     factory.return_value.__enter__.return_value = session
     user = {"id": "u", "roles": ["TENANT_ADMIN"], "tenant_id": "t"}
-    with patch("app.core.database.SessionLocal", factory):
+    # require_plan lit sur le pool d'authentification (DB-POOL-DEADLOCK-01).
+    with patch("app.core.database.AuthSessionLocal", factory):
         return require_plan(min_plan)(current_user=user)
 
 
