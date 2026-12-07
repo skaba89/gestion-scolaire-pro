@@ -4,6 +4,7 @@ import jwt
 from fastapi import HTTPException
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
+from fastapi.concurrency import run_in_threadpool
 from app.core.cache import redis_client
 from app.core.config import settings
 from app.core.security import _evaluate_revocation, is_restricted_token
@@ -77,40 +78,11 @@ async def websocket_endpoint(
         await websocket.close(code=4001, reason="Token has been revoked")
         return
 
-    from app.core.cycle_scope import allowed_cycle_ids, needs_cycle_lookup
-    from app.core.database import SessionLocal, resolve_authenticated_user_row, switch_tenant_context
-    from app.models.user_role import UserRole
-
-    # SECURITY (restricted-DB-role auth fix, docs/POSTGRES_APP_ROLE.md):
-    # TenantMiddleware (BaseHTTPMiddleware) never runs for a WebSocket
-    # connection, so nothing positions app.current_tenant_id here the way
-    # it does for an HTTP request — this session's RLS context must be set
-    # explicitly. Previously this ran with whatever context happened to be
-    # left on the pooled connection from a prior request/connection (never
-    # reset at all), which under a role that actually enforces RLS
-    # (NOSUPERUSER NOBYPASSRLS) could make this lookup fail unpredictably
-    # depending on pool state. resolve_authenticated_user_row() positions
-    # it explicitly from token_tenant (this token's own tenant_id claim,
-    # signed and set at login from the DB - never client-suppliable) and
-    # falls back to "no tenant" only for a genuinely platform-level account
-    # (e.g. SUPER_ADMIN, tenant_id IS NULL) - see its docstring.
-    with SessionLocal() as db:
-        user_db = resolve_authenticated_user_row(db, token_sub, token_tenant)
-        if not user_db or not user_db.is_active:
-            await websocket.close(code=4001, reason="Account inactive")
-            return
-        db_roles = [role for (role,) in db.query(UserRole.role).filter(UserRole.user_id == user_db.id).all()]
-
-        # Périmètre par cycle (lot B2a) : cette socket relaie tous les
-        # événements du tenant sans filtre par cycle et n'est pas protégée
-        # par get_current_user. Un compte restreint à des cycles en est
-        # exclu tant que les événements ne sont pas filtrés (lots B2b+).
-        cycle_restricted = False
-        if user_db.tenant_id and needs_cycle_lookup(db_roles):
-            switch_tenant_context(db, str(user_db.tenant_id))
-            cycle_restricted = allowed_cycle_ids(
-                db, tenant_id=str(user_db.tenant_id), user={"id": str(user_db.id), "roles": db_roles}
-            ) is not None
+    identity = await run_in_threadpool(_load_socket_identity, token_sub, token_tenant)
+    if identity is None:
+        await websocket.close(code=4001, reason="Account inactive")
+        return
+    db_roles, cycle_restricted = identity
 
     # For SUPER_ADMIN, allow cross-tenant access via X-Tenant-ID logic.
     # db_roles (not the token's roles claim) so a revoked SUPER_ADMIN role
@@ -137,6 +109,49 @@ async def websocket_endpoint(
             await pubsub.aclose()
         except Exception as exc:
             logger.warning("WebSocket: Redis unsubscribe failed (tenant=%s): %s", tenant_id, exc)
+
+
+def _load_socket_identity(token_sub: str, token_tenant: str | None) -> tuple[list[str], bool] | None:
+    """Relit en base le compte d'une socket : None si absent ou inactif,
+    sinon (rôles en base, restriction par cycle).
+
+    DB-POOL-DEADLOCK-01 (suite, 2026-12-07) : ce bloc s'exécutait directement
+    dans le gestionnaire async ; l'attente d'une connexion du pool et chaque
+    requête SQL gelaient la boucle d'événements de tout le worker. Il tourne
+    désormais dans le pool de threads (run_in_threadpool), sur le pool
+    d'authentification dédié, comme get_current_user : il n'attend jamais le
+    pool principal. Même URL, donc même rôle runtime NOBYPASSRLS et même RLS.
+    """
+    from app.core.cycle_scope import allowed_cycle_ids, needs_cycle_lookup
+    from app.core.database import AuthSessionLocal, resolve_authenticated_user_row, switch_tenant_context
+    from app.models.user_role import UserRole
+
+    # SECURITY (restricted-DB-role auth fix, docs/POSTGRES_APP_ROLE.md):
+    # TenantMiddleware (BaseHTTPMiddleware) never runs for a WebSocket
+    # connection, so nothing positions app.current_tenant_id here the way
+    # it does for an HTTP request — this session's RLS context must be set
+    # explicitly. resolve_authenticated_user_row() positions it from
+    # token_tenant (this token's own tenant_id claim, signed and set at login
+    # from the DB - never client-suppliable) and falls back to "no tenant"
+    # only for a genuinely platform-level account (e.g. SUPER_ADMIN,
+    # tenant_id IS NULL) - see its docstring.
+    with AuthSessionLocal() as db:
+        user_db = resolve_authenticated_user_row(db, token_sub, token_tenant)
+        if not user_db or not user_db.is_active:
+            return None
+        db_roles = [role for (role,) in db.query(UserRole.role).filter(UserRole.user_id == user_db.id).all()]
+
+        # Périmètre par cycle (lot B2a) : cette socket relaie tous les
+        # événements du tenant sans filtre par cycle et n'est pas protégée
+        # par get_current_user. Un compte restreint à des cycles en est
+        # exclu tant que les événements ne sont pas filtrés (lots B2b+).
+        cycle_restricted = False
+        if user_db.tenant_id and needs_cycle_lookup(db_roles):
+            switch_tenant_context(db, str(user_db.tenant_id))
+            cycle_restricted = allowed_cycle_ids(
+                db, tenant_id=str(user_db.tenant_id), user={"id": str(user_db.id), "roles": db_roles}
+            ) is not None
+    return db_roles, cycle_restricted
 
 
 # Attente maximale d'un message Redis par itération : borne le coût d'une
