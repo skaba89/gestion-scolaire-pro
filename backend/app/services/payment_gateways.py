@@ -302,11 +302,17 @@ class PayTechGateway(PaymentGateway):
 
     API_URL = "https://paytech.sn/api/payment/request-payment"
 
-    def __init__(self, api_key: str, secret_key: str):
+    def __init__(self, api_key: str, secret_key: str, env: Optional[str] = None):
         if not api_key or not secret_key:
             raise ValueError("PayTech requires api_key and secret_key")
         self.api_key = api_key
         self.secret_key = secret_key
+        if env is None:
+            from app.core.config import settings
+            env = settings.PAYTECH_ENV
+        if env not in ("test", "prod"):
+            raise ValueError("PayTech env must be 'test' or 'prod'")
+        self.env = env
 
     def initiate(
         self,
@@ -336,7 +342,7 @@ class PayTechGateway(PaymentGateway):
             "command_name": invoice_number,
             "success_url": return_url,
             "ipn_url": notify_url,
-            "env": "prod",         # use "test" for sandbox
+            "env": self.env,       # PAYTECH_ENV : "test" (bac à sable) ou "prod"
         }
 
         try:

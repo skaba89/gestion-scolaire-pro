@@ -272,6 +272,11 @@ class Settings(BaseSettings):
     # treated as strict by decide_schema_status().
     SCHEMA_COMPAT_MODE: str = "ahead_compatible"
 
+    # Environnement PayTech envoyé à chaque initiation : "test" (bac à sable,
+    # aucun débit réel) par défaut ; "prod" uniquement quand l'encaissement
+    # réel est autorisé. Toute autre valeur fait refuser le démarrage.
+    PAYTECH_ENV: str = "test"
+
     ADMIN_DEFAULT_EMAIL: str = get_secret("ADMIN_DEFAULT_EMAIL", "admin@schoolflow.local")
     ADMIN_DEFAULT_PASSWORD: str = get_secret("ADMIN_DEFAULT_PASSWORD", "")
     BOOTSTRAP_SECRET: str = get_secret("BOOTSTRAP_SECRET", "")
@@ -435,6 +440,14 @@ class Settings(BaseSettings):
         if not 1 <= v <= 90:
             raise ValueError(f"{info.field_name} doit être compris entre 1 et 90.")
         return v
+
+    @field_validator("PAYTECH_ENV", mode="before")
+    @classmethod
+    def _validate_paytech_env(cls, v) -> str:
+        value = str(v or "").strip().lower()
+        if value not in ("test", "prod"):
+            raise ValueError("PAYTECH_ENV doit valoir « test » ou « prod ».")
+        return value
 
     @field_validator("WORKER_POLL_DELAY_SECONDS", mode="after")
     @classmethod
