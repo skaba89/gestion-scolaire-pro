@@ -1656,3 +1656,14 @@ La règle métier de l’auto-pointage reste à valider.
   depuis l'extérieur, bundle servi avec `initAsync` (plus de `initImmediate`), 7 conteneurs
   sains, aucune erreur dans les journaux hors l'avertissement passlib connu. Non vérifié dans un
   navigateur : l'affichage des 5 langues (couvert par la CI).
+
+- **2026-12-07 — P0 Mobile Money : réservation avant l'appel opérateur (plan approuvé le jour même).**
+  Les deux points d'initiation (`POST /payments/intent/`, `POST /parents/payments/create/`) passent
+  par `app/services/mobile_money_initiation.py` : réservation `payment_initiations` + paiement
+  `PENDING` validés avant l'appel HTTP, une seule initiation active par facture (index unique
+  partiel), clé d'idempotence, issue inconnue classée `UNCERTAIN` (504, aucune nouvelle initiation),
+  refus explicite `FAILED`. Migration additive `20261207_0001` (RLS ENABLE + FORCE). 25 tests sur
+  PostgreSQL 16 réel (20 initiations simultanées → 1 appel opérateur, y compris sous rôle
+  NOBYPASSRLS ; crash avant/après HTTP ; webhook rejoué et concurrent après délai dépassé). Aucun
+  opérateur réel activé : décision distincte (P0-E). Détail :
+  `docs/readiness/2026-12-26/P0-MOBILE-MONEY-IDEMPOTENCY-APPROVAL-PLAN.md`.
