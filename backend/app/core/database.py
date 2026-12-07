@@ -121,7 +121,16 @@ def get_db():
         try:
             # One SET LOCAL round-trip per transaction — the price of being
             # correct behind a transaction-mode pooler.
-            _set_rls_context(db, tenant_context.get())
+            #
+            # DB-POOL-DEADLOCK-01 (REC 2026-12-07) : ne pas ouvrir la
+            # transaction ici. Sinon la requête tient une connexion pendant
+            # toute la résolution des dépendances, alors que
+            # get_current_user() en emprunte une seconde : au-delà de
+            # pool_size + max_overflow requêtes simultanées par processus,
+            # toutes attendent la seconde connexion (blocage de 30 s puis
+            # 500). Le contexte est appliqué par le hook after_begin dès la
+            # première requête SQL de la session.
+            _set_rls_context(db, tenant_context.get(), begin=False)
         except Exception:
             # Fail-closed: never serve a request whose tenant context could
             # not be positioned (rule: no silent degradation).
@@ -224,7 +233,7 @@ def _resolve_tenant_context(db: Session, tenant_id: str) -> str:
     return normalized
 
 
-def _set_rls_context(db: Session, tenant_id: Optional[str]) -> None:
+def _set_rls_context(db: Session, tenant_id: Optional[str], *, begin: bool = True) -> None:
     """Set the tenant context of this SESSION (None = no tenant / platform).
 
     The value is stored in `db.info` and applied TRANSACTION-locally
@@ -252,9 +261,12 @@ def _set_rls_context(db: Session, tenant_id: Optional[str]) -> None:
     db.info[_RLS_TENANT_KEY] = value
     if db.in_transaction():
         db.execute(_SET_LOCAL_TENANT_SQL, {"tid": value})
-    else:
+    elif begin:
         # Begins the transaction: _reapply_rls_context_on_begin applies it.
         db.connection()
+    # begin=False (get_db) : aucune connexion empruntée ici ; la première
+    # requête SQL ouvre la transaction et _reapply_rls_context_on_begin y
+    # positionne ce contexte avant toute lecture ou écriture.
 
 
 @contextmanager

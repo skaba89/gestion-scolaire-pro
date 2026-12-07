@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordBearer
 import jwt
 from jwt.exceptions import InvalidTokenError as JWTError
@@ -445,184 +446,192 @@ async def get_current_user(
         user_id, token.get("jti"), token.get("tv", 0), token.get("sid")
     )
 
-    with SessionLocal() as db:
-        user_db = resolve_authenticated_user_row(db, user_id, token.get("tenant_id"))
-        if not user_db:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authenticated user not found",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+    # DB-POOL-DEADLOCK-01 (REC 2026-12-07) : cette dépendance est async ; une
+    # attente de connexion du pool exécutée ici gelait la boucle d'événements,
+    # empêchant les requêtes terminées de rendre leur connexion (fin de get_db
+    # planifiée sur cette boucle) : interblocage jusqu'au délai du pool.
+    # Le bloc SQL synchrone s'exécute donc dans le pool de threads.
+    def _load_user_from_db() -> dict:
+        with SessionLocal() as db:
+            user_db = resolve_authenticated_user_row(db, user_id, token.get("tenant_id"))
+            if not user_db:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Authenticated user not found",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
 
-        # SECURITY (institutional-readiness audit, 2026-09): a deactivated
-        # user's already-issued access token used to keep authenticating on
-        # every endpoint gated by get_current_user()/require_permission()
-        # until token expiry (ACCESS_TOKEN_EXPIRE_MINUTES, default 30) —
-        # is_active was only checked at /auth/login/ and /auth/refresh/, not
-        # here. A TENANT_ADMIN deactivating a compromised or terminated
-        # account (toggle_user_status, users.py) had zero immediate effect:
-        # the deactivated user could keep reading/writing tenant data for up
-        # to the full token lifetime with no way to cut it off short of a
-        # separate logout-all call the deactivation path never makes.
-        if not user_db.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Compte désactivé",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+            # SECURITY (institutional-readiness audit, 2026-09): a deactivated
+            # user's already-issued access token used to keep authenticating on
+            # every endpoint gated by get_current_user()/require_permission()
+            # until token expiry (ACCESS_TOKEN_EXPIRE_MINUTES, default 30) —
+            # is_active was only checked at /auth/login/ and /auth/refresh/, not
+            # here. A TENANT_ADMIN deactivating a compromised or terminated
+            # account (toggle_user_status, users.py) had zero immediate effect:
+            # the deactivated user could keep reading/writing tenant data for up
+            # to the full token lifetime with no way to cut it off short of a
+            # separate logout-all call the deactivation path never makes.
+            if not user_db.is_active:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Compte désactivé",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
 
-        db_roles = [
-            role
-            for (role,) in db.query(UserRole.role)
-            .filter(UserRole.user_id == user_db.id)
-            .all()
-        ]
+            db_roles = [
+                role
+                for (role,) in db.query(UserRole.role)
+                .filter(UserRole.user_id == user_db.id)
+                .all()
+            ]
 
-        # SECURITY (audit P0-2): the database is the single source of truth
-        # for a user's roles. Roles are NOT unioned with the token's own
-        # "roles" claim any more — that union let a role REVOKED in the DB
-        # keep granting access until the (attacker-uncontrollable but still
-        # lingering) token expired. The token's roles claim is issued from
-        # this very same user_roles table at login/refresh, so db_roles is
-        # always the authoritative, current set: a role added in the DB is
-        # already picked up here, and a role removed in the DB now takes
-        # effect immediately on the very next request.
-        roles = list(dict.fromkeys(db_roles))
+            # SECURITY (audit P0-2): the database is the single source of truth
+            # for a user's roles. Roles are NOT unioned with the token's own
+            # "roles" claim any more — that union let a role REVOKED in the DB
+            # keep granting access until the (attacker-uncontrollable but still
+            # lingering) token expired. The token's roles claim is issued from
+            # this very same user_roles table at login/refresh, so db_roles is
+            # always the authoritative, current set: a role added in the DB is
+            # already picked up here, and a role removed in the DB now takes
+            # effect immediately on the very next request.
+            roles = list(dict.fromkeys(db_roles))
 
-        # SECURITY (P0 — differentiated revocation policy): a PRIVILEGED account
-        # must never be admitted on an unverifiable revocation status. If the
-        # blacklist/logout-all checks could not reach Redis and this user holds
-        # a privileged role, refuse with a controlled 503 (retryable) instead of
-        # fail-open. Non-privileged accounts fall through (fail-open) so a Redis
-        # blip never causes a platform-wide outage. Gated by
-        # AUTH_PRIVILEGED_FAIL_CLOSED (strict in production, relaxed under DEBUG).
-        if (
-            not revocation_verified
-            and _privileged_fail_closed()
-            and any(r in PRIVILEGED_ROLES for r in roles)
-        ):
-            logger.error(
-                "Revocation status unverifiable (Redis down) for privileged user %s roles=%s "
-                "— refusing with 503 (fail-closed).", user_id, roles,
-            )
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Le contrôle de révocation du jeton est momentanément indisponible pour un compte privilégié. Réessayez plus tard.",
-                headers={"Retry-After": "5"},
-            )
+            # SECURITY (P0 — differentiated revocation policy): a PRIVILEGED account
+            # must never be admitted on an unverifiable revocation status. If the
+            # blacklist/logout-all checks could not reach Redis and this user holds
+            # a privileged role, refuse with a controlled 503 (retryable) instead of
+            # fail-open. Non-privileged accounts fall through (fail-open) so a Redis
+            # blip never causes a platform-wide outage. Gated by
+            # AUTH_PRIVILEGED_FAIL_CLOSED (strict in production, relaxed under DEBUG).
+            if (
+                not revocation_verified
+                and _privileged_fail_closed()
+                and any(r in PRIVILEGED_ROLES for r in roles)
+            ):
+                logger.error(
+                    "Revocation status unverifiable (Redis down) for privileged user %s roles=%s "
+                    "— refusing with 503 (fail-closed).", user_id, roles,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Le contrôle de révocation du jeton est momentanément indisponible pour un compte privilégié. Réessayez plus tard.",
+                    headers={"Retry-After": "5"},
+                )
 
-        resolved_tenant_id = str(user_db.tenant_id) if user_db.tenant_id else None
+            resolved_tenant_id = str(user_db.tenant_id) if user_db.tenant_id else None
 
-        # SUPER_ADMIN without a tenant: inject X-Tenant-ID header if present
-        if resolved_tenant_id is None and "SUPER_ADMIN" in roles:
-            header_tid = request.headers.get("X-Tenant-ID")
-            if header_tid:
-                # SECURITY: Validate the header is a proper UUID format
-                try:
-                    UUID(header_tid)
-                except ValueError:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail="Invalid X-Tenant-ID format: must be a valid UUID",
-                    )
-                # Verify the tenant exists in the database
+            # SUPER_ADMIN without a tenant: inject X-Tenant-ID header if present
+            if resolved_tenant_id is None and "SUPER_ADMIN" in roles:
+                header_tid = request.headers.get("X-Tenant-ID")
+                if header_tid:
+                    # SECURITY: Validate the header is a proper UUID format
+                    try:
+                        UUID(header_tid)
+                    except ValueError:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Invalid X-Tenant-ID format: must be a valid UUID",
+                        )
+                    # Verify the tenant exists in the database
+                    from app.models.tenant import Tenant
+                    tenant_obj = db.query(Tenant).filter(Tenant.id == header_tid).first()
+                    if not tenant_obj:
+                        # Tenant doesn't exist — don't block SUPER_ADMIN, just ignore the header
+                        logger.warning("X-Tenant-ID %s does not exist, ignoring for SUPER_ADMIN", header_tid)
+                    else:
+                        resolved_tenant_id = header_tid
+
+            # Resolve tenant name for AI branding (used by chat/audit endpoints)
+            tenant_name = None
+            if resolved_tenant_id:
                 from app.models.tenant import Tenant
-                tenant_obj = db.query(Tenant).filter(Tenant.id == header_tid).first()
-                if not tenant_obj:
-                    # Tenant doesn't exist — don't block SUPER_ADMIN, just ignore the header
-                    logger.warning("X-Tenant-ID %s does not exist, ignoring for SUPER_ADMIN", header_tid)
-                else:
-                    resolved_tenant_id = header_tid
+                tenant_obj = db.query(Tenant).filter(Tenant.id == resolved_tenant_id).first()
+                if tenant_obj:
+                    tenant_name = tenant_obj.name
+                    # SECURITY: a deactivated institution used to be blocked at
+                    # /auth/login/ only — its users' existing sessions kept
+                    # working (and refreshing) indefinitely. SUPER_ADMIN keeps
+                    # access to manage it.
+                    if not tenant_obj.is_active and "SUPER_ADMIN" not in roles:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail=TENANT_DEACTIVATED_DETAIL,
+                        )
+                    # Abonnement échu : lecture seule puis blocage. SUPER_ADMIN et
+                    # sessions d'impersonation (support plateforme) non concernés.
+                    if (
+                        settings.SUBSCRIPTION_ENFORCEMENT
+                        and "SUPER_ADMIN" not in roles
+                        and not token.get("impersonated_by")
+                    ):
+                        _enforce_subscription_access(request, tenant_obj)
 
-        # Resolve tenant name for AI branding (used by chat/audit endpoints)
-        tenant_name = None
-        if resolved_tenant_id:
-            from app.models.tenant import Tenant
-            tenant_obj = db.query(Tenant).filter(Tenant.id == resolved_tenant_id).first()
-            if tenant_obj:
-                tenant_name = tenant_obj.name
-                # SECURITY: a deactivated institution used to be blocked at
-                # /auth/login/ only — its users' existing sessions kept
-                # working (and refreshing) indefinitely. SUPER_ADMIN keeps
-                # access to manage it.
-                if not tenant_obj.is_active and "SUPER_ADMIN" not in roles:
-                    raise HTTPException(
-                        status_code=status.HTTP_403_FORBIDDEN,
-                        detail=TENANT_DEACTIVATED_DETAIL,
-                    )
-                # Abonnement échu : lecture seule puis blocage. SUPER_ADMIN et
-                # sessions d'impersonation (support plateforme) non concernés.
-                if (
-                    settings.SUBSCRIPTION_ENFORCEMENT
-                    and "SUPER_ADMIN" not in roles
-                    and not token.get("impersonated_by")
-                ):
-                    _enforce_subscription_access(request, tenant_obj)
+                    # A menu is presentation only. This shared authentication
+                    # boundary covers canonical HTTP routes and aliases alike.
+                    # Resolve the tenant from the database, never a caller's role
+                    # claim or an untrusted cycle/header supplied for another school.
+                    from app.core.education_paths import module_for_path
+                    module_id = module_for_path(request.url.path, settings.API_V1_STR)
+                    if module_id and tenant_obj.education_modules_configured is True:
+                        from app.core.database import switch_tenant_context
+                        from app.services.education_modules import require_enabled_module
+                        switch_tenant_context(db, resolved_tenant_id)
+                        require_enabled_module(db, tenant_obj, module_id)
 
-                # A menu is presentation only. This shared authentication
-                # boundary covers canonical HTTP routes and aliases alike.
-                # Resolve the tenant from the database, never a caller's role
-                # claim or an untrusted cycle/header supplied for another school.
-                from app.core.education_paths import module_for_path
-                module_id = module_for_path(request.url.path, settings.API_V1_STR)
-                if module_id and tenant_obj.education_modules_configured is True:
-                    from app.core.database import switch_tenant_context
-                    from app.services.education_modules import require_enabled_module
-                    switch_tenant_context(db, resolved_tenant_id)
-                    require_enabled_module(db, tenant_obj, module_id)
+            # Périmètre par cycle (lot B2a) : refus par défaut pour un compte du
+            # personnel restreint à des cycles. Opt-in : sans affectation, rien
+            # ne change. Le périmètre est relu en base à chaque requête (jamais
+            # depuis le jeton ni un en-tête), sous le contexte RLS du tenant.
+            cycle_ids = None
+            from app.core.cycle_scope import allowed_cycle_ids, needs_cycle_lookup
+            if resolved_tenant_id and needs_cycle_lookup(roles):
+                from app.core.database import switch_tenant_context
+                switch_tenant_context(db, resolved_tenant_id)
+                cycles = allowed_cycle_ids(
+                    db, tenant_id=resolved_tenant_id, user={"id": str(user_db.id), "roles": roles}
+                )
+                if cycles is not None:
+                    from app.core.cycle_routes import Policy, policy_for, resolve_route_template
+                    template = resolve_route_template(request)
+                    if policy_for(request.method, template) == Policy.DENY:
+                        # Aucune PII : identifiant d'utilisateur, gabarit de route, méthode.
+                        logger.warning(
+                            "CYCLE_SCOPE_DENIED user=%s method=%s route=%s",
+                            user_db.id, request.method, template or "<unresolved>",
+                        )
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail={
+                                "error_code": "CYCLE_SCOPE_DENIED",
+                                "message": (
+                                    "Votre compte est limité à certains cycles pédagogiques : "
+                                    "cette fonctionnalité n'est pas encore disponible pour votre périmètre."
+                                ),
+                            },
+                        )
+                    cycle_ids = sorted(cycles)
 
-        # Périmètre par cycle (lot B2a) : refus par défaut pour un compte du
-        # personnel restreint à des cycles. Opt-in : sans affectation, rien
-        # ne change. Le périmètre est relu en base à chaque requête (jamais
-        # depuis le jeton ni un en-tête), sous le contexte RLS du tenant.
-        cycle_ids = None
-        from app.core.cycle_scope import allowed_cycle_ids, needs_cycle_lookup
-        if resolved_tenant_id and needs_cycle_lookup(roles):
-            from app.core.database import switch_tenant_context
-            switch_tenant_context(db, resolved_tenant_id)
-            cycles = allowed_cycle_ids(
-                db, tenant_id=resolved_tenant_id, user={"id": str(user_db.id), "roles": roles}
-            )
-            if cycles is not None:
-                from app.core.cycle_routes import Policy, policy_for, resolve_route_template
-                template = resolve_route_template(request)
-                if policy_for(request.method, template) == Policy.DENY:
-                    # Aucune PII : identifiant d'utilisateur, gabarit de route, méthode.
-                    logger.warning(
-                        "CYCLE_SCOPE_DENIED user=%s method=%s route=%s",
-                        user_db.id, request.method, template or "<unresolved>",
-                    )
-                    raise HTTPException(
-                        status_code=status.HTTP_403_FORBIDDEN,
-                        detail={
-                            "error_code": "CYCLE_SCOPE_DENIED",
-                            "message": (
-                                "Votre compte est limité à certains cycles pédagogiques : "
-                                "cette fonctionnalité n'est pas encore disponible pour votre périmètre."
-                            ),
-                        },
-                    )
-                cycle_ids = sorted(cycles)
+            return {
+                "id": str(user_db.id),
+                "email": user_db.email,
+                "first_name": user_db.first_name,
+                "last_name": user_db.last_name,
+                "username": user_db.username,
+                "roles": roles,
+                "tenant_id": resolved_tenant_id,
+                "tenant_name": tenant_name,
+                "_token_version": token.get("tv", 0),
+                "_session_id": token.get("sid"),
+                "_own_tenant_id": str(user_db.tenant_id) if user_db.tenant_id else None,
+                # Whether the JWT revocation status was verified reliably this
+                # request. Consumed by require_permission() to fail-close
+                # SENSITIVE_PERMISSIONS operations regardless of the caller's role.
+                "_revocation_verified": revocation_verified,
+                # Cycles autorisés (liste triée d'identifiants) ou None = non restreint.
+                "_cycle_ids": cycle_ids,
+            }
 
-        return {
-            "id": str(user_db.id),
-            "email": user_db.email,
-            "first_name": user_db.first_name,
-            "last_name": user_db.last_name,
-            "username": user_db.username,
-            "roles": roles,
-            "tenant_id": resolved_tenant_id,
-            "tenant_name": tenant_name,
-            "_token_version": token.get("tv", 0),
-            "_session_id": token.get("sid"),
-            "_own_tenant_id": str(user_db.tenant_id) if user_db.tenant_id else None,
-            # Whether the JWT revocation status was verified reliably this
-            # request. Consumed by require_permission() to fail-close
-            # SENSITIVE_PERMISSIONS operations regardless of the caller's role.
-            "_revocation_verified": revocation_verified,
-            # Cycles autorisés (liste triée d'identifiants) ou None = non restreint.
-            "_cycle_ids": cycle_ids,
-        }
+    return await run_in_threadpool(_load_user_from_db)
 
 
 async def validate_token_version(user_id: str, token_version: int) -> None:
