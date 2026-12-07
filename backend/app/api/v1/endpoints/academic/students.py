@@ -14,6 +14,7 @@ from app.core.security import get_current_user, require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.core.cycle_scope import class_scope_clause, require_student_in_scope, scoped_class_ids
 from app.crud import student as crud_student
+from app.middlewares.quota import enforce_student_quota
 from app.schemas.student import Student, StudentCreate, StudentUpdate, StudentList
 from app.models.student import StudentStatus
 
@@ -573,6 +574,9 @@ def create_student(
             detail="Registration number already exists"
         )
 
+    # Quota revérifié sous verrou, dans la transaction de l'insertion : le
+    # contrôle du middleware seul laisse passer des créations simultanées.
+    enforce_student_quota(db, tenant_id)
     try:
         return crud_student.create_student(db, student, tenant_id)
     except IntegrityError as exc:

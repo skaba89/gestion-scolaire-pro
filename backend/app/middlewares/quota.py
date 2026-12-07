@@ -55,6 +55,66 @@ DEFAULT_QUOTAS: dict[str, int] = {
 }
 
 
+def tenant_quota_limit(db, tenant_id: str, quota_key: str) -> int | None:
+    """Limite applicable à un établissement ; ``None`` = offre illimitée.
+
+    Clé présente à None dans ``tenant.settings.quotas`` = illimité
+    (apply_quota_limits) ; clé absente = limite par défaut.
+    """
+    from app.models.tenant import Tenant as _Tenant  # noqa: PLC0415
+    from sqlalchemy import select as _sel  # noqa: PLC0415
+
+    default = DEFAULT_QUOTAS.get(quota_key, 99_999)
+    tenant = db.execute(_sel(_Tenant).where(_Tenant.id == tenant_id)).scalar_one_or_none()
+    if tenant is None or not isinstance(getattr(tenant, "settings", None), dict):
+        return default
+    quotas = tenant.settings.get("quotas", {}) or {}
+    if quota_key in quotas and quotas[quota_key] is None:
+        return None
+    return int(quotas.get(quota_key, default))
+
+
+def enforce_student_quota(db, tenant_id: str) -> None:
+    """Revérifie le quota d'élèves dans la transaction de création.
+
+    Le middleware compte dans sa propre session, avant l'insertion : des
+    créations simultanées passaient toutes son contrôle (REC 2026-12-07 :
+    1 024 élèves pour une limite de 1 000). Ici, un verrou transactionnel
+    PostgreSQL par établissement sérialise compte et insertion jusqu'au
+    commit ; le compte voit donc les créations déjà validées.
+
+    À appeler juste avant l'insertion, dans la session ``get_db`` (contexte
+    RLS posé). Lève ``QuotaExceededError`` (429) si la limite est atteinte.
+    Les erreurs de base de données ne sont pas masquées.
+    """
+    from sqlalchemy import func, select, text  # noqa: PLC0415
+    from app.core.exceptions import QuotaExceededError  # noqa: PLC0415
+    from app.models.student import Student  # noqa: PLC0415
+
+    quota_key = "max_students"
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+            {"lock_key": f"quota:{quota_key}:{tenant_id}"},
+        )
+    limit = tenant_quota_limit(db, tenant_id, quota_key)
+    if limit is None:
+        return
+    current = int(db.execute(
+        select(func.count()).select_from(Student).where(Student.tenant_id == tenant_id)
+    ).scalar() or 0)
+    if current >= limit:
+        logger.warning(
+            "Quota exceeded",
+            extra={"tenant_id": str(tenant_id), "quota_key": quota_key,
+                   "current": current, "limit": limit, "stage": "transaction"},
+        )
+        raise QuotaExceededError(
+            message=f"Tenant quota exceeded for {quota_key}: {current}/{limit}",
+            details={"quota_key": quota_key, "current": current, "limit": limit},
+        )
+
+
 class QuotaMiddleware(BaseHTTPMiddleware):
     """
     Enforce per-tenant resource quotas on POST (creation) requests.
@@ -125,24 +185,17 @@ class QuotaMiddleware(BaseHTTPMiddleware):
 
     def _check_quota_sync(self, tenant_id: str, quota_key: str) -> tuple[bool, int, int]:
         """Return ``(is_exceeded, current_count, limit)``."""
-        # Fetch tenant settings to get quota limits
         from app.core.database import SessionLocal as _SL
-        from app.models.tenant import Tenant as _Tenant
-        from sqlalchemy import select as _sel
 
         limit: int = DEFAULT_QUOTAS.get(quota_key, 99_999)
         unlimited = False
         try:
             with _SL() as _db:
-                _tenant = _db.execute(_sel(_Tenant).where(_Tenant.id == tenant_id)).scalar_one_or_none()
-                if _tenant and isinstance(getattr(_tenant, "settings", None), dict):
-                    _quotas = _tenant.settings.get("quotas", {})
-                    # Clé présente à None = offre illimitée (apply_quota_limits) ;
-                    # clé absente = limite par défaut.
-                    if quota_key in _quotas and _quotas[quota_key] is None:
-                        unlimited = True
-                    else:
-                        limit = int(_quotas.get(quota_key, DEFAULT_QUOTAS.get(quota_key, 99_999)))
+                tenant_limit = tenant_quota_limit(_db, tenant_id, quota_key)
+            if tenant_limit is None:
+                unlimited = True
+            else:
+                limit = tenant_limit
         except Exception:
             pass  # Fail open with default quotas
 
