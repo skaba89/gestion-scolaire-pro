@@ -12,7 +12,7 @@ sont indiquées. Les fichiers de preuve bruts sont conservés sur le VPS dans
 | Déploiement | `2de4de8a` le 2026-12-07 vers 07:20 UTC, accord du mainteneur, `deploy/vps/deploy.sh` |
 | Sauvegarde avant déploiement | `pg_dump` 144 tables + images `*:rollback-bde342e2` |
 | Vérifié après | `/api/health/ready` healthy `2de4de8a`, schéma `20261130_0002`, 7 conteneurs sains, correctif WhatsApp #649 présent dans les images |
-| Non déployé à ce jour | #698 (Mobile Money, migration `20261207_0001`), #699, #700 |
+| Non déployé à ce jour | #698 (Mobile Money, migration `20261207_0001`), #699, #700 (fusionnées sur `main` = `2c4af5b6`) |
 
 ## 2. REC isolée
 
@@ -85,7 +85,7 @@ palier.
 |---|---|---|---|
 | `2de4de8a` (production) | 0 % d'erreur, p95 236–513 ms | **7–100 % d'erreurs**, p95 30 s | **100 % d'erreurs** |
 | #699 seule (`d0e045c6`, sur `main`) | 0 %* | 0 %* | 0 %* sur les parcours synchrones ; **charge mixte async : 20 %** |
-| #700 (pool d'authentification dédié) | **0 %**, p95 274–676 ms, p99 ≤ 913 ms | **0 %**, p95 945–1563 ms, p99 ≤ 2,1 s | **0 %**, p95 1,8–3,7 s, p99 ≤ 8,8 s ; mixte async 0 %, p95 1,69 s |
+| #700 (pool d'authentification dédié, fusionnée) | **0 %**, p95 274–676 ms, p99 ≤ 913 ms | **0 %**, p95 945–1563 ms, p99 ≤ 2,1 s | **0 %**, p95 1,8–3,7 s, p99 ≤ 8,8 s ; mixte async 0 %, p95 1,69 s |
 
 \* Hors parcours admissions, faussé lors de cette campagne par le quota de 1 000 élèves
 (règle produit, réponse 429).
@@ -117,13 +117,14 @@ Le débit plafonne à environ 35–40 requêtes/s, limite CPU de la REC bridée.
 | `2de4de8a` | 6/6 (run 47769521124) |
 | `c47d35be` (#698) | 6/6 |
 | `18bd7a98` (#699) | 6/6 |
+| `2c4af5b6` (#700, `main` actuel) | 6/6 (run 47820822017) |
 
 Suites locales sur PostgreSQL 16 avec base neuve (branche #700) : 4630 réussis,
 1 ignoré. SQLite : 3211 réussis, 1420 ignorés.
 
 ## 8. Recalcul de maturité
 
-| Domaine | 04/12 | 07/12 (`main` = `18bd7a98`) | Si #700 fusionnée | Justification |
+| Domaine | 04/12 | 07/12 (`18bd7a98`, avant #700) | 07/12 (`main` = `2c4af5b6`, #700 fusionnée) | Justification |
 |---|---:|---:|---:|---|
 | Fonctionnalités et parcours | 16 | 17 | 17 | initiation Mobile Money fiable ; 67/69 E2E sur build de production restauré |
 | Sécurité, RBAC, MFA, RLS | 15 | 16 | 16 | P0 WhatsApp et isolation du webhook **déployés** ; P0 Mobile Money corrigé sur `main` (non déployé) ; RLS vérifiée après restauration |
@@ -134,7 +135,7 @@ Suites locales sur PostgreSQL 16 avec base neuve (branche #700) : 4630 réussis,
 | Documentation et institutionnel | 6 | 7 | 7 | preuves datées et reproductibles (ce document) |
 | **Total** | **68** | **75** | **77** | |
 
-Le score de 75 s'applique au **code de `main` qualifié sur REC**. La **production**
+Le score de 77 s'applique au **code de `main` (`2c4af5b6`) qualifié sur REC** ; l'image REC testée (`0d8c253c`) a un arbre identique au code de #700. La **production**
 (`2de4de8a`) n'en bénéficie pas encore : elle n'a ni #698 ni le correctif du pool, et
 cède dès 25 utilisateurs simultanés.
 
@@ -142,7 +143,7 @@ cède dès 25 utilisateurs simultanés.
 
 | Priorité | Risque |
 |---|---|
-| P1 | Production exposée à l'interblocage du pool tant que #700 n'est pas déployée |
+| P1 | Production exposée à l'interblocage du pool tant que `main` (`2c4af5b6`) n'est pas déployé |
 | P2 | `realtime.py` (WebSocket) : session synchrone dans un gestionnaire async |
 | P2 | 95 points d'entrée async utilisent la session synchrone (latence, boucle bloquée pendant les requêtes SQL) |
 | P2 | Budget de connexions en production d'environ 96/100 au pire cas avec #700 |
@@ -155,8 +156,8 @@ cède dès 25 utilisateurs simultanés.
 | Environnement | Décision |
 |---|---|
 | CI `main` | GO |
-| REC | GO pour la qualification fonctionnelle et la reprise ; GO performance jusqu'à 25 utilisateurs avec #700 |
+| REC | GO pour la qualification fonctionnelle et la reprise ; GO performance jusqu'à 25 utilisateurs avec `main` (#700) |
 | Production actuelle `2de4de8a` | NO-GO pour une démonstration à plus de 10 utilisateurs simultanés |
-| Production après déploiement de `main` + #700 | à décider par le mainteneur (migration additive `20261207_0001`, +16 connexions possibles) |
+| Production après déploiement de `main` (`2c4af5b6`) | à décider par le mainteneur (migration additive `20261207_0001`, +16 connexions possibles) |
 | Paiements Mobile Money réels | NO-GO (P0-E non réalisé) |
 | Déploiement national | NO-GO |
