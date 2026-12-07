@@ -31,6 +31,7 @@ from app.core.tenant_resolution import resolve_current_tenant_id
 from app.services.payment_gateways import CinetPayGateway, get_gateway
 from app.utils.audit import log_audit
 from app.core.idempotency import get_idempotent_response_or_lock, new_idempotency_record
+from app.services.mobile_money_initiation import idempotency_key_from, initiate_mobile_money
 
 limiter = Limiter(key_func=get_client_ip)
 from app.crud import payment as crud_payment
@@ -1469,74 +1470,48 @@ def create_payment_intent(
     )
     notify_url = f"{backend_url}/api/v1/parents/payments/webhook/{gateway_name}/"
 
-    result = gateway.initiate(
-        amount=amount,
+    # Réservation durable avant l'appel opérateur, une seule initiation active
+    # par facture, issue incertaine conservée (P0 Mobile Money).
+    outcome = initiate_mobile_money(
+        db, gateway=gateway, provider=gateway_name, tenant_id=str(tenant_id),
+        user_id=current_user.get("id"), invoice_id=str(invoice_id),
+        student_id=str(invoice["student_id"]), amount=amount,
         currency=str(invoice["currency"] or "GNF"),
-        invoice_id=str(invoice_id),
-        invoice_number=str(invoice["invoice_number"] or invoice_id),
-        student_name=f"{invoice['first_name'] or ''} {invoice['last_name'] or ''}".strip(),
-        tenant_name=str(invoice["tenant_name"] or ""),
-        return_url=return_url,
-        notify_url=notify_url,
+        idempotency_key=idempotency_key_from(request),
+        gateway_kwargs={
+            "invoice_number": str(invoice["invoice_number"] or invoice_id),
+            "student_name": f"{invoice['first_name'] or ''} {invoice['last_name'] or ''}".strip(),
+            "tenant_name": str(invoice["tenant_name"] or ""),
+            "return_url": return_url,
+            "notify_url": notify_url,
+        },
     )
-    if not result.success or not result.payment_url:
-        raise HTTPException(
-            status_code=502,
-            detail=result.error or "La passerelle de paiement est indisponible",
-        )
-
-    payment_id = str(_uuid.uuid4())
-    try:
-        db.execute(text("""
-            INSERT INTO payments
-                (id, tenant_id, student_id, invoice_id, amount, currency,
-                 payment_date, payment_method, status, reference,
-                 transaction_id, notes, created_at, updated_at)
-            VALUES
-                (:id, :tenant_id, :student_id, :invoice_id, :amount, :currency,
-                 CURRENT_DATE, 'MOBILE_MONEY', 'PENDING', :reference,
-                 :gateway_ref, :notes, NOW(), NOW())
-        """), {
-            "id": payment_id,
-            "tenant_id": tenant_id,
-            "student_id": str(invoice["student_id"]),
-            "invoice_id": str(invoice_id),
-            "amount": amount,
-            "currency": str(invoice["currency"] or "GNF"),
-            "reference": result.transaction_id,
-            "gateway_ref": result.gateway_ref,
-            "notes": f"Passerelle {gateway_name}",
-        })
+    initiation = outcome.initiation
+    if not outcome.replayed:
         log_audit(
             db,
             user_id=current_user.get("id"),
             tenant_id=tenant_id,
             action="INITIATE_PAYMENT",
             resource_type="PAYMENT",
-            resource_id=payment_id,
+            resource_id=str(initiation.payment_id),
             details={
                 "invoice_id": str(invoice_id),
                 "method": "MOBILE_MONEY",
                 "gateway": gateway_name,
-                "reference": result.transaction_id,
+                "reference": initiation.transaction_id,
                 "amount": amount,
             },
         )
         db.commit()
-    except Exception as exc:
-        db.rollback()
-        logger.error("Unable to persist payment intent: %s", exc, exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail="Impossible d'enregistrer l'intention de paiement",
-        ) from exc
 
     return {
         "status": "pending",
         "method": "MOBILE_MONEY",
         "gateway": gateway_name.upper(),
         "amount": amount,
-        "transaction_reference": result.transaction_id,
-        "payment_url": result.payment_url,
+        "transaction_reference": initiation.transaction_id,
+        "payment_url": initiation.payment_url,
+        "replayed": outcome.replayed,
         "message": "Paiement initié. La facture sera mise à jour après confirmation de l'opérateur.",
     }

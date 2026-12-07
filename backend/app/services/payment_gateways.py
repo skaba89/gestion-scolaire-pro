@@ -38,6 +38,17 @@ class GatewayResult:
     transaction_id: str        # our internal reference (PAY-XXXXXX)
     gateway_ref: Optional[str] # gateway's own reference token
     error: Optional[str] = None
+    # True quand l'issue est inconnue (délai dépassé, coupure réseau, réponse
+    # illisible) : l'opérateur a peut-être accepté la demande. L'appelant ne
+    # doit ni la classer en échec ni permettre une nouvelle initiation
+    # (P0 Mobile Money, état UNCERTAIN).
+    uncertain: bool = False
+
+
+def new_transaction_id(provider: str) -> str:
+    """Référence interne émise AVANT l'appel à l'opérateur (≤ 40 caractères)."""
+    prefix = {"cinetpay": "CP", "paytech": "PT"}[provider]
+    return f"{prefix}-{secrets.token_hex(8).upper()}"
 
 
 class GatewayUnavailable(Exception):
@@ -74,7 +85,10 @@ class PaymentGateway(ABC):
         notify_url: str,
         customer_phone: Optional[str] = None,
         customer_email: Optional[str] = None,
+        transaction_id: Optional[str] = None,
     ) -> GatewayResult:
+        """`transaction_id` : référence déjà réservée en base ; à défaut, une
+        nouvelle référence est générée (usage hors flux d'initiation)."""
         ...
 
     @abstractmethod
@@ -116,6 +130,7 @@ class CinetPayGateway(PaymentGateway):
         notify_url: str,
         customer_phone: Optional[str] = None,
         customer_email: Optional[str] = None,
+        transaction_id: Optional[str] = None,
     ) -> GatewayResult:
         if amount != int(amount):
             # Arrondir débiterait un autre montant que le paiement attendu.
@@ -124,7 +139,7 @@ class CinetPayGateway(PaymentGateway):
         # CinetPay requires integer amounts
         amount_int = int(round(amount))
         # transaction_id must be unique and max 40 chars
-        transaction_id = f"CP-{secrets.token_hex(8).upper()}"
+        transaction_id = transaction_id or new_transaction_id("cinetpay")
 
         payload = {
             "apikey": self.api_key,
@@ -151,29 +166,6 @@ class CinetPayGateway(PaymentGateway):
                 timeout=15.0,
                 headers={"Content-Type": "application/json"},
             )
-            data = response.json()
-            logger.info("CinetPay initiate response: code=%s", data.get("code"))
-
-            # CinetPay returns code "201" on success
-            if str(data.get("code")) == "201":
-                payment_url = data["data"].get("payment_url")
-                gateway_ref = data["data"].get("payment_token")
-                return GatewayResult(
-                    success=True,
-                    payment_url=payment_url,
-                    transaction_id=transaction_id,
-                    gateway_ref=gateway_ref,
-                )
-            else:
-                error_msg = data.get("message", "Erreur CinetPay inconnue")
-                logger.error("CinetPay error: %s", data)
-                return GatewayResult(
-                    success=False,
-                    payment_url=None,
-                    transaction_id=transaction_id,
-                    gateway_ref=None,
-                    error=error_msg,
-                )
         except httpx.TimeoutException:
             logger.error("CinetPay timeout for invoice %s", invoice_id)
             return GatewayResult(
@@ -181,17 +173,66 @@ class CinetPayGateway(PaymentGateway):
                 payment_url=None,
                 transaction_id=transaction_id,
                 gateway_ref=None,
-                error="Délai d'attente dépassé. Réessayez.",
+                error="Délai d'attente dépassé : résultat de l'opérateur inconnu.",
+                uncertain=True,
             )
-        except Exception as e:
-            logger.error("CinetPay exception: %s", e, exc_info=True)
+        except httpx.HTTPError as e:
+            # Requête peut-être partie : l'issue est inconnue.
+            logger.error("CinetPay transport error for invoice %s: %s", invoice_id, type(e).__name__)
             return GatewayResult(
                 success=False,
                 payment_url=None,
                 transaction_id=transaction_id,
                 gateway_ref=None,
-                error=str(e),
+                error="Opérateur injoignable : résultat inconnu.",
+                uncertain=True,
             )
+        try:
+            data = response.json()
+            if not isinstance(data, dict):
+                raise ValueError("non-object response")
+        except ValueError:
+            logger.error("CinetPay unreadable response (HTTP %s)", response.status_code)
+            return GatewayResult(
+                success=False,
+                payment_url=None,
+                transaction_id=transaction_id,
+                gateway_ref=None,
+                error="Réponse de l'opérateur illisible : résultat inconnu.",
+                uncertain=True,
+            )
+        logger.info("CinetPay initiate response: code=%s", data.get("code"))
+        if str(data.get("code")) == "201":
+            # Demande acceptée par CinetPay : sans lien de paiement exploitable,
+            # l'issue reste inconnue (jamais un échec).
+            body = data.get("data") if isinstance(data.get("data"), dict) else {}
+            payment_url = body.get("payment_url")
+            if not payment_url:
+                logger.error("CinetPay accepted without payment_url")
+                return GatewayResult(
+                    success=False,
+                    payment_url=None,
+                    transaction_id=transaction_id,
+                    gateway_ref=body.get("payment_token"),
+                    error="Réponse de l'opérateur incomplète : résultat inconnu.",
+                    uncertain=True,
+                )
+            return GatewayResult(
+                success=True,
+                payment_url=payment_url,
+                transaction_id=transaction_id,
+                gateway_ref=body.get("payment_token"),
+            )
+        # Corps complet non journalisé (peut contenir des données du payeur).
+        logger.error("CinetPay refusal: code=%s HTTP %s", data.get("code"), response.status_code)
+        return GatewayResult(
+            success=False,
+            payment_url=None,
+            transaction_id=transaction_id,
+            gateway_ref=None,
+            error=str(data.get("message") or "Erreur CinetPay inconnue"),
+            uncertain=response.status_code >= 500,
+        )
 
     # Champs signés par l'en-tête x-token, dans l'ordre de la documentation
     # CinetPay (checkout/hmac).
@@ -280,12 +321,13 @@ class PayTechGateway(PaymentGateway):
         notify_url: str,
         customer_phone: Optional[str] = None,
         customer_email: Optional[str] = None,
+        transaction_id: Optional[str] = None,
     ) -> GatewayResult:
         if amount != int(amount):
             # Arrondir débiterait un autre montant que le paiement attendu.
             return GatewayResult(success=False, payment_url=None, transaction_id="",
                                  gateway_ref=None, error=FRACTIONAL_AMOUNT_ERROR)
-        transaction_id = f"PT-{secrets.token_hex(8).upper()}"
+        transaction_id = transaction_id or new_transaction_id("paytech")
         payload = {
             "item_name": f"Frais scolaires — {tenant_name}",
             "item_price": int(round(amount)),
@@ -309,34 +351,49 @@ class PayTechGateway(PaymentGateway):
                     "Content-Type": "application/json",
                 },
             )
-            data = response.json()
-            if data.get("success") == 1:
-                redirect = f"https://paytech.sn/payment/checkout/{data.get('token')}"
-                return GatewayResult(
-                    success=True,
-                    payment_url=redirect,
-                    transaction_id=transaction_id,
-                    gateway_ref=data.get("token"),
-                )
-            else:
-                error_msg = str(data.get("errors", "Erreur PayTech inconnue"))
-                logger.error("PayTech error: %s", data)
-                return GatewayResult(
-                    success=False,
-                    payment_url=None,
-                    transaction_id=transaction_id,
-                    gateway_ref=None,
-                    error=error_msg,
-                )
-        except Exception as e:
-            logger.error("PayTech exception: %s", e, exc_info=True)
+        except httpx.HTTPError as e:
+            logger.error("PayTech transport error for invoice %s: %s", invoice_id, type(e).__name__)
             return GatewayResult(
                 success=False,
                 payment_url=None,
                 transaction_id=transaction_id,
                 gateway_ref=None,
-                error=str(e),
+                error="Opérateur injoignable : résultat inconnu.",
+                uncertain=True,
             )
+        try:
+            data = response.json()
+            if not isinstance(data, dict):
+                raise ValueError("non-object response")
+        except ValueError:
+            logger.error("PayTech unreadable response (HTTP %s)", response.status_code)
+            return GatewayResult(
+                success=False,
+                payment_url=None,
+                transaction_id=transaction_id,
+                gateway_ref=None,
+                error="Réponse de l'opérateur illisible : résultat inconnu.",
+                uncertain=True,
+            )
+        if data.get("success") == 1 and data.get("token"):
+            redirect = f"https://paytech.sn/payment/checkout/{data.get('token')}"
+            return GatewayResult(
+                success=True,
+                payment_url=redirect,
+                transaction_id=transaction_id,
+                gateway_ref=data.get("token"),
+            )
+        error_msg = str(data.get("errors", "Erreur PayTech inconnue"))
+        logger.error("PayTech refusal: HTTP %s", response.status_code)
+        return GatewayResult(
+            success=False,
+            payment_url=None,
+            transaction_id=transaction_id,
+            gateway_ref=None,
+            error=error_msg,
+            # success=1 sans jeton, ou erreur serveur : la demande a pu être créée.
+            uncertain=response.status_code >= 500 or data.get("success") == 1,
+        )
 
     # Vérification IPN (F5) — documentation PayTech (docs.intech.sn, section
     # « Vérification IPN », lue le 2026-11-10) : chaque notification porte

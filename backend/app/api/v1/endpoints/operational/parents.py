@@ -32,6 +32,7 @@ from app.models.base import GUID
 from app.services import appointments as appointments_svc
 from app.services.payment_gateways import CinetPayGateway, GatewayUnavailable, PayTechGateway, get_gateway
 from app.services.notifications import EmailSender
+from app.services.mobile_money_initiation import idempotency_key_from, initiate_mobile_money
 from app.models import ParentStudent as ParentStudentModel, User, UserRole
 from app.models.payment_webhook_event import PaymentWebhookEvent
 
@@ -891,67 +892,39 @@ def create_parent_payment(
         notify_url = f"{backend_url}/api/v1/parents/payments/webhook/{gateway_name}/"
 
         invoice_number = body.invoiceNumber or str(inv["invoice_number"] or body.invoice_id)
-        result = gateway.initiate(
-            amount=body.amount,
+        # Réservation durable avant l'appel opérateur (P0 Mobile Money) : une
+        # seule initiation active par facture, issue incertaine conservée.
+        outcome = initiate_mobile_money(
+            db, gateway=gateway, provider=gateway_name, tenant_id=tenant_id, user_id=user_id,
+            invoice_id=str(inv["id"]), student_id=str(inv["student_id"]), amount=body.amount,
             currency=str(inv["currency"] or tenant_settings.get("currency", "GNF")),
-            invoice_id=body.invoice_id,
-            invoice_number=invoice_number,
-            student_name=body.studentName or "",
-            tenant_name=body.tenantName or "",
-            return_url=return_url,
-            notify_url=notify_url,
-            customer_phone=body.customerPhone,
-            customer_email=body.customerEmail,
+            idempotency_key=idempotency_key_from(request),
+            gateway_kwargs={
+                "invoice_number": invoice_number,
+                "student_name": body.studentName or "",
+                "tenant_name": body.tenantName or "",
+                "return_url": return_url,
+                "notify_url": notify_url,
+                "customer_phone": body.customerPhone,
+                "customer_email": body.customerEmail,
+            },
         )
-
-        if not result.success:
-            raise HTTPException(status_code=502, detail=result.error or "Erreur passerelle de paiement")
-
-        # Create a PENDING payment record so we can match the webhook
-        try:
-            payment_id = db.execute(text("""
-                INSERT INTO payments
-                    (id, tenant_id, student_id, invoice_id, amount, currency,
-                     payment_method, reference, transaction_id, notes, status,
-                     payment_date, created_at, updated_at)
-                VALUES
-                    (:id, :tenant_id, :student_id, :invoice_id, :amount, :currency,
-                     'MOBILE_MONEY', :reference, :gateway_ref, :notes, 'PENDING',
-                     CURRENT_DATE, NOW(), NOW())
-                RETURNING id
-            """), {
-                "id": str(uuid.uuid4()),
-                "tenant_id": tenant_id,
-                "student_id": str(inv["student_id"]),
-                "invoice_id": body.invoice_id,
-                "amount": body.amount,
-                "currency": str(inv["currency"] or "GNF"),
-                "reference": result.transaction_id,
-                "gateway_ref": result.gateway_ref,
-                "notes": f"Passerelle {gateway_name}",
-            }).scalar()
+        initiation = outcome.initiation
+        if not outcome.replayed:
             log_audit(db, user_id=user_id, tenant_id=tenant_id,
                       action="INITIATE_PAYMENT", resource_type="PAYMENT",
-                      resource_id=str(payment_id),
+                      resource_id=str(initiation.payment_id),
                       details={"invoice_id": body.invoice_id, "method": method_upper,
-                               "reference": result.transaction_id, "amount": body.amount})
+                               "reference": initiation.transaction_id, "amount": body.amount})
             db.commit()
-        except Exception as e:
-            db.rollback()
-            logger.error("Failed to create pending payment record: %s", e, exc_info=True)
-            # Sans ligne PENDING, la notification du fournisseur ne pourrait
-            # jamais être rapprochée : le parent paierait sans que la facture
-            # soit créditée. On n'envoie donc pas vers la page de paiement.
-            raise HTTPException(status_code=502, detail=(
-                "Le paiement n'a pas pu être préparé. Aucun montant n'a été débité ; réessayez."
-            ))
 
         return {
-            "url": result.payment_url,
+            "url": initiation.payment_url,
             "status": "pending",
-            "reference": result.transaction_id,
-            "gateway_ref": result.gateway_ref,
+            "reference": initiation.transaction_id,
+            "gateway_ref": initiation.gateway_ref,
             "method": method_upper,
+            "replayed": outcome.replayed,
         }
 
     # ── Direct payment (CASH / BANK_TRANSFER) ────────────────────────────────

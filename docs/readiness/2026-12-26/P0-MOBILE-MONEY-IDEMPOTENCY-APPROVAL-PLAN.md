@@ -1,6 +1,10 @@
 # P0 Mobile Money — décision d'architecture avant implémentation
 
-**Statut : PLAN, NON APPROUVÉ. Aucun changement de code financier autorisé par cette PR.**
+**Statut : PLAN APPROUVÉ le 2026-12-07 par le mainteneur ; phases P0-A à P0-D implémentées dans la
+PR `fix/mobile-money-reservation-idempotence` (voir « Implémentation » en fin de document). L'activation
+d'un opérateur réel reste une décision distincte (P0-E).**
+
+*Statut d'origine (5 décembre 2026) : plan non approuvé, aucun changement de code financier autorisé.*
 
 ## État vérifié au 5 décembre 2026
 
@@ -35,14 +39,40 @@
 
 | Élément | Attendu | État actuel |
 |---|---|---|
-| Endpoint et modèle cartographiés | Preuve de code | À vérifier |
-| Réservation atomique avant HTTP | Test PostgreSQL de concurrence | BLOCKED |
-| Timeout classé UNCERTAIN | Test crash/timeout | BLOCKED |
-| Reconciliation provider | Tests de vérification | BLOCKED |
-| Sandbox fail-closed | Test egress | BLOCKED |
-| Rollback et migration revus | Approbation humaine | BLOCKED |
+| Endpoint et modèle cartographiés | Preuve de code | FAIT : `POST /payments/intent/` et `POST /parents/payments/create/` passent tous deux par `services/mobile_money_initiation.py` |
+| Réservation atomique avant HTTP | Test PostgreSQL de concurrence | FAIT : 20 initiations simultanées → 1 appel opérateur, 1 réservation, 1 paiement (y compris sous rôle NOBYPASSRLS) |
+| Timeout classé UNCERTAIN | Test crash/timeout | FAIT : délai dépassé, coupure, réponse illisible → UNCERTAIN ; crash avant/après HTTP → RESERVED puis UNCERTAIN, jamais de second appel |
+| Reconciliation provider | Tests de vérification | FAIT pour le flux existant : le paiement PENDING réservé avant l'appel est crédité une seule fois par webhook signé rejoué ou concurrent |
+| Sandbox fail-closed | Test egress | PARTIEL : la REC n'a aucun accès Internet (preuve REC 2026-12-07) ; `PayTechGateway` garde `"env": "prod"` en dur (à traiter avant toute démo PayTech) |
+| Rollback et migration revus | Approbation humaine | À REVOIR en PR : migration additive `20261207_0001`, `downgrade` volontairement vide |
 
-**Décision : NO_GO pour paiements Mobile Money réels.**
+**Décision : NO_GO pour paiements Mobile Money réels** tant que P0-E (revue, CI six jobs sur le
+SHA candidat, recette opérateur en sandbox) n'est pas validé.
 
 Ce document est un plan soumis à **validation humaine explicite** conformément à `CLAUDE.md`.
 La fusion de cette documentation n'autorise ni migration, ni modification du flux financier.
+
+## Implémentation (2026-12-07)
+
+- **Table `payment_initiations`** (migration additive `20261207_0001`, RLS ENABLE + FORCE) : statut
+  `RESERVED → INITIATED | UNCERTAIN | FAILED`, puis `EXPIRED` ; index unique partiel
+  `ux_payment_initiations_active_invoice` (une initiation active par facture, tout opérateur
+  confondu) et `ux_payment_initiations_idempotency_key` (clé `Idempotency-Key` ou
+  `X-Idempotency-Key`, par établissement).
+- **Transaction 1** (verrou de la facture) : réservation + paiement `PENDING` portant la référence
+  `CP-`/`PT-` émise par le serveur, validés **avant** l'appel HTTP. Aucun verrou tenu pendant l'appel.
+- **Appel opérateur** avec cette référence (`initiate(transaction_id=...)`). `GatewayResult.uncertain`
+  distingue l'issue inconnue (délai, coupure, réponse illisible, HTTP 5xx, acceptation sans lien) du
+  refus explicite.
+- **Transaction 2** : `INITIATED` (lien de paiement conservé et rejoué à l'identique), `UNCERTAIN`
+  (paiement laissé `PENDING`, réponse 504, aucune nouvelle initiation) ou `FAILED` (paiement `FAILED`,
+  nouvelle tentative permise).
+- **Bail et expiration** : une réservation sans issue après 60 s devient `UNCERTAIN` ; une initiation
+  `INITIATED`/`UNCERTAIN` expire après 30 min. Le paiement `PENDING` est conservé : une confirmation
+  tardive est rapprochée et le contrôle de dépassement de `_confirm_gateway_payment` empêche tout
+  double crédit (testé : deux pages payées → une seule créditée).
+- **Erreurs** : 409 (initiation déjà active, clé réutilisée avec un autre contenu, demande close),
+  502 (refus explicite), 504 (issue inconnue). Détail texte, état dans `X-Payment-Initiation-Status`.
+
+Tests : `backend/tests/test_mobile_money_initiation.py` (25 tests, PostgreSQL 16 réel, opérateur
+simulé, aucun appel réseau sortant).

@@ -52,6 +52,7 @@ from app.models.saas import (
 from app.models.job import Job
 from app.models.payment_webhook_event import PaymentWebhookEvent
 from app.models.payment_reference_counter import PaymentReferenceCounter
+from app.models.payment_initiation import PaymentInitiation
 from app.models.notification_preference import NotificationPreference
 from app.models.kiosk_device import KioskDevice
 from app.models.notification_event import NotificationEvent
