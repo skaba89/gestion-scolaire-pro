@@ -1,7 +1,7 @@
 """Tests de `require_plan` (app/core/security.py) : comportement fail-closed.
 
-Choix d'implémentation : `SessionLocal` est remplacé (monkeypatch de
-`app.core.database.SessionLocal`, résolu localement dans `_check` à chaque
+Choix d'implémentation : `AuthSessionLocal` est remplacé (monkeypatch de
+`app.core.database.AuthSessionLocal`, résolu localement dans `_check` à chaque
 appel) par une fausse session. C'est plus robuste que la base SQLite de test :
 les erreurs base (OperationalError, erreur au `.query()`) et les exceptions
 inattendues ne sont pas reproductibles proprement avec une vraie base, et on
@@ -90,7 +90,8 @@ def patch_session(monkeypatch):
                 raise factory_error
             return _FakeSession(result=tenant, query_error=query_error)
 
-        monkeypatch.setattr(db_module, "SessionLocal", _factory)
+        # require_plan lit sur le pool d'authentification (DB-POOL-DEADLOCK-01).
+        monkeypatch.setattr(db_module, "AuthSessionLocal", _factory)
         return calls
 
     return _install
@@ -181,7 +182,7 @@ class TestBypassAndNoTenant:
         calls = patch_session(factory_error=OperationalError("SELECT 1", {}, Exception("down")))
         user = _user(roles=("SUPER_ADMIN",), tenant_id=None)
         assert _call("enterprise", user) is user
-        assert calls == [], "SessionLocal ne doit pas être appelé pour un SUPER_ADMIN"
+        assert calls == [], "AuthSessionLocal ne doit pas être appelé pour un SUPER_ADMIN"
 
     @pytest.mark.parametrize("tenant_id", [None, ""])
     def test_no_tenant_id_returns_402(self, patch_session, tenant_id):

@@ -177,6 +177,11 @@ class Settings(BaseSettings):
     # échouer les connexions plutôt que de simplement les faire attendre.
     DATABASE_POOL_SIZE: int = parse_int_env("DATABASE_POOL_SIZE", 5)
     DATABASE_MAX_OVERFLOW: int = parse_int_env("DATABASE_MAX_OVERFLOW", 10)
+    # Pool dédié à l'authentification (DB-POOL-DEADLOCK-01), par worker :
+    # ajouter (DATABASE_AUTH_POOL_SIZE + DATABASE_AUTH_MAX_OVERFLOW) × WORKERS
+    # au total de connexions ci-dessus.
+    DATABASE_AUTH_POOL_SIZE: int = parse_int_env("DATABASE_AUTH_POOL_SIZE", 2)
+    DATABASE_AUTH_MAX_OVERFLOW: int = parse_int_env("DATABASE_AUTH_MAX_OVERFLOW", 2)
 
     @field_validator("DATABASE_URL_ASYNC", "DATABASE_URL_SYNC", "DATABASE_URL_MIGRATIONS", mode="before")
     @classmethod
@@ -194,7 +199,8 @@ class Settings(BaseSettings):
             return normalize_async_database_url(v)
         return normalize_sync_database_url(v)
 
-    @field_validator("DATABASE_POOL_SIZE", "DATABASE_MAX_OVERFLOW", mode="before")
+    @field_validator("DATABASE_POOL_SIZE", "DATABASE_MAX_OVERFLOW",
+                     "DATABASE_AUTH_POOL_SIZE", "DATABASE_AUTH_MAX_OVERFLOW", mode="before")
     @classmethod
     def _parse_pool_int(cls, v):
         """Accept empty strings and coerce to int."""

@@ -33,6 +33,7 @@ validation explicite et sans avoir d'abord confirmé l'usage réel du
 tenant pilote face à son plan.
 """
 import logging
+from fastapi.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -81,6 +82,8 @@ class QuotaMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         try:
+            # SQL synchrone hors de la boucle d'événements (DB-POOL-DEADLOCK-01) :
+            # une attente du pool ici gelait toutes les requêtes du processus.
             exceeded, current, limit = await self._check_quota(request, tenant_id, quota_key)
             if exceeded:
                 request_id = getattr(request.state, "request_id", "-")
@@ -118,6 +121,10 @@ class QuotaMiddleware(BaseHTTPMiddleware):
         self, request: Request, tenant_id: str, quota_key: str
     ) -> tuple[bool, int, int]:
         """Return ``(is_exceeded, current_count, limit)``."""
+        return await run_in_threadpool(self._check_quota_sync, tenant_id, quota_key)
+
+    def _check_quota_sync(self, tenant_id: str, quota_key: str) -> tuple[bool, int, int]:
+        """Return ``(is_exceeded, current_count, limit)``."""
         # Fetch tenant settings to get quota limits
         from app.core.database import SessionLocal as _SL
         from app.models.tenant import Tenant as _Tenant
@@ -142,11 +149,11 @@ class QuotaMiddleware(BaseHTTPMiddleware):
         if unlimited:
             return False, 0, 0
 
-        current = await self._count_resources(tenant_id, quota_key)
+        current = self._count_resources(tenant_id, quota_key)
         return current >= limit, current, limit
 
     @staticmethod
-    async def _count_resources(tenant_id: str, quota_key: str) -> int:
+    def _count_resources(tenant_id: str, quota_key: str) -> int:
         """Count existing tenant resources for the given quota key.
 
         Uses its own DB session to avoid depending on middleware-injected state.

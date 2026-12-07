@@ -424,7 +424,7 @@ async def get_current_user(
     None, so the first attempt IS the NULL attempt) — see that function's
     docstring for the full reasoning.
     """
-    from app.core.database import SessionLocal, resolve_authenticated_user_row
+    from app.core.database import AuthSessionLocal, resolve_authenticated_user_row
     from app.models.user_role import UserRole
 
     user_id = token.get("sub")
@@ -450,9 +450,10 @@ async def get_current_user(
     # attente de connexion du pool exécutée ici gelait la boucle d'événements,
     # empêchant les requêtes terminées de rendre leur connexion (fin de get_db
     # planifiée sur cette boucle) : interblocage jusqu'au délai du pool.
-    # Le bloc SQL synchrone s'exécute donc dans le pool de threads.
+    # Le bloc SQL synchrone s'exécute donc dans le pool de threads, sur le
+    # pool d'authentification dédié (voir database.AuthSessionLocal).
     def _load_user_from_db() -> dict:
-        with SessionLocal() as db:
+        with AuthSessionLocal() as db:
             user_db = resolve_authenticated_user_row(db, user_id, token.get("tenant_id"))
             if not user_db:
                 raise HTTPException(
@@ -1150,10 +1151,12 @@ def require_plan(min_plan: str):
         from sqlalchemy.exc import SQLAlchemyError
 
         try:
-            from app.core.database import SessionLocal
+            from app.core.database import AuthSessionLocal
             from app.models.tenant import Tenant as _Tenant
 
-            with SessionLocal() as db:
+            # Pool d'authentification : cette dépendance s'exécute alors que la
+            # requête tient déjà sa connexion du pool principal (DB-POOL-DEADLOCK-01).
+            with AuthSessionLocal() as db:
                 tenant = db.query(_Tenant).filter(_Tenant.id == tenant_id).first()
                 if not tenant:
                     logger.error("require_plan: tenant %s introuvable — accès refusé (fail-closed)", tenant_id)
