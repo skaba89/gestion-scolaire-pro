@@ -59,6 +59,13 @@ export const ulsUrl = (p: string) => `/${credentials().uls.slug}${p}`;
 /** Connexion par l'interface, comme un utilisateur réel. */
 export async function loginThroughUi(page: Page, role: Role): Promise<void> {
   const { slug, account: acc } = account(role);
+  // La visite guidée d'accueil (OnboardingTour) s'affiche 1 s après le premier
+  // tableau de bord tant que « onboarding-completed » est absent du stockage
+  // local. Son voile plein écran intercepte alors les clics du menu : selon la
+  // vitesse de la machine, le parcours clique avant ou après son apparition.
+  // On la marque terminée, comme le ferait l'utilisateur en la fermant ; la
+  // clé est conservée dans les sessions enregistrées (storageState).
+  await page.addInitScript(() => window.localStorage.setItem('onboarding-completed', 'true'));
   await page.goto(`/${slug}/login`);
   await page.locator('#email').fill(acc.email);
   await page.locator('#password').fill(acc.password);
