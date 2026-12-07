@@ -1,7 +1,7 @@
 # Statut actuel — source de vérité datée
 
-**Dernière mise à jour : 2026-12-07 — production en `0d469dfd` depuis le 2026-12-07 vers 19 h UTC
-(base `20261207_0001`), à égalité avec `main` (#705). (Mentions antérieures : « 2026-12-03,
+**Dernière mise à jour : 2026-12-07 — production en `97606892` depuis le 2026-12-07 vers 20 h 35 UTC
+(base `20261207_0001`), à égalité avec `main` (#706). (Mentions antérieures : « 2026-12-03,
 production en `bde342e2` » ; « 2026-12-02, production en `874e0575` » ; « 2026-11-23, production
 en `61b9740` » ; « 2026-11-11, production en
 `81eaf4a` ».) Le
@@ -1669,15 +1669,16 @@ La règle métier de l’auto-pointage reste à valider.
   opérateur réel activé : décision distincte (P0-E). Détail :
   `docs/readiness/2026-12-26/P0-MOBILE-MONEY-IDEMPOTENCY-APPROVAL-PLAN.md`.
 
-- **2026-12-07 — production sur `2de4de8a` puis `b50bfb7b` puis `0d469dfd` (#698 à #705).**
-  Trois déploiements le même jour, chacun avec l'accord du mainteneur, `deploy/vps/deploy.sh`,
+- **2026-12-07 — production sur `2de4de8a`, `b50bfb7b`, `0d469dfd` puis `97606892` (#698 à #706).**
+  Quatre déploiements le même jour, chacun avec l'accord du mainteneur, `deploy/vps/deploy.sh`,
   `pg_dump` et images de retour arrière préalables (`*:rollback-bde342e2`, `*:rollback-2de4de8a`,
-  `*:rollback-b50bfb7b`). En production : Mobile Money idempotent (#698, migration additive
+  `*:rollback-b50bfb7b`, `*:rollback-0d469dfd`). En production : Mobile Money idempotent (#698, migration additive
   `20261207_0001`, `payment_initiations` en RLS ENABLE + FORCE), pool d'authentification dédié
   (#700, DB-POOL-DEADLOCK-01), `PAYTECH_ENV` (#704, défaut `test` ; aucun établissement de
   production n'a de clé PayTech, aucune initiation enregistrée), quota d'élèves revérifié sous
-  verrou transactionnel PostgreSQL (#705). Vérifié après le dernier déploiement :
-  `/api/health/ready` `healthy` en `0d469dfd`, Alembic `20261207_0001 (head)`, 7 conteneurs
+  verrou transactionnel PostgreSQL (#705), relecture du compte d'une socket temps réel hors boucle
+  d'événements, sur le pool d'authentification (#706). Vérifié après le dernier déploiement :
+  `/api/health/ready` `healthy` en `97606892`, Alembic `20261207_0001 (head)`, 7 conteneurs
   sains, `PAYTECH_ENV=test` dans l'API, aucune erreur dans les journaux hors l'avertissement
   passlib connu. Preuves REC, charge et restauration :
   `docs/readiness/2026-12-26/WAVE-2026-12-07-REC-EVIDENCE.md`.
