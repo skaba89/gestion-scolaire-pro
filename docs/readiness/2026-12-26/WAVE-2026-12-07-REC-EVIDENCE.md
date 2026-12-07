@@ -139,17 +139,73 @@ Le score de 77 s'applique au **code de `main` (`2c4af5b6`) qualifié sur REC** ;
 (`2de4de8a`) n'en bénéficie pas encore : elle n'a ni #698 ni le correctif du pool, et
 cède dès 25 utilisateurs simultanés.
 
+## 8 bis. Compléments du 7 décembre au soir (#701 à #705)
+
+### Production
+
+| Élément | Constat |
+|---|---|
+| 15 h UTC | `b50bfb7b` déployé (#698 à #701) ; sauvegarde `pg_dump` 144 tables, images `*:rollback-2de4de8a` ; migration `20261207_0001` appliquée, `payment_initiations` en RLS ENABLE + FORCE, droits du rôle runtime vérifiés |
+| 19 h UTC | `0d469dfd` déployé (#703 à #705) ; sauvegarde `pg_dump` 145 tables, images `*:rollback-b50bfb7b` ; `healthy` `0d469dfd`, Alembic `20261207_0001 (head)`, 7 conteneurs sains, journaux sans erreur hors l'avertissement passlib connu |
+| PayTech | `PAYTECH_ENV=test` dans l'API ; aucun établissement de production n'a de clé PayTech et aucune initiation n'est enregistrée : le changement de valeur par défaut est sans effet sur un encaissement réel |
+
+### REC : requalification de `b50bfb7b` (campagne `campaign-20261207T151449Z`)
+
+Mêmes six parcours, mêmes paliers, image de production `b50bfb7b`.
+
+| Palier | Erreurs | p95 | Remarque |
+|---|---|---|---|
+| 10 utilisateurs | 0 % | 261–604 ms | objectifs atteints |
+| 25 utilisateurs | 0 %, sauf **une** réponse 502 (accès parents) | 800 ms – 1,9 s | 502 : recyclage d'un worker gunicorn (`--max-requests`) pendant une requête |
+| 50 utilisateurs | 0 %, sauf admissions 41 % | 2 – 4,3 s | les erreurs d'admission sont des 429 de quota (voir ci-dessous) |
+
+Après la campagne : 0 écart facture/paiements, 0 paiement rattaché à un autre
+établissement, contrôles métier OK ; production surveillée : 273/273 réponses 200,
+latence maximale 116 ms.
+
+### Défaut découvert : dépassement du quota d'élèves sous concurrence (corrigé, #705)
+
+L'établissement témoin a atteint **1 024 élèves pour une limite de 1 000** : le middleware
+comptait dans sa propre session avant l'insertion, et les créations simultanées passaient
+toutes le contrôle. La création revérifie désormais le quota sous
+`pg_advisory_xact_lock` par établissement, dans la transaction de l'insertion. Test sur
+PostgreSQL 16 réel, rôle NOBYPASSRLS, vrai JWT : limite 5, 3 élèves existants, 12 créations
+simultanées → **exactement 2 acceptées, 10 refusées (429 `QUOTA_EXCEEDED`), 5 en base** ;
+quota non partagé entre établissements ; offre illimitée non plafonnée.
+
+### Autres corrections
+
+| PR | Correction | Preuve |
+|---|---|---|
+| #703 | E2E 08 et 23 : la visite guidée (fenêtre d'accueil après 1 s) interceptait les clics | Les deux passent sur la REC avec le correctif ; le témoin sans correctif échoue sur la fenêtre |
+| #704 | `PAYTECH_ENV` (`test` par défaut, `prod` explicite, toute autre valeur refusée au démarrage) | tests dédiés ; CI 6/6 |
+| WebSocket (`realtime.py`) | relecture du compte hors boucle d'événements, sur le pool d'authentification | #706 (ouverte), voir § 9 |
+
+Suite complète sur PostgreSQL 16 (branche #705) : 4 633 réussis, 1 ignoré. CI 6/6 sur
+#703, #704, #705 et `main` `0d469dfd`.
+
+### Écart non corrigé : 502 au recyclage d'un worker gunicorn
+
+Une réponse 502 sur 8 687 requêtes à 25 utilisateurs (1 sur 1 664 du parcours accès parents) : nginx reçoit
+« Connection reset by peer » quand gunicorn recycle un worker (`--max-requests 1000`). Une
+relance par nginx est inopérante ici (une seule adresse amont). Décision : aucun
+changement avant le 26 décembre ; le retrait de `--max-requests` reste possible si le
+symptôme se reproduit.
+
 ## 9. Risques résiduels
 
-| Priorité | Risque |
-|---|---|
-| P1 | Production exposée à l'interblocage du pool tant que `main` (`2c4af5b6`) n'est pas déployé |
-| P2 | `realtime.py` (WebSocket) : session synchrone dans un gestionnaire async |
-| P2 | 95 points d'entrée async utilisent la session synchrone (latence, boucle bloquée pendant les requêtes SQL) |
-| P2 | Budget de connexions en production d'environ 96/100 au pire cas avec #700 |
-| P2 | `PayTechGateway` `"env": "prod"` en dur ; aucune recette opérateur en sandbox |
-| P2 | E2E 08 et 23 fragiles sur build de production |
-| — | RPO de production jusqu'à environ 24 h (planification des sauvegardes) |
+| Priorité | Risque | État au 7 décembre, 19 h UTC |
+|---|---|---|
+| P1 | Interblocage du pool en production | **résolu** : #700 en production |
+| P2 | `realtime.py` (WebSocket) : session synchrone dans un gestionnaire async | correctif en PR #706 (hors boucle, pool d'authentification) |
+| P2 | 95 points d'entrée async utilisent la session synchrone | ouvert |
+| P2 | Budget de connexions en production d'environ 96/100 au pire cas | ouvert |
+| P2 | PayTech figé en `"env": "prod"` | **résolu** : #704 ; aucune recette opérateur en sandbox |
+| P2 | E2E 08 et 23 fragiles sur build de production | **résolu** : #703 |
+| P2 | Quota d'élèves dépassable sous concurrence | **résolu** : #705 en production |
+| P3 | 502 isolée au recyclage d'un worker gunicorn | accepté jusqu'au 26 décembre |
+| — | p95 au-dessus de 1 s à 25 utilisateurs sur 3 parcours, et à 50 utilisateurs | ouvert (REC bridée à 1,5 CPU) |
+| — | RPO de production jusqu'à environ 24 h | ouvert |
 
 ## 10. Décisions
 
@@ -157,7 +213,6 @@ cède dès 25 utilisateurs simultanés.
 |---|---|
 | CI `main` | GO |
 | REC | GO pour la qualification fonctionnelle et la reprise ; GO performance jusqu'à 25 utilisateurs avec `main` (#700) |
-| Production actuelle `2de4de8a` | NO-GO pour une démonstration à plus de 10 utilisateurs simultanés |
-| Production après déploiement de `main` (`2c4af5b6`) | à décider par le mainteneur (migration additive `20261207_0001`, +16 connexions possibles) |
+| Production `0d469dfd` (depuis le 7 décembre, 19 h UTC) | GO démonstration jusqu'à 10 utilisateurs simultanés (objectifs atteints) ; jusqu'à 25 : erreurs dans l'objectif, p95 jusqu'à 1,9 s, décision du mainteneur |
 | Paiements Mobile Money réels | NO-GO (P0-E non réalisé) |
 | Déploiement national | NO-GO |
