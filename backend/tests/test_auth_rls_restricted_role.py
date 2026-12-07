@@ -161,10 +161,21 @@ class TestAuthRlsRestrictedRole:
 
         restricted_sessionmaker = sessionmaker(bind=restricted_engine, autocommit=False, autoflush=False)
         monkeypatch.setattr(db_module, "SessionLocal", restricted_sessionmaker)
+        # Lectures d'authentification (get_current_user, socket temps réel) :
+        # pool dédié AuthSessionLocal, lui aussi sous le rôle restreint, sur
+        # sa propre connexion (StaticPool n'en a qu'une par moteur).
+        restricted_auth_engine = create_engine(
+            restricted_url.render_as_string(hide_password=False), poolclass=StaticPool
+        )
+        monkeypatch.setattr(
+            db_module, "AuthSessionLocal",
+            sessionmaker(bind=restricted_auth_engine, autocommit=False, autoflush=False),
+        )
 
         yield restricted_sessionmaker
 
         restricted_engine.dispose()
+        restricted_auth_engine.dispose()
 
     @pytest.fixture(autouse=True)
     def _clear_dependency_overrides(self):
