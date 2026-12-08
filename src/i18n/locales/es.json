@@ -441,6 +441,7 @@
     "choosePaymentMethod": "Elegir método de pago",
     "alreadyPaid": "Esta factura ya está completamente pagada",
     "paymentInitiated": "Pago iniciado — será redirigido...",
+    "paymentProcessing": "Pago en proceso: la factura se actualizará en cuanto el operador lo confirme.",
     "paymentError": "Error al iniciar el pago",
     "invoiceReady": "Factura lista para imprimir",
     "downloadError": "Error al descargar",

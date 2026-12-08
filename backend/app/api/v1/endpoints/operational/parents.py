@@ -12,6 +12,7 @@ from pydantic import BaseModel, EmailStr, Field
 import math
 import secrets
 import json
+from urllib.parse import quote
 import html
 import re
 
@@ -874,7 +875,7 @@ def create_parent_payment(
     if is_online and method_upper not in ("CARD", "STRIPE"):
         # Fetch tenant settings to get gateway credentials
         tenant_row = db.execute(text(
-            "SELECT settings FROM tenants WHERE id = :tid"
+            "SELECT settings, slug FROM tenants WHERE id = :tid"
         ), {"tid": tenant_id}).mappings().first()
         tenant_settings: dict = {}
         if tenant_row and tenant_row["settings"]:
@@ -890,7 +891,14 @@ def create_parent_payment(
 
         # Build callback URLs
         backend_url = settings.BACKEND_URL or str(request.base_url).rstrip("/")
-        return_url = f"{backend_url}/api/v1/parents/payments/return/?invoice_id={body.invoice_id}"
+        # Retour dans l'application (page Factures du parent), comme pour le
+        # personnel : l'ancienne route API /parents/payments/return/ exige un
+        # jeton que la redirection du navigateur ne porte pas (réponse 401).
+        tenant_slug = str((tenant_row or {}).get("slug") or "")
+        return_url = (
+            f"{settings.FRONTEND_URL.rstrip('/')}/{quote(tenant_slug, safe='')}/parent/invoices"
+            f"?payment=processing&invoice_id={quote(str(inv['id']), safe='')}"
+        )
         gateway_name = gateway.provider
         notify_url = f"{backend_url}/api/v1/parents/payments/webhook/{gateway.webhook_path}/"
 

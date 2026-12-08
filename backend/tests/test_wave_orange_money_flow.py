@@ -295,6 +295,24 @@ class TestWaveFlow:
         assert len(operators.wave_calls) == 1
         assert len(_initiations(school)) == 1 and len(_payments(school)) == 1
 
+    def test_parent_returns_to_the_app_not_to_an_authenticated_api_route(self, operators, monkeypatch):
+        """Retour navigateur après paiement : page Factures du parent dans
+        l'application. L'ancienne route API exigeait un jeton (401)."""
+        monkeypatch.setattr(settings, "FRONTEND_URL", "https://ecole.example.invalid/")
+        school = _school(_wave_settings())
+        assert _pay(school, "WAVE").status_code == 201
+        with SessionLocal() as db:
+            slug = db.query(Tenant.slug).filter(Tenant.id == school["tid"]).scalar()
+        expected = (f"https://ecole.example.invalid/{slug}/parent/invoices"
+                    f"?payment=processing&invoice_id={school['iid']}")
+        call = operators.wave_calls[0]
+        assert call["success_url"] == expected and call["error_url"] == expected
+
+        orange = _school(ORANGE)
+        assert _pay(orange, "ORANGE_MONEY").status_code == 201
+        assert "/parent/invoices?payment=processing" in operators.orange_calls[0]["return_url"]
+        assert "/api/" not in operators.orange_calls[0]["return_url"]
+
     def test_wave_disabled_on_platform_is_refused_without_call(self, operators, monkeypatch):
         monkeypatch.setattr(settings, "WAVE_ENABLED", False)
         school = _school(_wave_settings())

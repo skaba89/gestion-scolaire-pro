@@ -76,7 +76,18 @@ const Invoices = () => {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [detailInvoice, setDetailInvoice] = useState<any>(null);
   const [paymentMethodDialog, setPaymentMethodDialog] = useState<{ open: boolean; invoice: any }>({ open: false, invoice: null });
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Retour depuis la page de l'opérateur : la facture est créditée à la
+  // confirmation de l'opérateur, pas au retour du navigateur.
+  useEffect(() => {
+    if (searchParams.get("payment") !== "processing") return;
+    toast.info(t("finance.paymentProcessing"));
+    const next = new URLSearchParams(searchParams);
+    next.delete("payment");
+    next.delete("invoice_id");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, t]);
 
   const { children, studentIds, isLoading: childrenLoading } = useParentData();
 
