@@ -475,6 +475,7 @@
     "choosePaymentMethod": "选择支付方式",
     "alreadyPaid": "此发票已全额支付",
     "paymentInitiated": "支付已启动 — 即将跳转...",
+    "paymentProcessing": "付款处理中：运营商确认后将立即更新账单。",
     "paymentError": "启动支付时出错",
     "invoiceReady": "发票已准备好打印",
     "downloadError": "下载时出错",

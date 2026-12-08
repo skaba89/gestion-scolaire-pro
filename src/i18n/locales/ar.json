@@ -441,6 +441,7 @@
     "choosePaymentMethod": "اختر طريقة الدفع",
     "alreadyPaid": "هذه الفاتورة مدفوعة بالكامل",
     "paymentInitiated": "تم بدء الدفع — سيتم التوجيه...",
+    "paymentProcessing": "الدفع قيد المعالجة: سيتم تحديث الفاتورة فور تأكيد المشغل.",
     "paymentError": "خطأ في بدء الدفع",
     "invoiceReady": "الفاتورة جاهزة للطباعة",
     "downloadError": "خطأ في التنزيل",

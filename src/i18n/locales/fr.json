@@ -465,6 +465,7 @@
         "choosePaymentMethod": "Choisir le mode de paiement",
         "alreadyPaid": "Cette facture est déjà entièrement payée",
         "paymentInitiated": "Paiement initié — vous allez être redirigé...",
+        "paymentProcessing": "Paiement en cours de traitement : la facture sera mise à jour dès la confirmation de l'opérateur.",
         "paymentError": "Erreur lors de l'initiation du paiement",
         "invoiceReady": "Facture prête à imprimer",
         "downloadError": "Erreur lors du téléchargement",

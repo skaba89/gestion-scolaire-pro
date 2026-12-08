@@ -465,6 +465,7 @@
     "choosePaymentMethod": "Choose payment method",
     "alreadyPaid": "This invoice is already fully paid",
     "paymentInitiated": "Payment initiated — you will be redirected...",
+    "paymentProcessing": "Payment being processed: the invoice will be updated as soon as the operator confirms it.",
     "paymentError": "Error initiating payment",
     "invoiceReady": "Invoice ready to print",
     "downloadError": "Error downloading",
