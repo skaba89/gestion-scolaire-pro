@@ -60,6 +60,7 @@ export const PaymentDialog = ({
     const financeSettings = (tenant?.settings ?? {}) as Record<string, unknown>;
     const onlinePaymentEnabled = Boolean(
         financeSettings.enableOnlinePayments || financeSettings.enableMobileMoney || financeSettings.enableCinetPay
+        || financeSettings.enableWave || financeSettings.enableOrangeMoney
     );
 
     const form = useForm<PaymentFormValues>({

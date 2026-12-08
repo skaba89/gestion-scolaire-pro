@@ -63,6 +63,8 @@ const STATUS_COLORS: Record<PaymentStatus, { variant: "default" | "secondary" | 
   CANCELLED: { variant: "outline", color: "text-muted-foreground bg-muted/20" },
 };
 
+type OnlineMethod = "cinetpay" | "paytech" | "orange_money" | "wave";
+
 const Invoices = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -95,13 +97,21 @@ const Invoices = () => {
   const tenantSettings = (tenant?.settings as Record<string, any>) ?? {};
   const mobileMoneyEnabled = tenantSettings.enableMobileMoney ?? false;
   const cinetPayEnabled = tenantSettings.enableCinetPay ?? false;
+  const waveEnabled = tenantSettings.enableWave ?? false;
+  const orangeMoneyEnabled = tenantSettings.enableOrangeMoney ?? false;
 
-  // Any online method is available (Mobile Money rails only — no card/Stripe)
-  const anyOnlinePayment = mobileMoneyEnabled || cinetPayEnabled;
-  // Multiple methods → show picker dialog
-  const multipleOnlineMethods = [mobileMoneyEnabled, cinetPayEnabled].filter(Boolean).length > 1;
+  // Moyens en ligne actifs (Mobile Money uniquement — ni carte ni Stripe)
+  const enabledOnlineMethods = ([
+    cinetPayEnabled && "cinetpay",
+    mobileMoneyEnabled && "paytech",
+    orangeMoneyEnabled && "orange_money",
+    waveEnabled && "wave",
+  ].filter(Boolean)) as OnlineMethod[];
+  const anyOnlinePayment = enabledOnlineMethods.length > 0;
+  // Plusieurs moyens → fenêtre de choix
+  const multipleOnlineMethods = enabledOnlineMethods.length > 1;
 
-  const handleOnlinePayment = async (invoice: any, method: 'paytech' | 'cinetpay' = 'cinetpay') => {
+  const handleOnlinePayment = async (invoice: any, method: OnlineMethod = enabledOnlineMethods[0] ?? "cinetpay") => {
     if (!invoice || !user) return;
     const remaining = Number(invoice.total_amount) - Number(invoice.paid_amount || 0);
     if (remaining <= 0) {
@@ -354,6 +364,24 @@ const Invoices = () => {
                 </div>
                 <span className="text-[10px] text-muted-foreground uppercase tracking-widest">Wave · Orange Money · MTN</span>
                 <span className="text-[9px] text-green-600 font-medium">{t("finance.paytechCountry")}</span>
+              </Button>
+            )}
+            {orangeMoneyEnabled && (
+              <Button variant="outline" className="h-20 flex flex-col items-center justify-center gap-1.5 border-2 hover:border-orange-600 hover:bg-orange-50 transition-all" onClick={() => handleOnlinePayment(paymentMethodDialog.invoice, 'orange_money')}>
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-5 h-5 text-orange-600" />
+                  <span className="font-bold text-sm">Orange Money</span>
+                </div>
+                <span className="text-[10px] text-muted-foreground uppercase tracking-widest">{t("finance.directPayment")}</span>
+              </Button>
+            )}
+            {waveEnabled && (
+              <Button variant="outline" className="h-20 flex flex-col items-center justify-center gap-1.5 border-2 hover:border-sky-500 hover:bg-sky-50 transition-all" onClick={() => handleOnlinePayment(paymentMethodDialog.invoice, 'wave')}>
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-5 h-5 text-sky-500" />
+                  <span className="font-bold text-sm">Wave</span>
+                </div>
+                <span className="text-[10px] text-muted-foreground uppercase tracking-widest">{t("finance.directPayment")}</span>
               </Button>
             )}
           </div>

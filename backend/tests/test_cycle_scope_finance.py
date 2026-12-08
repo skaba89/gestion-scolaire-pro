@@ -561,7 +561,7 @@ def test_reverse_payment_needs_payment_and_invoice_in_scope_without_effect(schoo
 @needs_postgres
 def test_payment_intent_needs_the_invoice_in_scope_before_the_gateway(school, finance):
     t = school["tenant"]
-    gateway = SimpleNamespace(initiate=MagicMock(side_effect=lambda **kwargs: SimpleNamespace(
+    gateway = SimpleNamespace(provider="paytech", webhook_path="paytech", initiate=MagicMock(side_effect=lambda **kwargs: SimpleNamespace(
         success=True, payment_url="https://pay.example/session", transaction_id=f"TX-{uuid4().hex[:8]}",
         gateway_ref="GW-1", error=None)))
     before = payments_of(t)

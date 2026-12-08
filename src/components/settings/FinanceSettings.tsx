@@ -43,7 +43,32 @@ interface FinanceConfig {
   enableCinetPay: boolean;
   cinetPayApiKey: string;
   cinetPaySiteId: string;
+  // Wave (connexion directe, compte Wave Business)
+  enableWave: boolean;
+  waveApiKey: string;
+  waveWebhookSecret: string;
+  // Orange Money (connexion directe, compte marchand Orange Money)
+  enableOrangeMoney: boolean;
+  orangeMoneyClientId: string;
+  orangeMoneyClientSecret: string;
+  orangeMoneyMerchantKey: string;
+  orangeMoneyCountry: string;
+  // Opérateur utilisé par le personnel (« Mobile Money ») ; vide = automatique
+  mobileMoneyGateway: string;
 }
+
+// Pays Orange Money Web Payment proposés (code utilisé dans l'URL de l'API).
+const ORANGE_MONEY_COUNTRIES = [
+  { code: "gn", label: "Guinée (GNF)" },
+  { code: "ci", label: "Côte d'Ivoire (XOF)" },
+  { code: "sn", label: "Sénégal (XOF)" },
+  { code: "ml", label: "Mali (XOF)" },
+  { code: "bf", label: "Burkina Faso (XOF)" },
+  { code: "ne", label: "Niger (XOF)" },
+  { code: "gw", label: "Guinée-Bissau (XOF)" },
+];
+
+const AUTO_GATEWAY = "AUTO";
 
 const FinanceSettings = () => {
   const { settings, updateSettings, isLoading: isUpdating } = useSettings();
@@ -69,6 +94,15 @@ const FinanceSettings = () => {
     enableCinetPay: false,
     cinetPayApiKey: "",
     cinetPaySiteId: "",
+    enableWave: false,
+    waveApiKey: "",
+    waveWebhookSecret: "",
+    enableOrangeMoney: false,
+    orangeMoneyClientId: "",
+    orangeMoneyClientSecret: "",
+    orangeMoneyMerchantKey: "",
+    orangeMoneyCountry: "gn",
+    mobileMoneyGateway: "",
   });
 
   useEffect(() => {
@@ -94,6 +128,15 @@ const FinanceSettings = () => {
         enableCinetPay: !!settings.enableCinetPay,
         cinetPayApiKey: settings.cinetPayApiKey || "",
         cinetPaySiteId: settings.cinetPaySiteId || "",
+        enableWave: !!settings.enableWave,
+        waveApiKey: settings.waveApiKey || "",
+        waveWebhookSecret: settings.waveWebhookSecret || "",
+        enableOrangeMoney: !!settings.enableOrangeMoney,
+        orangeMoneyClientId: settings.orangeMoneyClientId || "",
+        orangeMoneyClientSecret: settings.orangeMoneyClientSecret || "",
+        orangeMoneyMerchantKey: settings.orangeMoneyMerchantKey || "",
+        orangeMoneyCountry: settings.orangeMoneyCountry || "gn",
+        mobileMoneyGateway: settings.mobileMoneyGateway || "",
       });
     }
   }, [settings]);
@@ -448,6 +491,176 @@ const FinanceSettings = () => {
             </div>
           </div>
         )}
+
+        {/* Wave — connexion directe */}
+        <div className="flex items-center justify-between p-4 rounded-lg border bg-card">
+          <div className="flex-1">
+            <div className="flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-sky-500" />
+              <Label className="text-base font-medium">Wave</Label>
+              <Badge variant="outline" className="text-[10px] bg-sky-50 text-sky-700 border-sky-200">
+                Connexion directe
+              </Badge>
+              {formData.enableWave && (
+                <Badge variant="outline" className="gap-1 bg-green-500/10 text-green-700 border-green-500/30">
+                  <CheckCircle className="w-3 h-3" />
+                  Actif
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Paiement direct sur votre compte Wave Business (API Checkout)
+            </p>
+          </div>
+          <Switch
+            checked={formData.enableWave}
+            onCheckedChange={(checked) => setFormData({ ...formData, enableWave: checked })}
+          />
+        </div>
+
+        {formData.enableWave && (
+          <div className="p-4 rounded-lg border bg-muted/30 space-y-4">
+            <p className="text-xs text-muted-foreground">
+              Clé API et secret de webhook : portail Wave Business → Développeurs. Déclarez l'URL
+              de notification <code>/api/v1/parents/payments/webhook/wave/</code> avec la stratégie
+              « signature ». L'activation Wave doit aussi être autorisée sur la plateforme.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="waveApiKey">Clé API Wave</Label>
+                <Input
+                  id="waveApiKey"
+                  type="password"
+                  autoComplete="off"
+                  value={formData.waveApiKey}
+                  onChange={(e) => setFormData({ ...formData, waveApiKey: e.target.value })}
+                  placeholder="wave_..."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="waveWebhookSecret">Secret de webhook Wave</Label>
+                <Input
+                  id="waveWebhookSecret"
+                  type="password"
+                  autoComplete="off"
+                  value={formData.waveWebhookSecret}
+                  onChange={(e) => setFormData({ ...formData, waveWebhookSecret: e.target.value })}
+                  placeholder="wave_..."
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Orange Money — connexion directe */}
+        <div className="flex items-center justify-between p-4 rounded-lg border bg-card">
+          <div className="flex-1">
+            <div className="flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-orange-600" />
+              <Label className="text-base font-medium">Orange Money</Label>
+              <Badge variant="outline" className="text-[10px] bg-orange-50 text-orange-700 border-orange-200">
+                Connexion directe
+              </Badge>
+              {formData.enableOrangeMoney && (
+                <Badge variant="outline" className="gap-1 bg-green-500/10 text-green-700 border-green-500/30">
+                  <CheckCircle className="w-3 h-3" />
+                  Actif
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Paiement direct sur votre compte marchand Orange Money (API Web Payment)
+            </p>
+          </div>
+          <Switch
+            checked={formData.enableOrangeMoney}
+            onCheckedChange={(checked) => setFormData({ ...formData, enableOrangeMoney: checked })}
+          />
+        </div>
+
+        {formData.enableOrangeMoney && (
+          <div className="p-4 rounded-lg border bg-muted/30 space-y-4">
+            <p className="text-xs text-muted-foreground">
+              Identifiants de l'application sur developer.orange.com (API « Orange Money Web Payment »)
+              et clé marchand remise par Orange à l'ouverture du compte marchand.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="orangeMoneyClientId">Client ID</Label>
+                <Input
+                  id="orangeMoneyClientId"
+                  type="password"
+                  autoComplete="off"
+                  value={formData.orangeMoneyClientId}
+                  onChange={(e) => setFormData({ ...formData, orangeMoneyClientId: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="orangeMoneyClientSecret">Client secret</Label>
+                <Input
+                  id="orangeMoneyClientSecret"
+                  type="password"
+                  autoComplete="off"
+                  value={formData.orangeMoneyClientSecret}
+                  onChange={(e) => setFormData({ ...formData, orangeMoneyClientSecret: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="orangeMoneyMerchantKey">Clé marchand</Label>
+                <Input
+                  id="orangeMoneyMerchantKey"
+                  type="password"
+                  autoComplete="off"
+                  value={formData.orangeMoneyMerchantKey}
+                  onChange={(e) => setFormData({ ...formData, orangeMoneyMerchantKey: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="orangeMoneyCountry">Pays du compte marchand</Label>
+                <Select
+                  value={formData.orangeMoneyCountry}
+                  onValueChange={(value) => setFormData({ ...formData, orangeMoneyCountry: value })}
+                >
+                  <SelectTrigger id="orangeMoneyCountry">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ORANGE_MONEY_COUNTRIES.map((country) => (
+                      <SelectItem key={country.code} value={country.code}>
+                        {country.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Opérateur utilisé par le personnel (paiement « Mobile Money ») */}
+        <div className="space-y-2 p-4 rounded-lg border bg-card">
+          <Label htmlFor="mobileMoneyGateway">Opérateur Mobile Money du personnel</Label>
+          <Select
+            value={formData.mobileMoneyGateway || AUTO_GATEWAY}
+            onValueChange={(value) =>
+              setFormData({ ...formData, mobileMoneyGateway: value === AUTO_GATEWAY ? "" : value })
+            }
+          >
+            <SelectTrigger id="mobileMoneyGateway">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={AUTO_GATEWAY}>Automatique (CinetPay, PayTech, Orange Money, Wave)</SelectItem>
+              <SelectItem value="CINETPAY">CinetPay</SelectItem>
+              <SelectItem value="PAYTECH">PayTech</SelectItem>
+              <SelectItem value="ORANGE_MONEY">Orange Money (direct)</SelectItem>
+              <SelectItem value="WAVE">Wave (direct)</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Utilisé quand le personnel initie un paiement Mobile Money depuis une facture.
+          </p>
+        </div>
 
         {/* Online Payments (Stripe) */}
         <div className="flex items-center justify-between p-4 rounded-lg border bg-card">

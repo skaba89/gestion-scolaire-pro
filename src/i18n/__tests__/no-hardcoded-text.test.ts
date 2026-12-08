@@ -71,7 +71,7 @@ const GUARDED = [
 /** Noms propres et codes affichés tels quels. */
 const ALLOWED = new Set([
     "Academy Guinéenne", "SUPER ADMIN", "Super Admin", "CinetPay", "Mobile Money (PayTech)",
-    "Wave · Orange Money · MTN", "LinkedIn", "QR", "PDF", "GNF",
+    "Wave · Orange Money · MTN", "Wave", "Orange Money", "LinkedIn", "QR", "PDF", "GNF",
 ]);
 
 const root = process.cwd();

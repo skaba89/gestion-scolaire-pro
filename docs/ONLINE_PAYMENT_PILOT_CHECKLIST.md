@@ -147,3 +147,46 @@ facture réelle d'un élève existant.
   avant de reconsidérer le code.
 - ⚠️ Si le paiement se confirme mais le reçu n'apparaît pas : bug réel à
   corriger avant toute promesse commerciale — ouvrir un P1.
+
+## 7. Connexions directes Wave et Orange Money (2026-12-07)
+
+En plus de CinetPay et PayTech, conservés, un établissement peut encaisser
+directement sur son propre compte Wave Business ou son compte marchand Orange
+Money (Guinée en GNF ; Côte d'Ivoire, Sénégal, Mali, Burkina Faso, Niger,
+Guinée-Bissau en XOF). Code : `WaveGateway` et `OrangeMoneyGateway` dans
+`backend/app/services/payment_gateways.py`, même initiation idempotente que
+CinetPay/PayTech (`mobile_money_initiation.py`).
+
+### Comptes à ouvrir (hors plateforme)
+
+| Opérateur | Démarche | Éléments à saisir dans Paramètres → Finances |
+|---|---|---|
+| Wave | Compte **Wave Business**, accès API demandé à Wave | Clé API, secret de webhook |
+| Orange Money | Compte **marchand Orange Money** auprès d'Orange du pays, puis application sur developer.orange.com abonnée à « Orange Money Web Payment » | Client ID, client secret, clé marchand, pays |
+
+À confirmer auprès de chaque opérateur avant tout engagement : disponibilité de
+l'API dans le pays, devise acceptée (GNF pour Wave non confirmée par la
+documentation publique), frais et délai d'ouverture.
+
+### Garde-fous
+
+| Élément | Comportement |
+|---|---|
+| `ORANGE_MONEY_ENV` | `test` par défaut : URL « dev » d'Orange et monnaie fictive OUV, aucun débit réel. `prod` seulement après recette et accord explicite. |
+| `WAVE_ENABLED` | `false` par défaut : la documentation publique de Wave ne décrit pas d'environnement de test ; tant que la variable n'est pas `true`, aucune initiation Wave n'est possible, même avec des clés saisies. |
+| Webhook Wave | `/api/v1/parents/payments/webhook/wave/`, à déclarer dans le portail Wave Business avec la stratégie « signature ». Corps brut signé `Wave-Signature` (HMAC-SHA256, horodatage ± 5 min) ; sans secret, toute notification est refusée. |
+| Notification Orange Money | `/api/v1/parents/payments/webhook/orange-money/?ref=OM-…` (URL transmise automatiquement). Le corps n'est jamais cru : le statut est relu chez Orange (`transactionstatus`) pour la commande, le montant attendu et le `pay_token`. Orange injoignable : 503, Orange renvoie la notification. |
+| Secrets | `waveApiKey`, `waveWebhookSecret`, `orangeMoneyClientId`, `orangeMoneyClientSecret`, `orangeMoneyMerchantKey` retirés des réglages pour tout compte sans `settings:write`. |
+| Relance des paiements restés en attente | **Non couverte** pour Wave et Orange Money (la relance existante ne concerne que CinetPay, désactivée par défaut). Une notification perdue demande un rapprochement manuel. |
+
+### Recette avant le premier encaissement réel
+
+1. Orange Money : `ORANGE_MONEY_ENV=test`, identifiants de l'application de
+   développement, paiement d'une facture fictive de bout en bout (monnaie OUV),
+   notification reçue, facture créditée une seule fois, notification rejouée
+   sans second crédit.
+2. Wave : après accord, `WAVE_ENABLED=true` sur une plateforme de recette,
+   paiement réel du montant minimal sur une facture fictive, webhook signé reçu,
+   facture créditée une seule fois.
+3. Puis seulement : `ORANGE_MONEY_ENV=prod` / `WAVE_ENABLED=true` en production,
+   décision P0-E du mainteneur.

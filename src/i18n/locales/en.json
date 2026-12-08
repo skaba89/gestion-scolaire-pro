@@ -477,6 +477,7 @@
     "cinetpayMethods": "Wave · Orange Money · MTN · Card",
     "cinetpayCountries": "CI · SN · ML · BF · TG · CM and more",
     "paytechCountry": "Senegal",
+    "directPayment": "Direct payment",
     "installments": "{{count}} installments"
   },
   "reports": {
