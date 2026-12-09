@@ -1682,3 +1682,19 @@ La règle métier de l’auto-pointage reste à valider.
   sains, `PAYTECH_ENV=test` dans l'API, aucune erreur dans les journaux hors l'avertissement
   passlib connu. Preuves REC, charge et restauration :
   `docs/readiness/2026-12-26/WAVE-2026-12-07-REC-EVIDENCE.md`.
+
+- **2026-12-09 — GSP-AI-01 : passerelle IA DSIG comme fournisseur exclusif (DEV, plan approuvé le jour même).**
+  Constat : `/ai/chat` et `/ai/audit` envoient aujourd'hui messages et données d'établissement à
+  Groq, puis à OpenRouter, Gemini ou GLM en repli (fournisseurs externes, dont un hors UE/US) —
+  sujet RGPD ouvert pour des données de mineurs. Nouveau mode `AI_PROVIDER_MODE=dsig_only`
+  (défaut `external` : comportement inchangé) : seule la passerelle IA DSIG (inférence locale,
+  `POST /v1/chat`) est appelée, **aucun client externe n'est construit, aucun repli**. Tout échec
+  (indisponible, occupé, quota, clé refusée, délai) donne un message d'erreur explicite ; le prompt
+  système et le dernier message ne sont jamais tronqués (données d'audit > 6 000 caractères
+  refusées sans appel) ; la clé n'est jamais journalisée. Refus de démarrer si `dsig_only` est
+  incomplet (URL, clé de 32+ caractères) ou sans `DSIG_AI_SYNTHETIC_DATA=1` : la passerelle
+  n'accepte Gestion Scolaire Pro que sur données synthétiques tant que la **DPIA** n'est pas
+  validée. Aucune dépendance ajoutée (`httpx` déjà présent), aucun endpoint, RBAC, RLS ni
+  migration modifié. Tests : `backend/tests/test_dsig_gateway_provider.py` (transport simulé).
+  **Non activé** en production ni en REC ; activation réelle subordonnée à la qualification OVH
+  de la passerelle (étape 2) et à la DPIA. Retour arrière : `AI_PROVIDER_MODE=external`.
