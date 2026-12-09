@@ -1,0 +1,32 @@
+name: Qualification gate self-test
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/qualification/check_ci_candidate.py'
+      - '.github/workflows/qualification-gate-selftest.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/qualification/check_ci_candidate.py'
+      - '.github/workflows/qualification-gate-selftest.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  qualification-gate-selftest:
+    name: Qualification Gate Self-Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile
+        run: python -m py_compile scripts/qualification/check_ci_candidate.py
+      - name: Negative and positive self-tests
+        run: python scripts/qualification/check_ci_candidate.py --self-test
