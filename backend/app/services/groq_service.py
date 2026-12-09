@@ -9,11 +9,15 @@ Supports several providers with automatic fallback, tried in order:
 
 Any provider missing its API key is skipped. OpenRouter, Gemini and GLM all
 expose an OpenAI-compatible API so a single client wrapper covers them.
+
+GSP-AI-01 : avec AI_PROVIDER_MODE=dsig_only, la passerelle IA DSIG (inférence
+locale) remplace toute la chaîne ci-dessus, sans aucun repli externe.
 """
 
 import logging
 from typing import Any, AsyncGenerator, Optional
 
+import httpx
 from groq import AsyncGroq, GroqError
 
 from app.core.config import settings
@@ -96,19 +100,154 @@ class _OpenAICompatibleClient:
         )
 
 
-class GroqService:
-    """AI service with automatic fallback: Groq -> OpenRouter -> Gemini -> GLM."""
+# ---------------------------------------------------------------------------
+# Passerelle IA DSIG (GSP-AI-01) : inférence locale, mode exclusif
+# ---------------------------------------------------------------------------
 
-    def __init__(self) -> None:
+# Contrat POST /v1/chat de la passerelle : un seul prompt (≤ 6000 caractères),
+# réponse ≤ 256 tokens, pas de streaming.
+DSIG_MAX_PROMPT_CHARS = 6000
+DSIG_MAX_TOKENS = 256
+
+_DSIG_ERRORS = {
+    "busy": "Le service IA local est occupé. Veuillez réessayer dans quelques instants.",
+    "quota": "Le quota IA de l'établissement est atteint. Veuillez réessayer plus tard.",
+    "too_large": (
+        "Les données sont trop volumineuses pour le service IA local. "
+        "Réduisez le périmètre analysé puis réessayez."
+    ),
+    "unavailable": "Le service IA local est indisponible. Veuillez réessayer plus tard.",
+    "misconfigured": "Le service IA local est mal configuré. Contactez l'administrateur.",
+}
+_ROLE_LABELS = {"user": "Utilisateur", "assistant": "Assistant"}
+
+
+class DsigGatewayError(Exception):
+    """Échec d'appel à la passerelle ; ``reason`` est une clé de _DSIG_ERRORS."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+    @property
+    def user_message(self) -> str:
+        return _DSIG_ERRORS[self.reason]
+
+
+def build_dsig_prompt(messages: list[dict[str, str]], limit: int = DSIG_MAX_PROMPT_CHARS) -> Optional[str]:
+    """Aplatit (system, historique, dernier message) en un prompt borné.
+
+    L'historique le plus ancien est abandonné en premier, comme la troncature
+    existante de l'historique ; le prompt système et le dernier message ne sont
+    JAMAIS coupés : s'ils dépassent seuls la limite, retourne None (l'appelant
+    refuse au lieu d'analyser des données tronquées).
+    """
+    system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+    turns = [m for m in messages if m["role"] != "system"]
+    if not turns:
+        return None
+    last = f"{_ROLE_LABELS['user']} : {turns[-1]['content']}"
+    tail = "Assistant :"
+    budget = limit - len(system) - len(last) - len(tail) - 6  # séparateurs
+    if budget < 0:
+        return None
+    kept: list[str] = []
+    for m in reversed(turns[:-1]):
+        line = f"{_ROLE_LABELS.get(m['role'], 'Utilisateur')} : {m['content']}"
+        if len(line) + 2 > budget:
+            break
+        kept.insert(0, line)
+        budget -= len(line) + 2
+    return "\n\n".join(part for part in (system, *kept, last, tail) if part)
+
+
+class _DsigGatewayClient:
+    """Client de POST /v1/chat. La clé ne quitte jamais le serveur et n'est
+    jamais journalisée (seuls le statut et l'identifiant de requête le sont)."""
+
+    def __init__(self, base_url: str, api_key: str, timeout: float,
+                 transport: Optional[httpx.AsyncBaseTransport] = None):
+        self._url = base_url.rstrip("/") + "/v1/chat"
+        self._headers = {"Authorization": f"Bearer {api_key}"}
+        self._timeout = timeout
+        self._transport = transport
+
+    async def complete(self, messages: list[dict[str, str]], max_tokens: int) -> dict[str, Any]:
+        prompt = build_dsig_prompt(messages)
+        if prompt is None:
+            raise DsigGatewayError("too_large")
+        body = {"prompt": prompt, "max_tokens": max(1, min(max_tokens, DSIG_MAX_TOKENS))}
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+                response = await client.post(self._url, json=body, headers=self._headers)
+        except httpx.HTTPError as exc:
+            logger.warning("Passerelle IA DSIG injoignable : %s", type(exc).__name__)
+            raise DsigGatewayError("unavailable") from None
+        request_id = response.headers.get("x-request-id", "-")
+        if response.status_code == 200:
+            data = response.json()
+            usage = data.get("usage") or {}
+            prompt_tokens = usage.get("prompt_tokens") or 0
+            completion_tokens = usage.get("completion_tokens") or 0
+            return {
+                "content": data.get("text", ""),
+                "model": data.get("model", "dsig"),
+                "provider": "dsig",
+                "tokens": {
+                    "prompt": prompt_tokens,
+                    "completion": completion_tokens,
+                    "total": prompt_tokens + completion_tokens,
+                },
+            }
+        code = ""
+        try:
+            code = (response.json().get("error") or {}).get("code", "")
+        except ValueError:
+            pass
+        if response.status_code in (401, 403):
+            logger.error("Passerelle IA DSIG : clé refusée (statut %s, requête %s)",
+                         response.status_code, request_id)
+            raise DsigGatewayError("misconfigured")
+        if response.status_code == 429:
+            reason = "quota" if code == "quota_exceeded" else "busy"
+        elif response.status_code in (413, 422):
+            reason = "too_large"
+        else:
+            reason = "unavailable"
+        logger.warning("Passerelle IA DSIG : statut %s code=%s (requête %s)",
+                       response.status_code, code or "-", request_id)
+        raise DsigGatewayError(reason)
+
+
+class GroqService:
+    """AI service with automatic fallback: Groq -> OpenRouter -> Gemini -> GLM.
+
+    En mode ``AI_PROVIDER_MODE=dsig_only`` (GSP-AI-01), seule la passerelle IA
+    DSIG est utilisée : aucun client externe n'est créé, aucun repli possible.
+    """
+
+    def __init__(self, dsig_transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
+        self._dsig: Optional[_DsigGatewayClient] = None
+        self._groq: Optional[AsyncGroq] = None
+        self._groq_model: str = settings.GROQ_MODEL
+        self._fallbacks: list[tuple[str, _OpenAICompatibleClient, str]] = []
+        self._max_tokens: int = settings.GROQ_MAX_TOKENS
+
+        if settings.AI_PROVIDER_MODE == "dsig_only":
+            self._dsig = _DsigGatewayClient(
+                settings.DSIG_AI_GATEWAY_URL,
+                settings.DSIG_AI_GATEWAY_KEY,
+                settings.DSIG_AI_TIMEOUT_SECONDS,
+                dsig_transport,
+            )
+            logger.info("AI provider: passerelle DSIG uniquement (aucun repli externe)")
+            return
+
         # --- Groq client (native SDK, not OpenAI-compatible) ---
         groq_key = settings.GROQ_API_KEY
-        self._groq: Optional[AsyncGroq] = (
-            AsyncGroq(api_key=groq_key) if groq_key else None
-        )
-        self._groq_model: str = settings.GROQ_MODEL
+        self._groq = AsyncGroq(api_key=groq_key) if groq_key else None
 
         # --- OpenAI-compatible fallback providers, tried in this order ---
-        self._fallbacks: list[tuple[str, _OpenAICompatibleClient, str]] = []
         for name, api_key, base_url, model in (
             ("openrouter", settings.OPENROUTER_API_KEY, settings.OPENROUTER_BASE_URL, settings.OPENROUTER_MODEL),
             ("gemini", settings.GEMINI_API_KEY, settings.GEMINI_BASE_URL, settings.GEMINI_MODEL),
@@ -121,8 +260,6 @@ class GroqService:
                 self._fallbacks.append((name, client, model))
             except ImportError as exc:
                 logger.warning("%s disabled: %s", name, exc)
-
-        self._max_tokens: int = settings.GROQ_MAX_TOKENS
 
         # Log provider status
         providers = []
@@ -142,10 +279,26 @@ class GroqService:
     # ------------------------------------------------------------------
 
     def _is_available(self) -> bool:
-        return self._groq is not None or bool(self._fallbacks)
+        return self._dsig is not None or self._groq is not None or bool(self._fallbacks)
+
+    async def _dsig_completion(self, messages: list[dict[str, str]], max_tokens: Optional[int]) -> dict[str, Any]:
+        """Mode exclusif : succès ou erreur explicite, jamais de repli externe."""
+        assert self._dsig is not None
+        try:
+            return await self._dsig.complete(messages, max_tokens or self._max_tokens)
+        except DsigGatewayError as exc:
+            return {
+                "content": exc.user_message,
+                "model": "dsig",
+                "provider": "dsig",
+                "tokens": {"prompt": 0, "completion": 0, "total": 0},
+                "error": f"dsig_{exc.reason}",
+            }
 
     @property
     def _active_model_name(self) -> str:
+        if self._dsig:
+            return "dsig"
         if self._groq:
             return self._groq_model
         if self._fallbacks:
@@ -165,6 +318,12 @@ class GroqService:
                 "⚠️ Service AI non disponible. Veuillez configurer "
                 "GROQ_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY ou GLM_API_KEY."
             )
+            return
+
+        if self._dsig:
+            # La passerelle ne diffuse pas : un seul fragment (réponse ou erreur).
+            result = await self._dsig_completion(messages, max_tokens)
+            yield result["content"]
             return
 
         tokens = max_tokens or self._max_tokens
@@ -228,6 +387,9 @@ class GroqService:
 
         if not self._is_available():
             return fallback
+
+        if self._dsig:
+            return await self._dsig_completion(messages, max_tokens)
 
         tokens = max_tokens or self._max_tokens
 

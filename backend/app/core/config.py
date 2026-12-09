@@ -3,7 +3,7 @@ import os
 from typing import List, Union
 
 from dotenv import load_dotenv
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 load_dotenv()
@@ -440,6 +440,18 @@ class Settings(BaseSettings):
     GLM_MODEL: str = os.getenv("GLM_MODEL", "glm-4.6")
     GLM_BASE_URL: str = os.getenv("GLM_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
 
+    # Passerelle IA DSIG (GSP-AI-01) — inférence locale, sans fournisseur externe.
+    # « external » (défaut) : comportement historique (Groq puis replis ci-dessus).
+    # « dsig_only » : SEULE la passerelle DSIG est appelée, aucun repli externe ;
+    # exige l'URL, la clé (secret) et DSIG_AI_SYNTHETIC_DATA=1 tant que la DPIA
+    # (données de mineurs) n'est pas validée — refus de démarrer sinon.
+    AI_PROVIDER_MODE: str = os.getenv("AI_PROVIDER_MODE", "external")
+    DSIG_AI_GATEWAY_URL: str = os.getenv("DSIG_AI_GATEWAY_URL", "")
+    DSIG_AI_GATEWAY_KEY: str = get_secret("DSIG_AI_GATEWAY_KEY", "")
+    # Lus et validés par pydantic-settings (pas de float()/bool() à l'import).
+    DSIG_AI_SYNTHETIC_DATA: bool = False
+    DSIG_AI_TIMEOUT_SECONDS: float = 60.0
+
     # Observabilité — Sentry
     SENTRY_DSN: str = get_secret("SENTRY_DSN", "")
     SENTRY_ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
@@ -474,6 +486,40 @@ class Settings(BaseSettings):
         if not 1 <= v <= 60:
             raise ValueError("WORKER_POLL_DELAY_SECONDS doit être compris entre 1 et 60 secondes.")
         return v
+
+    @field_validator("AI_PROVIDER_MODE", mode="before")
+    @classmethod
+    def _validate_ai_provider_mode(cls, v) -> str:
+        value = str(v or "external").strip().lower()
+        if value not in ("external", "dsig_only"):
+            raise ValueError("AI_PROVIDER_MODE doit valoir « external » ou « dsig_only ».")
+        return value
+
+    @field_validator("DSIG_AI_TIMEOUT_SECONDS", mode="after")
+    @classmethod
+    def _bound_dsig_ai_timeout(cls, v: float) -> float:
+        if not 5 <= v <= 180:
+            raise ValueError("DSIG_AI_TIMEOUT_SECONDS doit être compris entre 5 et 180 secondes.")
+        return v
+
+    @model_validator(mode="after")
+    def _require_dsig_gateway_when_exclusive(self):
+        """dsig_only sans passerelle utilisable = refus de démarrer (jamais de
+        repli silencieux vers un fournisseur externe)."""
+        if self.AI_PROVIDER_MODE != "dsig_only":
+            return self
+        if not self.DSIG_AI_GATEWAY_URL.startswith(("https://", "http://")):
+            raise ValueError("AI_PROVIDER_MODE=dsig_only exige DSIG_AI_GATEWAY_URL (http:// ou https://).")
+        if len(self.DSIG_AI_GATEWAY_KEY) < 32:
+            raise ValueError("AI_PROVIDER_MODE=dsig_only exige DSIG_AI_GATEWAY_KEY (32 caractères minimum).")
+        if not self.DSIG_AI_SYNTHETIC_DATA:
+            # Catalogue de la passerelle : gestion-scolaire-pro = données synthétiques
+            # uniquement tant que la DPIA (données de mineurs) n'est pas validée.
+            raise ValueError(
+                "AI_PROVIDER_MODE=dsig_only exige DSIG_AI_SYNTHETIC_DATA=1 (environnement "
+                "de démonstration déclaré) tant que la DPIA n'est pas validée."
+            )
+        return self
 
     @field_validator("GROQ_MAX_TOKENS", mode="before")
     @classmethod
