@@ -141,3 +141,50 @@ describe('PaymentDialog — Mobile Money reçu', () => {
     expect(screen.getByRole('option', { name: 'Mobile Money (reçu)' })).toBeTruthy();
   });
 });
+
+describe('PaymentDialog — drapeaux opérateurs directs Wave et Orange Money', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.keys(tenantSettings).forEach((key) => delete tenantSettings[key]);
+    vi.spyOn(window, 'open').mockImplementation(() => null);
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: { payment_url: 'https://checkout.example.invalid/test' },
+    });
+  });
+
+  it.each(['enableWave', 'enableOrangeMoney'])(
+    'propose le paiement en ligne si seul %s est activé',
+    (flag) => {
+      tenantSettings[flag] = true;
+      renderDialog();
+      expect(screen.getByRole('option', { name: /Payer en ligne/ })).toBeTruthy();
+    },
+  );
+
+  it('ne propose pas de paiement en ligne si tous les opérateurs sont désactivés', () => {
+    tenantSettings.enableWave = false;
+    tenantSettings.enableOrangeMoney = false;
+    tenantSettings.enableCinetPay = false;
+    tenantSettings.enableMobileMoney = false;
+    renderDialog();
+    expect(screen.queryByRole('option', { name: /Payer en ligne/ })).toBeNull();
+    expect(apiClient.post).not.toHaveBeenCalled();
+  });
+
+  it('Wave seul : initie via le contrat MOBILE_MONEY, sans enregistrement manuel', async () => {
+    tenantSettings.enableWave = true;
+    const user = userEvent.setup();
+    const { onSave, onOpenChange } = renderDialog();
+    await user.selectOptions(screen.getByRole('combobox'), 'online');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le paiement' }));
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith('/payments/intent/', null, {
+        params: {
+          amount: 50000, method: 'MOBILE_MONEY', invoice_id: invoice.id,
+        },
+      });
+    });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
