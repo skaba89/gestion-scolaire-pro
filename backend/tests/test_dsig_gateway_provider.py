@@ -182,6 +182,16 @@ def test_http_200_non_json_fails_closed_without_external_fallback(dsig):
     assert result["provider"] == "dsig"
     assert len(calls) == 1
 
+
+@pytest.mark.parametrize("body", [[], "bad", {"error": []}, {"error": "busy"}])
+def test_malformed_gateway_error_never_raises_or_uses_external_provider(dsig, body):
+    gw = _Gateway(429)
+    gw.body = body
+    result = run(dsig(gw).chat_completion("Bonjour"))
+    assert result["error"] == "dsig_busy"
+    assert result["provider"] == "dsig"
+    assert len(gw.requests) == 1
+
 # ─── Construction du prompt ───────────────────────────────────────────────────
 
 def test_prompt_drops_oldest_history_first_and_keeps_last_message():
