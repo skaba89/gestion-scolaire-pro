@@ -185,13 +185,33 @@ class _DsigGatewayClient:
             raise DsigGatewayError("unavailable") from None
         request_id = response.headers.get("x-request-id", "-")
         if response.status_code == 200:
-            data = response.json()
-            usage = data.get("usage") or {}
-            prompt_tokens = usage.get("prompt_tokens") or 0
-            completion_tokens = usage.get("completion_tokens") or 0
+            # Un succès HTTP n'est pas une réponse IA valide. En cas de JSON
+            # corrompu ou de contrat inattendu : échec explicite, jamais de
+            # réponse vide présentée comme une réussite ou de repli externe.
+            try:
+                data = response.json()
+            except ValueError:
+                data = None
+            if not isinstance(data, dict) or not isinstance(data.get("text"), str) or not data["text"].strip():
+                logger.warning("Passerelle IA DSIG : réponse invalide (requête %s)", request_id)
+                raise DsigGatewayError("unavailable")
+            usage = data.get("usage")
+            if usage is None:
+                usage = {}
+            if not isinstance(usage, dict):
+                logger.warning("Passerelle IA DSIG : usage invalide (requête %s)", request_id)
+                raise DsigGatewayError("unavailable")
+            prompt_tokens = usage.get("prompt_tokens", 0)
+            completion_tokens = usage.get("completion_tokens", 0)
+            if any(type(n) is not int or n < 0 for n in (prompt_tokens, completion_tokens)):
+                logger.warning("Passerelle IA DSIG : comptage de tokens invalide (requête %s)", request_id)
+                raise DsigGatewayError("unavailable")
+            model = data.get("model", "dsig")
+            if not isinstance(model, str) or not model.strip():
+                model = "dsig"
             return {
-                "content": data.get("text", ""),
-                "model": data.get("model", "dsig"),
+                "content": data["text"],
+                "model": model,
                 "provider": "dsig",
                 "tokens": {
                     "prompt": prompt_tokens,
@@ -201,7 +221,11 @@ class _DsigGatewayClient:
             }
         code = ""
         try:
-            code = (response.json().get("error") or {}).get("code", "")
+            failure = response.json()
+            if isinstance(failure, dict):
+                details = failure.get("error")
+                if isinstance(details, dict) and isinstance(details.get("code"), str):
+                    code = details["code"]
         except ValueError:
             pass
         if response.status_code in (401, 403):
