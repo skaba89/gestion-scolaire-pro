@@ -147,6 +147,40 @@ def test_key_never_logged_even_on_rejection(dsig, caplog):
     assert "req-test-0001" in caplog.text  # corrélation conservée
 
 
+
+@pytest.mark.parametrize("payload", [
+    None,
+    [],
+    {},
+    {"text": ""},
+    {"text": None},
+    {"text": 42},
+    {"text": "OK", "usage": []},
+    {"text": "OK", "usage": {"prompt_tokens": "12", "completion_tokens": 2}},
+    {"text": "OK", "usage": {"prompt_tokens": -1, "completion_tokens": 2}},
+])
+def test_success_http_with_invalid_contract_fails_closed(dsig, payload):
+    gw = _Gateway(200, payload)
+    result = run(dsig(gw).chat_completion("Bonjour"))
+    assert result["error"] == "dsig_unavailable"
+    assert result["provider"] == "dsig"
+    assert result["tokens"]["total"] == 0
+    assert len(gw.requests) == 1
+
+
+def test_http_200_non_json_fails_closed_without_external_fallback(dsig):
+    calls = []
+
+    def invalid_response(request):
+        calls.append(request)
+        return httpx.Response(200, text="<html>upstream proxy error</html>")
+
+    service = GroqService(dsig_transport=httpx.MockTransport(invalid_response))
+    result = run(service.chat_completion("Bonjour"))
+    assert result["error"] == "dsig_unavailable"
+    assert result["provider"] == "dsig"
+    assert len(calls) == 1
+
 # ─── Construction du prompt ───────────────────────────────────────────────────
 
 def test_prompt_drops_oldest_history_first_and_keeps_last_message():
