@@ -221,7 +221,11 @@ class _DsigGatewayClient:
             }
         code = ""
         try:
-            code = (response.json().get("error") or {}).get("code", "")
+            failure = response.json()
+            if isinstance(failure, dict):
+                details = failure.get("error")
+                if isinstance(details, dict) and isinstance(details.get("code"), str):
+                    code = details["code"]
         except ValueError:
             pass
         if response.status_code in (401, 403):
