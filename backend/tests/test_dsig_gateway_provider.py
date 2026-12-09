@@ -160,7 +160,8 @@ def test_key_never_logged_even_on_rejection(dsig, caplog):
     {"text": "OK", "usage": {"prompt_tokens": -1, "completion_tokens": 2}},
 ])
 def test_success_http_with_invalid_contract_fails_closed(dsig, payload):
-    gw = _Gateway(200, payload)
+    gw = _Gateway(200)
+    gw.body = payload
     result = run(dsig(gw).chat_completion("Bonjour"))
     assert result["error"] == "dsig_unavailable"
     assert result["provider"] == "dsig"
