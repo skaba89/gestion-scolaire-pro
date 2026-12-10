@@ -38,6 +38,20 @@ describe("ownTenantPath — isolation des URL", () => {
       .toBeNull();
   });
 
+  it("refuse les préfixes similaires qui ne sont pas un segment complet", () => {
+    expect(ownTenantPath("/ecole-aa/admin/students", "ecole-a", "ecole-b", false))
+      .toBeNull();
+    expect(ownTenantPath("/ecole-a-copie/admin/students", "ecole-a", "ecole-b", false))
+      .toBeNull();
+  });
+
+  it("redirige aussi la racine exacte de l'établissement étranger", () => {
+    expect(ownTenantPath("/ecole-a", "ecole-a", "ecole-b", false))
+      .toBe("/ecole-b");
+    expect(ownTenantPath("/ecole-a/", "ecole-a", "ecole-b", false))
+      .toBe("/ecole-b/");
+  });
+
   it("préserve les sous-routes et segments d'URL encodés", () => {
     expect(ownTenantPath("/ecole-a/admin/students/abc%20xyz", "ecole-a", "ecole-b", false))
       .toBe("/ecole-b/admin/students/abc%20xyz");
