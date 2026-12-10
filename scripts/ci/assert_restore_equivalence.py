@@ -141,7 +141,8 @@ def canonical_definition(definition: str) -> str:
         # Patterns only match literal varchar elements. Preserve their order
         # and exact SQL literal spelling, including doubled quotes.
         return "ARRAY_TEXT[" + ",".join(_ARRAY_LITERALS.findall(match.group("values"))) + "]"
-    return _ARRAY_RESTORE.sub(replacement, _ARRAY_SOURCE.sub(replacement, definition))
+    return _ARRAY_RESTORE.sub(replacement, _ARRAY_SOURCE.sub(
+        lambda match: "(" + replacement(match) + ")", definition))
 
 
 def normalized_section(section: str, raw: str) -> object:
