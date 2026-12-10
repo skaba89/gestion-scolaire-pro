@@ -85,6 +85,43 @@ def snapshot(database: str) -> dict[str, str]:
     return result
 
 
+def differences(source: dict[str, str], restored: dict[str, str]) -> dict[str, list[dict]]:
+    """Expose up to five metadata identifiers/changed keys, never column values."""
+    identities = {
+        "columns": ("table", "column"),
+        "constraints": ("table", "name"),
+        "indexes": ("table", "index"),
+    }
+    out = {}
+    for section, keys in identities.items():
+        left = json.loads(source.get(section, "[]"))
+        right = json.loads(restored.get(section, "[]"))
+        if not isinstance(left, list) or not isinstance(right, list):
+            continue
+        def keyed(rows):
+            return {tuple(str(row.get(k, "")) for k in keys): row
+                    for row in rows if isinstance(row, dict)}
+        a, b = keyed(left), keyed(right)
+        changed = []
+        for identity in sorted(set(a) | set(b)):
+            x, y = a.get(identity), b.get(identity)
+            if x == y:
+                continue
+            changed.append({
+                "object": list(identity),
+                "source_present": x is not None,
+                "restore_present": y is not None,
+                "changed_fields": sorted(
+                    k for k in set(x or {}) | set(y or {})
+                    if (x or {}).get(k) != (y or {}).get(k)
+                ),
+            })
+            if len(changed) == 5:
+                break
+        out[section] = changed
+    return out
+
+
 def compare(source: dict[str, str], restored: dict[str, str]) -> dict:
     mismatches = [k for k in (*QUERIES, "row_counts") if source.get(k) != restored.get(k)]
     tables = json.loads(source.get("tables_rls", "[]"))
@@ -98,6 +135,7 @@ def compare(source: dict[str, str], restored: dict[str, str]) -> dict:
     return {
         "decision": "PASS_SCHEMA_RESTORE" if not mismatches and not reasons else "NO_GO",
         "different_sections": mismatches, "reasons": reasons,
+        "difference_diagnostics": differences(source, restored) if mismatches else {},
         "table_count": len(tables), "policy_count": len(policies),
         "migration_count": len(versions),
         "schema_digest": hashlib.sha256(
