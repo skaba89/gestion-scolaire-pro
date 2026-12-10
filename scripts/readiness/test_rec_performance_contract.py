@@ -47,7 +47,11 @@ class PerformanceContractTests(unittest.TestCase):
         data["concurrent_users"] = 2
         result = evaluate(data)
         self.assertEqual(result["decision"], "BLOCKED")
-        self.assertEqual(len(result["reasons"]), 2)
+        self.assertEqual(result["reasons"], [
+            "moins de 100 requêtes observées",
+            "moins de 10 utilisateurs concurrents",
+            "taux d\u0027erreur > 1%",
+        ])
 
     def test_slo_breach_blocks(self):
         data = report()
