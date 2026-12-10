@@ -1,0 +1,24 @@
+name: P1 Operational Manifest Self-Test
+on:
+  pull_request:
+    paths:
+      - 'scripts/readiness/init_operational_evidence.py'
+      - '.github/workflows/p1-operational-manifest-selftest.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/readiness/init_operational_evidence.py'
+      - '.github/workflows/p1-operational-manifest-selftest.yml'
+permissions:
+  contents: read
+jobs:
+  operational-manifest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m py_compile scripts/readiness/init_operational_evidence.py
+      - run: python scripts/readiness/init_operational_evidence.py --self-test
