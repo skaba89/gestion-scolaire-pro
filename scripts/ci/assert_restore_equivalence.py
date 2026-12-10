@@ -22,10 +22,10 @@ QUERIES = {
       'force', c.relforcerowsecurity) ORDER BY n.nspname, c.relname)::text, '[]')
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relkind IN ('r','p');""",
+    # Preserve column order via ORDER BY but ignore numeric attnum gaps left by DROP COLUMN.
     "columns": """SELECT COALESCE(jsonb_agg(jsonb_build_object(
       'table',table_name,'column',column_name,'type',data_type,
-      'udt',udt_name,'nullable',is_nullable,'default',column_default,
-      'ordinal',ordinal_position)
+      'udt',udt_name,'nullable',is_nullable,'default',column_default)
       ORDER BY table_name,ordinal_position)::text,'[]')
       FROM information_schema.columns WHERE table_schema='public';""",
     "constraints": """SELECT COALESCE(jsonb_agg(jsonb_build_object(
