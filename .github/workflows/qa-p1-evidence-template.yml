@@ -1,0 +1,26 @@
+name: P1 REC Evidence Template Self-Test
+on:
+  pull_request:
+    paths:
+      - 'scripts/readiness/initialize_demo_evidence.py'
+      - '.github/workflows/qa-p1-evidence-template.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/readiness/initialize_demo_evidence.py'
+      - '.github/workflows/qa-p1-evidence-template.yml'
+permissions:
+  contents: read
+jobs:
+  guard-selftest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile
+        run: python -m py_compile scripts/readiness/initialize_demo_evidence.py
+      - name: Verify fail-closed guards
+        run: python scripts/readiness/initialize_demo_evidence.py --self-test
