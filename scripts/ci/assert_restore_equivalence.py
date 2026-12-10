@@ -124,8 +124,39 @@ def differences(source: dict[str, str], restored: dict[str, str]) -> dict[str, l
     return out
 
 
+# PostgreSQL may re-deparse varchar[] -> text[] casts after pg_restore.
+# Canonicalize ONLY these two exact verified forms. Never discard arbitrary
+# SQL, CHECK predicates, index WHERE conditions or elements/order of arrays.
+_ARRAY_SOURCE = re.compile(
+    r"\(\(ARRAY\[(?P<values>(?:'(?:[^']|'')*'::character varying(?:, )?)+)\]\)::text\[\]\)"
+)
+_ARRAY_RESTORE = re.compile(
+    r"ARRAY\[(?P<values>(?:\('(?:[^']|'')*'::character varying\)::text(?:, )?)+)\]"
+)
+_ARRAY_LITERALS = re.compile(r"'(?:[^']|'')*'")
+
+
+def canonical_definition(definition: str) -> str:
+    def replacement(match: re.Match[str]) -> str:
+        # Patterns only match literal varchar elements. Preserve their order
+        # and exact SQL literal spelling, including doubled quotes.
+        return "ARRAY_TEXT[" + ",".join(_ARRAY_LITERALS.findall(match.group("values"))) + "]"
+    return _ARRAY_RESTORE.sub(replacement, _ARRAY_SOURCE.sub(replacement, definition))
+
+
+def normalized_section(section: str, raw: str) -> object:
+    parsed = json.loads(raw)
+    if section not in ("constraints", "indexes"):
+        return parsed
+    for item in parsed:
+        if isinstance(item, dict) and isinstance(item.get("definition"), str):
+            item["definition"] = canonical_definition(item["definition"])
+    return parsed
+
+
 def compare(source: dict[str, str], restored: dict[str, str]) -> dict:
-    mismatches = [k for k in (*QUERIES, "row_counts") if source.get(k) != restored.get(k)]
+    mismatches = [k for k in (*QUERIES, "row_counts")
+                  if normalized_section(k, source.get(k, "[]")) != normalized_section(k, restored.get(k, "[]"))]
     tables = json.loads(source.get("tables_rls", "[]"))
     versions = json.loads(source.get("migrations", "[]"))
     policies = json.loads(source.get("policies", "[]"))
@@ -164,7 +195,23 @@ def main(args: list[str]) -> int:
         changed_counts = dict(fixtures)
         changed_counts["row_counts"] = '[{"table":"students","rows":1}]'
         assert "row_counts" in compare(fixtures, changed_counts)["different_sections"]
-        print("5/5 restore comparison self-tests passed")
+        source_check = "CHECK (((severity)::text = ANY ((ARRAY['low'::character varying, 'high'::character varying])::text[])))"
+        restored_check = "CHECK (((severity)::text = ANY (ARRAY[('low'::character varying)::text, ('high'::character varying)::text])))"
+        assert canonical_definition(source_check) == canonical_definition(restored_check)
+        assert canonical_definition(source_check) != canonical_definition(
+            restored_check.replace("'high'", "'critical'"))
+        assert canonical_definition("CHECK (severity > 0)") != canonical_definition(
+            "CHECK (severity > 1)")
+        assert canonical_definition(source_check + " AND tenant_id IS NOT NULL") != canonical_definition(restored_check)
+        fixtures["constraints"] = json.dumps([{"table": "a", "name": "check", "definition": source_check}])
+        equivalent = dict(fixtures)
+        equivalent["constraints"] = json.dumps([{"table": "a", "name": "check", "definition": restored_check}])
+        assert compare(fixtures, equivalent)["decision"] == "PASS_SCHEMA_RESTORE"
+        invalid = dict(equivalent)
+        invalid["constraints"] = json.dumps([{"table": "a", "name": "check",
+                                               "definition": restored_check.replace("'high'", "'critical'")}])
+        assert "constraints" in compare(fixtures, invalid)["different_sections"]
+        print("11/11 restore comparison self-tests passed")
         return 0
     if len(args) != 2 or args[0] == args[1]:
         print("Usage: assert_restore_equivalence.py source_db restored_db",
