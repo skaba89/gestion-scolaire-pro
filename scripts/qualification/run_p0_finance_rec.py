@@ -27,17 +27,17 @@ def preflight(env: dict[str, str]) -> list[str]:
     }
     errors = [f"{key} must equal {value}" for key, value in requirements.items()
               if env.get(key) != value]
-    urls = [(k, env.get(k, "")) for k in ("DATABASE_URL", "DATABASE_URL_SYNC")]
+    urls = [(k, env.get(k, "")) for k in ("DATABASE_URL", "DATABASE_URL_SYNC", "DATABASE_URL_ASYNC")]
     active = [(k, u) for k, u in urls if u]
-    if not active:
-        errors.append("explicit local REC PostgreSQL URL required")
+    if not env.get("DATABASE_URL_SYNC"):
+        errors.append("DATABASE_URL_SYNC must explicitly identify the REC PostgreSQL database")
     identities = set()
     for key, raw in active:
         try:
             parsed = urlsplit(raw)
             host = (parsed.hostname or "").lower()
             db = parsed.path.lstrip("/").lower()
-            if parsed.scheme not in ("postgresql", "postgresql+psycopg2", "postgresql+psycopg"):
+            if parsed.scheme not in ("postgresql", "postgresql+psycopg2", "postgresql+psycopg", "postgresql+asyncpg"):
                 errors.append(f"{key} must use synchronous PostgreSQL")
             if host not in ("localhost", "127.0.0.1", "::1"):
                 errors.append(f"{key} must use loopback host")
@@ -68,7 +68,8 @@ def main() -> int:
         assert preflight({**good, "DATABASE_URL_SYNC": "postgresql://test@remote.example/rec_synthetic"})
         assert preflight({**good, "DATABASE_URL_SYNC": "postgresql://test@localhost:5432/other_db"})
         assert preflight({**good, "DATABASE_URL": "postgresql://test@localhost:5433/rec_synthetic"})
-        print("8/8 finance runner guards passed")
+        assert preflight({**good, "DATABASE_URL_ASYNC": "postgresql+asyncpg://test@prod.example/rec_synthetic"})
+        print("9/9 finance runner guards passed")
         return 0
     if sys.argv[1:]:
         print("Only --self-test is supported; no unrestricted pytest args", file=sys.stderr)
