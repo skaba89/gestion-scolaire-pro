@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { useParams, Navigate } from "react-router-dom";
+import { useParams, Navigate, useLocation } from "react-router-dom";
+import { ownTenantPath } from "@/lib/tenant-path";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePublicTenant } from "@/hooks/usePublicTenant";
@@ -30,9 +31,17 @@ function TenantSkeleton() {
  */
 export function TenantRoute({ children }: { children: React.ReactNode }) {
     const { tenantSlug } = useParams<{ tenantSlug: string }>();
-    const { tenant: authTenant } = useAuth();
+    const { user, isLoading: authLoading, tenant: authTenant, isSuperAdmin } = useAuth();
+    const location = useLocation();
     const { tenant, isLoading: tenantCtxLoading, setCurrentTenant } = useTenant();
     const { data: publicTenant, isLoading: publicLoading } = usePublicTenant(tenantSlug);
+
+    // Do not wait for an unauthorised school public profile before redirecting.
+    // ProtectedRoute lives below this tenant gate and may never mount while
+    // publicLoading keeps the outer skeleton active.
+    const foreignTenantRedirect = !authLoading && user
+        ? ownTenantPath(location.pathname, tenantSlug, authTenant?.slug, isSuperAdmin())
+        : null;
 
     const isOwn = Boolean(authTenant && authTenant.slug === tenantSlug);
     // Sans fiche publique, un contexte déjà posé sur cette adresse reste valable (comportement conservé).
@@ -47,6 +56,10 @@ export function TenantRoute({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         if (target && !aligned) setCurrentTenant(target);
     }, [target, aligned, setCurrentTenant]);
+
+    if (foreignTenantRedirect) {
+        return <Navigate to={`${foreignTenantRedirect}${location.search}${location.hash}`} replace />;
+    }
 
     if (tenantCtxLoading || (!isOwn && publicLoading)) return <TenantSkeleton />;
 
