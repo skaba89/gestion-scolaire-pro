@@ -66,6 +66,20 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evaluate(data, now=NOW)
 
+    def test_http_and_local_evidence_rejected(self):
+        for reference in ("http://github.com/proof/123", "file:///tmp/evidence.json",
+                          "https://user:password@example.com/proof",
+                          "https://localhost/proof/123"):
+            with self.subTest(reference=reference):
+                data = manifest()
+                data["checks"]["ci"]["evidence"] = reference
+                self.assertIn("ci", evaluate(data, now=NOW)["blocked"])
+
+    def test_valid_https_evidence_is_accepted_for_review(self):
+        data = manifest()
+        data["checks"]["ci"]["evidence"] = "https://github.com/example/proof/123"
+        self.assertNotIn("ci", evaluate(data, now=NOW)["blocked"])
+
     def test_approval_is_not_inferred(self):
         data = manifest()
         data["checks"]["rollback"]["status"] = "PENDING"

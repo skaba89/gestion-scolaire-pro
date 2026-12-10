@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 import re
 import sys
+from urllib.parse import urlsplit
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 REQUIRED = {
@@ -68,6 +69,18 @@ def evaluate(source: object, *, now: datetime | None = None) -> dict:
         ref = c.get("evidence")
         if not isinstance(ref, str) or len(ref.strip()) < 12:
             errors.append("missing evidence reference")
+        else:
+            # Evidence may be a GitHub CI URL or an HTTPS evidence archive.
+            # Reject local files, script URIs, embedded credentials and
+            # malformed references; this does NOT authenticate the artifact.
+            try:
+                parsed = urlsplit(ref.strip())
+                if (parsed.scheme != "https" or not parsed.hostname
+                        or parsed.username or parsed.password
+                        or parsed.hostname in ("localhost", "127.0.0.1")):
+                    errors.append("evidence reference must be an HTTPS URL without credentials")
+            except ValueError:
+                errors.append("malformed evidence URL")
         if c.get("reviewed_by") in (None, "") or not isinstance(c.get("reviewed_by"), str):
             errors.append("independent reviewer missing")
         try:
