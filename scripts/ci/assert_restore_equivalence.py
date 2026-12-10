@@ -65,11 +65,28 @@ def snapshot(database: str) -> dict[str, str]:
         if not isinstance(parsed, list):
             raise ValueError(f"{kind}: expected JSON array from pg catalog")
         result[kind] = value
+    # Count actual rows, never rely on pg_stat estimates.
+    tables = json.loads(result["tables_rls"])
+    counts = []
+    for table in tables:
+        name = table["table"]
+        if not isinstance(name, str) or not name or chr(0) in name:
+            raise ValueError("invalid table identifier")
+        quoted = '"' + name.replace('"', '""') + '"'
+        cmd = ["psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1",
+               "-d", database, "-c", f"SELECT count(*) FROM public.{quoted};"]
+        proc = subprocess.run(cmd, check=True, capture_output=True, text=True,
+                              timeout=45, env=os.environ.copy())
+        value = proc.stdout.strip()
+        if not value.isdigit():
+            raise ValueError("invalid row-count result")
+        counts.append({"table": name, "rows": int(value)})
+    result["row_counts"] = json.dumps(counts, sort_keys=True)
     return result
 
 
 def compare(source: dict[str, str], restored: dict[str, str]) -> dict:
-    mismatches = [k for k in QUERIES if source.get(k) != restored.get(k)]
+    mismatches = [k for k in (*QUERIES, "row_counts") if source.get(k) != restored.get(k)]
     tables = json.loads(source.get("tables_rls", "[]"))
     versions = json.loads(source.get("migrations", "[]"))
     policies = json.loads(source.get("policies", "[]"))
@@ -85,7 +102,7 @@ def compare(source: dict[str, str], restored: dict[str, str]) -> dict:
         "migration_count": len(versions),
         "schema_digest": hashlib.sha256(
             json.dumps(source, sort_keys=True).encode()).hexdigest(),
-        "scope": "Catalog + Alembic equivalence; NOT business row reconciliation or full RTO/RPO",
+        "scope": "Catalog + exact table row counts + Alembic; NOT financial amount reconciliation or RTO/RPO",
     }
 
 
@@ -102,7 +119,12 @@ def main(args: list[str]) -> int:
         changed["policies"] = '[]'
         assert "policies" in compare(fixtures, changed)["different_sections"]
         assert compare({k: "[]" for k in QUERIES}, fixtures)["decision"] == "NO_GO"
-        print("3/3 restore comparison self-tests passed")
+        fixtures["row_counts"] = '[{"table":"students","rows":2}]'
+        assert compare(fixtures, fixtures)["decision"] == "PASS_SCHEMA_RESTORE"
+        changed_counts = dict(fixtures)
+        changed_counts["row_counts"] = '[{"table":"students","rows":1}]'
+        assert "row_counts" in compare(fixtures, changed_counts)["different_sections"]
+        print("5/5 restore comparison self-tests passed")
         return 0
     if len(args) != 2 or args[0] == args[1]:
         print("Usage: assert_restore_equivalence.py source_db restored_db",
