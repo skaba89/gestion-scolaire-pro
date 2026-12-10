@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Compare REAL source and restored PostgreSQL schema on disposable CI databases.
+
+Read-only psql catalog queries. Never initiates backup, restore or any DDL.
+Check table RLS flags/policies, columns, constraints, indexes and Alembic
+versions; hash only schema metadata, no student data or secrets.
+Usage: python scripts/ci/assert_restore_equivalence.py source_db restored_db
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+IDENT = re.compile(r"[a-z][a-z0-9_]{0,62}\Z")
+QUERIES = {
+    "tables_rls": """SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'schema', n.nspname, 'table', c.relname, 'rls', c.relrowsecurity,
+      'force', c.relforcerowsecurity) ORDER BY n.nspname, c.relname)::text, '[]')
+      FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind IN ('r','p');""",
+    "columns": """SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'table',table_name,'column',column_name,'type',data_type,
+      'udt',udt_name,'nullable',is_nullable,'default',column_default,
+      'ordinal',ordinal_position)
+      ORDER BY table_name,ordinal_position)::text,'[]')
+      FROM information_schema.columns WHERE table_schema='public';""",
+    "constraints": """SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'table',c.relname,'name',con.conname,'type',con.contype,
+      'definition',pg_get_constraintdef(con.oid))
+      ORDER BY c.relname,con.conname)::text,'[]')
+      FROM pg_constraint con
+      JOIN pg_class c ON c.oid=con.conrelid
+      JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public';""",
+    "indexes": """SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'table',tablename,'index',indexname,'definition',indexdef)
+      ORDER BY tablename,indexname)::text,'[]')
+      FROM pg_indexes WHERE schemaname='public';""",
+    "policies": """SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'table',tablename,'name',policyname,'permissive',permissive,
+      'roles',roles,'cmd',cmd,'qual',qual,'check',with_check)
+      ORDER BY tablename,policyname)::text,'[]')
+      FROM pg_policies WHERE schemaname='public';""",
+    "migrations": """SELECT COALESCE(jsonb_agg(version_num ORDER BY version_num)::text,'[]')
+      FROM alembic_version;""",
+}
+
+
+def snapshot(database: str) -> dict[str, str]:
+    if not IDENT.fullmatch(database):
+        raise ValueError("database must be a simple lower-case identifier")
+    result = {}
+    for kind, query in QUERIES.items():
+        cmd = ["psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1",
+               "-d", database, "-c", query]
+        proc = subprocess.run(cmd, check=True, capture_output=True, text=True,
+                              timeout=45, env=os.environ.copy())
+        value = proc.stdout.strip()
+        # Guard: invalid or empty psql output is not evidence.
+        parsed = json.loads(value)
+        if not isinstance(parsed, list):
+            raise ValueError(f"{kind}: expected JSON array from pg catalog")
+        result[kind] = value
+    return result
+
+
+def compare(source: dict[str, str], restored: dict[str, str]) -> dict:
+    mismatches = [k for k in QUERIES if source.get(k) != restored.get(k)]
+    tables = json.loads(source.get("tables_rls", "[]"))
+    versions = json.loads(source.get("migrations", "[]"))
+    policies = json.loads(source.get("policies", "[]"))
+    reasons = []
+    if not tables or not versions or not policies:
+        reasons.append("empty schema, migration chain or RLS policies")
+    if not any(t["rls"] for t in tables):
+        reasons.append("no RLS-enabled table")
+    return {
+        "decision": "PASS_SCHEMA_RESTORE" if not mismatches and not reasons else "NO_GO",
+        "different_sections": mismatches, "reasons": reasons,
+        "table_count": len(tables), "policy_count": len(policies),
+        "migration_count": len(versions),
+        "schema_digest": hashlib.sha256(
+            json.dumps(source, sort_keys=True).encode()).hexdigest(),
+        "scope": "Catalog + Alembic equivalence; NOT business row reconciliation or full RTO/RPO",
+    }
+
+
+def main(args: list[str]) -> int:
+    if args == ["--self-test"]:
+        fixtures = {k: "[]" for k in QUERIES}
+        fixtures.update({
+            "tables_rls": '[{"table":"students","rls":true,"force":true}]',
+            "policies": '[{"table":"students","name":"tenant_policy"}]',
+            "migrations": '["20261210_0001"]',
+        })
+        assert compare(fixtures, fixtures)["decision"] == "PASS_SCHEMA_RESTORE"
+        changed = dict(fixtures)
+        changed["policies"] = '[]'
+        assert "policies" in compare(fixtures, changed)["different_sections"]
+        assert compare({k: "[]" for k in QUERIES}, fixtures)["decision"] == "NO_GO"
+        print("3/3 restore comparison self-tests passed")
+        return 0
+    if len(args) != 2 or args[0] == args[1]:
+        print("Usage: assert_restore_equivalence.py source_db restored_db",
+              file=sys.stderr)
+        return 2
+    try:
+        source, restored = (snapshot(db) for db in args)
+        result = compare(source, restored)
+    except (ValueError, KeyError, json.JSONDecodeError,
+            subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        print(json.dumps({"decision": "ERROR", "reason": type(exc).__name__}))
+        return 2
+    print(json.dumps(result, indent=2))
+    return 0 if result["decision"] == "PASS_SCHEMA_RESTORE" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
