@@ -115,6 +115,8 @@ def differences(source: dict[str, str], restored: dict[str, str]) -> dict[str, l
                     k for k in set(x or {}) | set(y or {})
                     if (x or {}).get(k) != (y or {}).get(k)
                 ),
+                "definition_from_source": str((x or {}).get("definition", ""))[:1000],
+                "definition_from_restore": str((y or {}).get("definition", ""))[:1000],
             })
             if len(changed) == 5:
                 break
