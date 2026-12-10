@@ -218,6 +218,12 @@ describe("ProtectedRoute", () => {
 
 describe("TenantRoute", () => {
   beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      user: null,
+      isLoading: false,
+      tenant: null,
+      isSuperAdmin: () => false,
+    });
     mockNavigate.mockReset();
     mockUsePublicTenant.mockReset();
     mockUsePublicTenant.mockReturnValue({ data: undefined, isLoading: false });
