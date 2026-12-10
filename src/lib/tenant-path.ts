@@ -13,6 +13,7 @@ export const ownTenantPath = (
 ): string | null => {
   if (!urlSlug || !ownSlug || isSuperAdmin || urlSlug === ownSlug) return null;
   const prefix = `/${urlSlug}`;
-  if (!pathname.startsWith(prefix)) return null;
+  // Segment boundary matters: /ecole-a must never match /ecole-aa.
+  if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return null;
   return `/${ownSlug}${pathname.slice(prefix.length)}`;
 };
