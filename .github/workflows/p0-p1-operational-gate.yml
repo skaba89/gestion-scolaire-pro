@@ -1,0 +1,28 @@
+name: P0 P1 Operational Gate Tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/readiness/evaluate_operational_p0_p1.py'
+      - 'scripts/readiness/test_operational_p0_p1.py'
+      - '.github/workflows/p0-p1-operational-gate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/readiness/evaluate_operational_p0_p1.py'
+      - 'scripts/readiness/test_operational_p0_p1.py'
+      - '.github/workflows/p0-p1-operational-gate.yml'
+permissions:
+  contents: read
+jobs:
+  operational-gate-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile
+        run: python -m py_compile scripts/readiness/evaluate_operational_p0_p1.py scripts/readiness/test_operational_p0_p1.py
+      - name: Gate regression tests
+        run: python scripts/readiness/test_operational_p0_p1.py -v
