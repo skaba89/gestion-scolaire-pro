@@ -89,6 +89,18 @@ test.describe('Isolation entre établissements', () => {
 test.describe("URL d'un autre établissement", () => {
   test.use({ storageState: stateFile('witness') });
 
+  test("une URL étrangère conserve le chemin et les paramètres après redirection sécurisée", async ({ page }) => {
+    const { uls, witness } = credentials();
+    await page.goto(`/${uls.slug}/admin/students?tab=list#integration`);
+    await expect(page).toHaveURL((url) =>
+      url.pathname === `/${witness.slug}/admin/students` &&
+      url.searchParams.get('tab') === 'list' &&
+      url.hash === '#integration'
+    );
+    // The address and visible content must never identify the foreign school.
+    await expect(page.getByText('Université La Source')).toHaveCount(0);
+  });
+
   test("l'admin du témoin est renvoyé vers son propre établissement", async ({ page }) => {
     const { uls, witness } = credentials();
     await page.goto(`/${uls.slug}/admin/students`);
