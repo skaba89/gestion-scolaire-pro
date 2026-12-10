@@ -54,8 +54,11 @@ export function TenantRoute({ children }: { children: React.ReactNode }) {
     const aligned = Boolean(tenant && target && tenant.slug === target.slug && !missingSettings);
 
     useEffect(() => {
+        // A foreign-school URL must NEVER install that school into the
+        // authenticated user tenant context, even for a single render.
+        if (foreignTenantRedirect) return;
         if (target && !aligned) setCurrentTenant(target);
-    }, [target, aligned, setCurrentTenant]);
+    }, [target, aligned, foreignTenantRedirect, setCurrentTenant]);
 
     if (foreignTenantRedirect) {
         return <Navigate to={`${foreignTenantRedirect}${location.search}${location.hash}`} replace />;
