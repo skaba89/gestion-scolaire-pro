@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import re
 import sys
+from urllib.parse import urlsplit
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 FIELDS = {"candidate_commit", "environment", "data_kind", "backup_completed_at",
@@ -44,6 +45,13 @@ def evaluate(data: object) -> dict:
         value = data[field]
         if not isinstance(value, str) or len(value.strip()) < 12:
             raise ValueError("référence de journal manquante")
+        try:
+            url = urlsplit(value.strip())
+            if (url.scheme != "https" or not url.hostname or url.username
+                    or url.password or url.hostname.lower() in ("localhost", "127.0.0.1", "::1")):
+                raise ValueError("journal : URL HTTPS distante sans identifiants requise")
+        except ValueError as exc:
+            raise ValueError("journal : URL HTTPS valide requise") from exc
     backup = parse_utc(data["backup_completed_at"])
     incident = parse_utc(data["incident_at"])
     start = parse_utc(data["restore_started_at"])
