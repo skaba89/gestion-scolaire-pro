@@ -588,6 +588,13 @@ jobs:
             -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" \
             -d schoolflow_restore_drill -v ON_ERROR_STOP=1 \
             -c "SELECT count(*) FROM alembic_version;"
+          # Independent catalog equivalence against the actual restored DB:
+          # schemas/columns/indexes/constraints/RLS policies/Alembic.
+          # The two DBs are disposable on this GitHub runner.
+          export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGUSER="$DB_USER"
+          export PGPASSWORD="$DB_PASSWORD"
+          python scripts/ci/assert_restore_equivalence.py \
+            schoolflow_test schoolflow_restore_drill
 
       - name: Install coverage tools
         run: pip install pytest-cov
