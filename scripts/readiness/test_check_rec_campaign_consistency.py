@@ -15,8 +15,8 @@ def recovery():
         "restore_started_at": "2026-12-06T09:06:00Z",
         "database_ready_at": "2026-12-06T09:07:00Z",
         "app_ready_at": "2026-12-06T09:08:00Z",
-        "source_log_ref": "local-source-evidence",
-        "restore_log_ref": "local-restore-evidence",
+        "source_log_ref": "https://github.com/example/proof/source",
+        "restore_log_ref": "https://github.com/example/proof/restore",
     }
 
 
@@ -25,7 +25,7 @@ def performance():
         "environment": "isolated_rec", "data_kind": "synthetic",
         "candidate_commit": SHA, "requests": 1000, "errors": 2,
         "p95_ms": 600, "p99_ms": 1400, "concurrent_users": 20,
-        "report_ref": "local-synthetic-load-evidence",
+        "report_ref": "https://github.com/example/proof/load",
     }
 
 
