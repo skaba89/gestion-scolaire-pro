@@ -1,0 +1,26 @@
+name: P1 Restore Drift Regression Tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/ci/assert_restore_equivalence.py'
+      - 'scripts/ci/test_restore_drift_regressions.py'
+      - '.github/workflows/p1-restore-drift-regressions.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/ci/assert_restore_equivalence.py'
+      - 'scripts/ci/test_restore_drift_regressions.py'
+      - '.github/workflows/p1-restore-drift-regressions.yml'
+permissions:
+  contents: read
+jobs:
+  restore-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest scripts.ci.test_restore_drift_regressions -v
+      - run: python scripts/ci/assert_restore_equivalence.py --self-test
