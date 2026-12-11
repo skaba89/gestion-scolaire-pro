@@ -1,0 +1,26 @@
+name: P1 REC Performance Contract Tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/readiness/test_rec_performance_contract.py'
+      - 'scripts/readiness/evaluate_rec_performance.py'
+      - '.github/workflows/p1-rec-performance-contract.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/readiness/test_rec_performance_contract.py'
+      - 'scripts/readiness/evaluate_rec_performance.py'
+      - '.github/workflows/p1-rec-performance-contract.yml'
+permissions:
+  contents: read
+jobs:
+  perf-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m py_compile scripts/readiness/evaluate_rec_performance.py scripts/readiness/test_rec_performance_contract.py
+      - run: python -m unittest scripts/readiness/test_rec_performance_contract.py -v
