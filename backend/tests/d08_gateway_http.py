@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 from io import BytesIO
+from time import sleep
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -18,6 +19,7 @@ OCR = "/v1/documents/extract"
 RAG_QUERY = "/v1/rag/query"
 RAG_DOCUMENTS = "/v1/rag/documents"
 RAG_QUESTION = "Quelle est la salle réservée aux demandes de réservation de matériel ?"
+GATEWAY_MIN_INTERVAL_SECONDS = 5
 
 
 def _client(variable: str) -> httpx.Client:
@@ -89,10 +91,12 @@ def test_d08_administration_courrier_et_mode_degrade():
         supported = _json(school.post(CHAT, json=assistance, headers=admin))
         assert supported["model"] == "qwen3:1.7b"
         assert supported["response"].strip() and supported["tokens"]["total"] > 0
+        sleep(GATEWAY_MIN_INTERVAL_SECONDS)
         drafted = _json(school.post(CHAT, json=letter, headers=admin))
         assert drafted["model"] == supported["model"]
         assert "indigo" in drafted["response"].casefold()
         assert drafted["tokens"]["total"] > 0
+        sleep(GATEWAY_MIN_INTERVAL_SECONDS)
         assessed = _json(school.post(AUDIT, json=audit, headers=admin))
         assert assessed["analysis"].strip()
         assert "indisponible" not in assessed["analysis"].casefold()
@@ -141,6 +145,7 @@ def test_d08_ocr_et_rag_direct_gateway_sur_le_corpus_synthetique():
         assert {citation["document_id"] for citation in answer["citations"]} == {document["document_id"]}
         assert any("Indigo" in citation["excerpt"] for citation in answer["citations"])
 
+        sleep(GATEWAY_MIN_INTERVAL_SECONDS)
         for headers, question in (
             (other_school, RAG_QUESTION),
             (school, "Quelle est la masse de la planète Neptune ?"),
