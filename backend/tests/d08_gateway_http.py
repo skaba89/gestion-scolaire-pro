@@ -89,7 +89,7 @@ def test_d08_administration_courrier_et_mode_degrade():
         assert school.get(f"/api/v1/tenants/{other_tenant_id}/", headers=admin).status_code in {403, 404}
 
         supported = _json(school.post(CHAT, json=assistance, headers=admin))
-        assert supported["model"] == "qwen3:1.7b"
+        assert supported["model"] == "qwen3:4b-q4_K_M"
         assert supported["response"].strip() and supported["tokens"]["total"] > 0
         sleep(GATEWAY_MIN_INTERVAL_SECONDS)
         drafted = _json(school.post(CHAT, json=letter, headers=admin))
