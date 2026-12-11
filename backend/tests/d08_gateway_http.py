@@ -137,6 +137,8 @@ def test_d08_ocr_et_rag_direct_gateway_sur_le_corpus_synthetique():
         )
         query = {"question": RAG_QUESTION, "collection": collection}
         assert gateway.post(RAG_QUERY, json=query, headers=chat_only).status_code == 403
+        # Indexing also consumes an inference slot for this credential.
+        sleep(GATEWAY_MIN_INTERVAL_SECONDS)
         answer = _json(gateway.post(RAG_QUERY, json=query, headers=school))
         assert answer["grounded"] is True
         assert answer["insufficient_information"] is False
