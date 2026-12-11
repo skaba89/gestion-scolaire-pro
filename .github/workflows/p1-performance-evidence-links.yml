@@ -1,0 +1,25 @@
+name: P1 REC Performance Evidence URL Tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/readiness/evaluate_rec_performance.py'
+      - 'scripts/readiness/test_performance_evidence_links.py'
+      - '.github/workflows/p1-performance-evidence-links.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/readiness/evaluate_rec_performance.py'
+      - 'scripts/readiness/test_performance_evidence_links.py'
+      - '.github/workflows/p1-performance-evidence-links.yml'
+permissions:
+  contents: read
+jobs:
+  evidence-url:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest scripts.readiness.test_performance_evidence_links -v

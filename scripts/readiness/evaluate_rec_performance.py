@@ -10,6 +10,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from urllib.parse import urlsplit
 
 KEYS = {"environment", "data_kind", "candidate_commit", "requests",
         "errors", "p95_ms", "p99_ms", "concurrent_users", "report_ref"}
@@ -29,6 +30,13 @@ def evaluate(data: object) -> dict:
         raise ValueError("mesures isolées sur données synthétiques uniquement")
     if not isinstance(data["report_ref"], str) or len(data["report_ref"].strip()) < 12:
         raise ValueError("référence de rapport manquante")
+    try:
+        ref = urlsplit(data["report_ref"].strip())
+        if (ref.scheme != "https" or not ref.hostname or ref.username
+                or ref.password or ref.hostname.lower() in ("localhost", "127.0.0.1", "::1")):
+            raise ValueError("rapport : URL HTTPS distante sans identifiants requise")
+    except ValueError as exc:
+        raise ValueError("rapport : URL HTTPS valide requise") from exc
     for key in ("requests", "errors", "concurrent_users"):
         if type(data[key]) is not int or data[key] < 0:
             raise ValueError(f"{key} doit être un entier positif")
