@@ -1,0 +1,68 @@
+{
+  "candidate_commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+  "checks": {
+    "ci": {
+      "status": "PASS",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T07:00:28Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/actions/runs/48883298414",
+      "reviewed_by": ""
+    },
+    "mobile_money": {
+      "status": "PASS",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T07:09:10Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#3-mobile-money-simulé",
+      "reviewed_by": ""
+    },
+    "tenant_isolation": {
+      "status": "PASS",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T07:32:31Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#4-isolation-des-établissements",
+      "reviewed_by": ""
+    },
+    "security": {
+      "status": "PENDING",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T07:00:28Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#9-risques-résiduels",
+      "reviewed_by": ""
+    },
+    "restore": {
+      "status": "PASS",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T08:02:47Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#6-restauration-restore-20261212t080112z",
+      "reviewed_by": ""
+    },
+    "financial_integrity": {
+      "status": "PASS",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T09:46:07Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#7-charge-métier",
+      "reviewed_by": ""
+    },
+    "performance": {
+      "status": "FAIL",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T09:46:07Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#7-charge-métier",
+      "reviewed_by": ""
+    },
+    "rollback": {
+      "status": "PASS",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T08:00:35Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#5-retour-arrière",
+      "reviewed_by": ""
+    },
+    "observability": {
+      "status": "PASS",
+      "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
+      "checked_at": "2026-12-12T09:46:07Z",
+      "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#8-observabilité",
+      "reviewed_by": ""
+    }
+  }
+}
