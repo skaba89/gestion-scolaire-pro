@@ -1,7 +1,8 @@
 # Statut actuel — source de vérité datée
 
-**Dernière mise à jour : 2026-12-07 — production en `97606892` depuis le 2026-12-07 vers 20 h 35 UTC
-(base `20261207_0001`), à égalité avec `main` (#706). (Mentions antérieures : « 2026-12-03,
+**Dernière mise à jour : 2026-12-12 — production en `e0e134b9` depuis le 2026-12-08 vers 8 h UTC
+(base `20261207_0001`, #710) ; `main` en `11b5a1d4` (#711 à #733, aucune migration, non déployés).
+(Mentions antérieures : « 2026-12-07, production en `97606892` » ; « 2026-12-03,
 production en `bde342e2` » ; « 2026-12-02, production en `874e0575` » ; « 2026-11-23, production
 en `61b9740` » ; « 2026-11-11, production en
 `81eaf4a` ».) Le
@@ -1682,6 +1683,23 @@ La règle métier de l’auto-pointage reste à valider.
   sains, `PAYTECH_ENV=test` dans l'API, aucune erreur dans les journaux hors l'avertissement
   passlib connu. Preuves REC, charge et restauration :
   `docs/readiness/2026-12-26/WAVE-2026-12-07-REC-EVIDENCE.md`.
+
+- **2026-12-08 — production sur `3851e579` puis `e0e134b9` (#709, #710).**
+  Deux déploiements avec l'accord du mainteneur, `deploy/vps/deploy.sh` et `pg_dump` préalable
+  (`~/backups/gsp-predeploy-20261208T060918Z`, `~/backups/gsp-predeploy-20261208T080008Z` sur le
+  VPS). En production : connecteurs directs Wave (Checkout API, signature `Wave-Signature`) et
+  Orange Money (Web Payment, statut relu chez Orange, la notification n'est qu'un déclencheur),
+  CinetPay et PayTech conservés (#709) ; garde-fous `WAVE_ENABLED=false` et
+  `ORANGE_MONEY_ENV=test` vérifiés dans l'API ; retour du parent après paiement vers
+  `/<établissement>/parent/invoices` (#710). Défaut préexistant corrigé par configuration :
+  `BACKEND_URL` absent en production rendait les URL de notification des opérateurs
+  inatteignables ; `BACKEND_URL` pointe désormais vers `/api-proxy` et les quatre webhooks publics
+  répondent 200. Défaut préexistant non corrigé : `https://<domaine>/api/v1/...` renvoie 401
+  (nginx `location /api/` retire `/api`) ; le SPA et les opérateurs passent par `/api-proxy`.
+  Aucun compte marchand Wave ni Orange Money configuré. Constat du 2026-12-12 : le serveur a
+  redémarré vers le 2026-12-09 et les 7 conteneurs sont repartis sains ; sauvegardes locale et
+  hors site quotidiennes OK ; les images de retour arrière `*:rollback-*` ne sont plus présentes
+  sur l'hôte — un retour arrière passerait par reconstruction depuis git et les dumps ci-dessus.
 
 - **2026-12-09 — GSP-AI-01 : passerelle IA DSIG comme fournisseur exclusif (DEV, plan approuvé le jour même).**
   Constat : `/ai/chat` et `/ai/audit` envoient aujourd'hui messages et données d'établissement à
