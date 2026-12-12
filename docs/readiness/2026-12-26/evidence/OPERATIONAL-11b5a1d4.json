@@ -39,14 +39,14 @@
     "financial_integrity": {
       "status": "PASS",
       "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
-      "checked_at": "2026-12-12T09:46:07Z",
+      "checked_at": "2026-12-12T18:49:59Z",
       "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#7-charge-métier",
       "reviewed_by": ""
     },
     "performance": {
       "status": "FAIL",
       "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
-      "checked_at": "2026-12-12T09:46:07Z",
+      "checked_at": "2026-12-12T18:49:59Z",
       "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#7-charge-métier",
       "reviewed_by": ""
     },
@@ -60,7 +60,7 @@
     "observability": {
       "status": "PASS",
       "commit": "11b5a1d4cf0ded756e55d8a6c55adf4dd9ca049f",
-      "checked_at": "2026-12-12T09:46:07Z",
+      "checked_at": "2026-12-12T18:49:59Z",
       "evidence": "https://github.com/skaba89/gestion-scolaire-pro/blob/main/docs/readiness/2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md#8-observabilité",
       "reviewed_by": ""
     }

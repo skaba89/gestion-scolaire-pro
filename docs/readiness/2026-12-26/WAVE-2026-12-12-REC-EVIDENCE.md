@@ -21,7 +21,7 @@ le code est identique à celui du candidat.
 | Sécurité | CI Security Scan vert ; issues P0 #675, #676 et #719 ouvertes | EN ATTENTE (décision humaine) |
 | Restauration | instance distincte, empreinte identique, RTO 89,5 s | PASS |
 | Intégrité financière | 0 écart facture/paiements après restauration et après charge | PASS |
-| Performance | 10 utilisateurs : atteint ; 25 et 50 utilisateurs : p95 non atteint | **FAIL** |
+| Performance (REC alignée sur la production) | 10 utilisateurs : atteint ; 25 : atteint sauf exports ; 50 : p95 dépassé | **FAIL** |
 | Retour arrière | `11b5a1d4` → `e0e134b9` en 32,3 s, puis retour en 43,9 s | PASS |
 | Observabilité | sondes cron, alerte disque réelle levée puis close, copie hors site quotidienne | PASS |
 
@@ -99,53 +99,88 @@ Le RPO de production reste celui de la planification (dump à minuit, copie chif
 
 ## 7. Charge métier
 
-Mêmes six parcours et mêmes paliers que le 7 décembre. Mesures de 60 s par parcours et
-par palier, en boucle fermée sans temps de réflexion.
+Mêmes six parcours et mêmes paliers que le 7 décembre. Mesures de 60 s par parcours et par
+palier. Chaque utilisateur virtuel attend 0,2 à 0,6 s entre deux itérations (6,5 à 7,5 s
+pour la facturation et les admissions).
 
-### Campagne écartée : `campaign-20261212T073241Z`
+### Campagnes écartées
 
-Hôte partagé saturé par d'autres projets (charge 12 à 28 pour 6 cœurs) : p95 de 1,6 s
-dès 10 utilisateurs, soit 2,7 fois moins de débit que le 7 décembre. **Résultats non
-retenus**, mais conservés.
+- **`campaign-20261212T073241Z`** : l'hôte partagé était saturé par d'autres projets
+  (charge 12 à 28 pour 6 cœurs). Le p95 atteignait 1,6 s dès 10 utilisateurs, avec un débit
+  2,7 fois plus faible que le 7 décembre. Résultats non retenus, mais conservés.
+- **`campaign-20261212T092251Z`** (hôte calme, REC dans sa configuration du 7 décembre) :
+  - aucune régression par rapport à `97606892` ;
+  - débit plafonné à 35–40 requêtes/s ;
+  - p95 non atteint à 25 et 50 utilisateurs (25 utilisateurs : 917 ms à 1,47 s ; exports 3,03 s) ;
+  - admissions à 50 % d'erreurs, toutes des 429 `QUOTA_EXCEEDED` : le témoin comptait
+    1 024 élèves pour une limite de 1 000.
 
-### Campagne retenue : `campaign-20261212T092251Z`
+  Cette campagne a révélé que **la REC n'était pas représentative de la production** :
 
-Lancée automatiquement après 4 relevés consécutifs de charge inférieure à 4 (charge 2,98
-au départ). La swap de l'hôte était presque pleine (4 077 / 4 095 Mo).
+  | | Production | REC jusqu'alors |
+  |---|---|---|
+  | Workers gunicorn | 4 | 2 |
+  | CPU de l'API | sans plafond | 1,5 |
+  | CPU PostgreSQL | sans plafond | 1,0 |
+  | Mémoire PostgreSQL | 1 Go | 768 Mo |
+  | `shared_buffers` | 256 Mo | 192 Mo |
 
-| Palier | Erreurs hors admissions | p95, 5 parcours hors exports | Exports et tableaux de bord, p95 / p99 |
-|---|---|---|---|
-| 10 utilisateurs | 0 % | 259–316 ms (p99 ≤ 553 ms) | 975 ms / 1,36 s |
-| 25 utilisateurs | 0 % | 917 ms – 1,47 s (p99 ≤ 3,16 s) | 3,03 s / 3,92 s |
-| 50 utilisateurs | 0 % | 1,75 – 2,33 s (p99 ≤ 3,07 s) | 6,83 s / 8,61 s |
+### Campagne retenue : `campaign-20261212T182723Z` (REC alignée sur la production)
 
-- **Admissions : 50 % d'erreurs à chaque palier.** Ce sont toutes des 429
-  `QUOTA_EXCEEDED`, comme le 7 décembre : l'établissement témoin compte 1 024 élèves pour
-  une limite de 1 000. C'est une règle produit (#705) appliquée à un jeu de données hors
-  quota, pas une défaillance. Ce parcours n'est pas mesurable tant que le jeu de données
-  n'est pas corrigé.
-- **Pas de régression par rapport à `97606892`** (campagne du 7 décembre, 20 h 38). Les
-  écarts sont de quelques pour cent sur les parcours synchrones, et le débit plafonne
-  toujours à environ 35–40 requêtes/s, limite CPU de la REC bridée (API 1,5 CPU). Un A/B
-  contre `e0e134b9` n'est donc pas nécessaire.
-- **Exports et tableaux de bord** : encore plus lents (p95 à 10 utilisateurs : 823 → 975 ms).
-  Le volume a augmenté (4 000 factures et 3 976 paiements, contre 2 870 factures le 7 au
-  soir). Cela confirme la dépendance au volume de données ; la cause exacte n'est pas
-  isolée.
-- Après la campagne : 0 écart facture/paiements, 0 paiement rattaché à une facture d'un
-  autre établissement, contrôles métier OK (19 contrôles).
-- Production surveillée pendant la campagne : **267/267 réponses 200**, latence maximale 135 ms.
+Corrections avant la campagne, toutes limitées à la REC :
 
-**Objectifs** (p95 ≤ 1 s, p99 ≤ 2,5 s, erreurs ≤ 1 %), hors admissions :
+- `compose.rec.yml` : `WORKERS=4`, API à 3 CPU et 1,5 Go, PostgreSQL à 2 CPU, 1 Go et
+  `shared_buffers=256MB`. La REC reste plus bridée que la production, qui n'a pas de
+  plafond CPU.
+- Jeu de données fictif : quota `max_students` du témoin porté à 20 000 par
+  `tenants.settings.quotas`, le mécanisme d'override prévu par `quota.py`. Le parcours
+  admissions devient ainsi mesurable. La règle de quota elle-même reste couverte par les
+  tests de #705.
+
+La campagne a démarré à 18:27 UTC, lancée automatiquement après 4 relevés de charge
+inférieure à 4 (2,67 au départ). La swap de l'hôte était presque pleine (4 001 / 4 095 Mo).
+
+| Palier | Erreurs | p95, 5 parcours interactifs | p99, 5 parcours interactifs | Exports et tableaux de bord, p95 / p99 |
+|---|---|---|---|---|
+| 10 utilisateurs | 0 % | 136–242 ms | ≤ 308 ms | 667 ms / 910 ms |
+| 25 utilisateurs | 0 % | 356–570 ms | ≤ 804 ms | **2,05 s** / **2,66 s** |
+| 50 utilisateurs | 0 % | 950 ms – **1,27 s** | ≤ 1,65 s | **3,98 s** / **4,91 s** |
+
+- **Débit doublé** : 70 requêtes/s, contre 35–40 auparavant.
+- **Admissions à 0 % d'erreur** à tous les paliers ; le témoin compte désormais 1 749 élèves.
+- À 50 utilisateurs, trois parcours interactifs respectent p95 ≤ 1 s (admissions 960 ms,
+  dossiers 976 ms, facturation 950 ms). Deux le dépassent : notes et absences (1,07 s),
+  accès parents (1,27 s).
+- **Exports et tableaux de bord : seul parcours hors objectif à 25 utilisateurs.**
+  L'étape la plus lente est l'export CSV des paiements :
+
+  | Étape | p50 à 25 utilisateurs | p95 à 25 utilisateurs |
+  |---|---|---|
+  | Export CSV des paiements | 1,36 s | 2,52 s |
+  | Vue d'ensemble financière | 561 ms | 1,39 s |
+  | Indicateurs du tableau de bord | 548 ms | 1,35 s |
+
+  - À vide, l'export de 4 693 paiements (415 Ko) prend 318 à 716 ms. La requête SQL ne
+    prend que 18,6 ms (`EXPLAIN ANALYZE`) ; le reste du temps est passé en Python.
+  - Sous charge, ces exports occupent le CPU et ralentissent aussi les deux autres étapes,
+    qui ne prennent que 40 à 100 ms à vide.
+- **Défaut relevé** : le fichier exporté commence par deux BOM UTF-8
+  (`EF BB BF EF BB BF`). Le code ajoute `"\ufeff"`, puis encode en `utf-8-sig`.
+- Après la campagne : 0 écart facture/paiements, 0 paiement rattaché à un autre
+  établissement, contrôles métier OK (19/19).
+- Production surveillée pendant la campagne : **265/265 réponses 200**, latence maximale 141 ms.
+
+**Objectifs** (p95 ≤ 1 s, p99 ≤ 2,5 s, erreurs ≤ 1 %) :
 
 | Palier | Statut |
 |---|---|
-| 10 utilisateurs | atteints (exports à 975 ms : marge de 25 ms) |
-| 25 utilisateurs | erreurs atteint ; p95 non atteint sur 3 parcours sur 5 et sur les exports |
-| 50 utilisateurs | erreurs atteint ; p95 et p99 non atteints |
+| 10 utilisateurs | **atteints** sur les six parcours |
+| 25 utilisateurs | atteints sur cinq parcours ; **exports hors objectif** (p95 2,05 s, p99 2,66 s) |
+| 50 utilisateurs | erreurs atteint ; p95 dépassé sur deux parcours interactifs (jusqu'à 1,27 s) et sur les exports |
 
-Le programme exige des mesures à 10, 25 et 50 utilisateurs. La performance est donc
-**FAIL** pour cette vague.
+La performance reste **FAIL** au sens du programme (10, 25 et 50 utilisateurs). Les
+écarts sont désormais localisés : l'export CSV des paiements, puis la saturation CPU à
+50 utilisateurs.
 
 ## 8. Observabilité
 
@@ -160,10 +195,10 @@ Le programme exige des mesures à 10, 25 et 50 utilisateurs. La performance est 
 | Priorité | Risque | État |
 |---|---|---|
 | P0 | Issues #675, #676, #719 ouvertes | décision humaine requise |
-| P1 | p95 au-dessus de 1 s à 25 et 50 utilisateurs (REC à 1,5 CPU, hôte partagé) | ouvert |
-| P2 | Exports et tableaux de bord sensibles au volume (p95 6,8 s à 50 utilisateurs) | ouvert, cause non isolée |
+| P1 | Export CSV des paiements coûteux en CPU (p95 des exports à 2,05 s pour 25 utilisateurs) | ouvert, correctif à planifier |
+| P1 | p95 jusqu'à 1,27 s pour 50 utilisateurs (saturation CPU, environ 70 requêtes/s) | ouvert |
+| P3 | Double BOM UTF-8 dans l'export CSV des paiements | ouvert |
 | P2 | Images de retour arrière absentes en production | à recréer avant tout déploiement |
-| P2 | Parcours admissions non mesurable (témoin au-dessus du quota) | jeu de données à corriger |
 | P2 | Hôte partagé : charge des autres projets jusqu'à 28 et swap pleine | rend les mesures dépendantes de l'horaire |
 | — | Mobile Money non testé en sandbox opérateur | ouvert |
 | — | RPO de production jusqu'à environ 24 h | ouvert |
@@ -173,9 +208,9 @@ Le programme exige des mesures à 10, 25 et 50 utilisateurs. La performance est 
 | Environnement | Décision |
 |---|---|
 | CI `main` (`11b5a1d4` / `882f3f2d`) | GO_CI |
-| REC | GO qualification fonctionnelle, isolation, restauration et retour arrière ; **NO-GO performance au-delà de 10 utilisateurs** |
+| REC | GO qualification fonctionnelle, isolation, restauration et retour arrière ; GO performance à 10 utilisateurs ; à 25 utilisateurs, GO sauf exports ; **NO-GO à 50 utilisateurs** |
 | Portail opérationnel P0/P1 | **NO_GO** : performance FAIL, sécurité en attente, aucune relecture indépendante |
-| Production `e0e134b9` | inchangée ; GO démonstration jusqu'à 10 utilisateurs simultanés (inchangé depuis le 7 décembre) |
+| Production `e0e134b9` | inchangée ; GO démonstration jusqu'à 10 utilisateurs simultanés ; 25 utilisateurs possibles si l'on évite les exports massifs pendant la démonstration (décision du mainteneur) |
 | Déploiement de `11b5a1d4` en production | non demandé ; nécessite l'accord du mainteneur et la recréation des images de retour arrière |
 | Paiements Mobile Money réels | NO-GO |
 | Déploiement national | NO-GO |
