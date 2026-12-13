@@ -37,10 +37,6 @@ import {
   Check,
   ArrowLeft,
   Settings,
-  Phone,
-  Video,
-  Info,
-  Image,
   Smile,
   ThumbsUp,
   MoreHorizontal
@@ -435,18 +431,6 @@ export function MessengerInterface({
                 </div>
               </div>
             </div>
-            
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="rounded-full text-primary">
-                <Phone className="h-5 w-5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="rounded-full text-primary">
-                <Video className="h-5 w-5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="rounded-full">
-                <Info className="h-5 w-5" />
-              </Button>
-            </div>
           </div>
 
           {/* Messages Area */}
@@ -487,15 +471,6 @@ export function MessengerInterface({
           {/* Message Input */}
           <div className="p-3 border-t bg-card/50">
             <div className="flex items-end gap-2 max-w-3xl mx-auto">
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="rounded-full h-9 w-9 text-primary">
-                  <Plus className="h-5 w-5" />
-                </Button>
-                <Button variant="ghost" size="icon" className="rounded-full h-9 w-9 text-primary">
-                  <Image className="h-5 w-5" />
-                </Button>
-              </div>
-              
               <div className="flex-1 relative">
                 <Textarea
                   ref={inputRef}
