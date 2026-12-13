@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Mise à jour de la production VPS : pull → build → migrations (rôle migrateur) → redémarrage.
+# Mise à jour de la production VPS : pull → images de retour arrière → build → migrations (rôle migrateur) → redémarrage.
 # Usage (depuis n'importe où) : ./deploy/vps/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 C="sudo docker compose --env-file .env.docker -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml"
 git pull --ff-only
+# Avant le build, qui réattribue :latest : garder les images en service pour un retour arrière.
+./deploy/vps/scripts/images-rollback.sh preserver
 $C build --build-arg RELEASE_SHA="$(git rev-parse --short HEAD)"
 $C up -d --wait postgres redis minio
 $C run --rm --no-deps api alembic upgrade head
