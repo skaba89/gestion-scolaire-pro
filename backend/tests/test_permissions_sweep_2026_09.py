@@ -85,6 +85,8 @@ class TestDirectorScheduleAndElearningAccess:
 
 
 class TestDepartmentHeadEnrollmentsAndElearningAccess:
+    # Portée « son département » (2026-12-13) : lit department_members, table PostgreSQL.
+    @requires_postgres
     def test_department_head_can_list_enrollments(self):
         tenant_id = _make_tenant()
         resp = client.get("/api/v1/enrollments/", headers=_as(tenant_id, "DEPARTMENT_HEAD"))
