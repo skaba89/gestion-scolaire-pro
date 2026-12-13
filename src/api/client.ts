@@ -205,6 +205,10 @@ export const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  // Les listes partent en « cle=a&cle=b », la forme lue par FastAPI. Par défaut axios écrit
+  // « cle[]=a » : le serveur ignorait alors le filtre et renvoyait toutes les lignes de l'école
+  // (fiche étudiant figée sur l'onglet « Présences »).
+  paramsSerializer: { indexes: null },
 });
 
 apiClient.interceptors.request.use(
