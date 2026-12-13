@@ -3868,6 +3868,7 @@
     },
     "teacherPortal": {
         "slots": {
+            "deleteTitle": "Supprimer ce créneau ?",
             "deleted": "Créneau supprimé",
             "onlinePlaceholder": "https://meet.google.com/...",
             "roomPlaceholder": "Salle 101, Bureau..."

@@ -3868,6 +3868,7 @@
   },
   "teacherPortal": {
     "slots": {
+      "deleteTitle": "Delete this slot?",
       "deleted": "Slot deleted",
       "onlinePlaceholder": "https://meet.google.com/...",
       "roomPlaceholder": "Room 101, Office..."

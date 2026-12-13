@@ -3913,6 +3913,7 @@
   },
   "teacherPortal": {
     "slots": {
+      "deleteTitle": "¿Eliminar este horario?",
       "deleted": "Horario eliminado",
       "onlinePlaceholder": "https://meet.google.com/...",
       "roomPlaceholder": "Aula 101, Despacho..."
