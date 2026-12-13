@@ -77,7 +77,8 @@ Aucune migration entre les deux versions : le retour arrière ne touche pas au s
 
 **Écart en production** : les images `*:rollback-*` n'existent plus sur l'hôte. Avant le
 prochain déploiement, il faut étiqueter les images courantes comme images de retour
-arrière (ce que fait `deploy/vps/deploy.sh`).
+arrière. _Correction du 13 décembre : contrairement à ce qui était écrit ici,
+`deploy/vps/deploy.sh` ne le fait pas ; voir #737._
 
 ## 6. Restauration (`restore-20261212T080112Z`)
 
