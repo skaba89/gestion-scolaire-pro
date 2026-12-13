@@ -118,7 +118,7 @@ class TestScheduleSlotsAliasIgnoresClientSuppliedTenantId:
         tenant_a = _make_tenant("École F")
         tenant_b = _make_tenant("École G")
         _make_schedule_slot(tenant_a)
-        headers = _as({"id": str(uuid.uuid4()), "roles": ["TEACHER"], "tenant_id": tenant_a})
+        headers = _as({"id": str(uuid.uuid4()), "roles": ["DIRECTOR"], "tenant_id": tenant_a})
 
         resp = client.get("/api/v1/schedule-slots/", params={"tenant_id": tenant_b}, headers=headers)
         assert resp.status_code == 200, resp.text

@@ -24,7 +24,7 @@ from app.models.user import User as UserModel
 from app.core.cycle_scope import (
     class_scope_sql, is_cycle_restricted, is_student_scope_restricted, require_class_in_scope, require_classes_in_scope,
     require_assessment_in_scope, require_student_in_scope, require_students_in_scope,
-    scoped_class_ids, student_scope_clause, student_scope_sql,
+    scoped_class_ids, student_scope_clause, student_scope_sql, without_teacher_rule,
 )
 from app.core.database import get_db
 from app.core.jobs import enqueue_job
@@ -841,7 +841,8 @@ def list_teacher_appointments(
         date_from=from_date.isoformat() if from_date else None,
         limit=page_size, offset=(page - 1) * page_size,
         # Périmètre par cycle (B2c-2) : un rendez-vous d'élève hors périmètre n'est pas listé.
-        scope_class_ids=scoped_class_ids(db, tenant_id, current_user),
+        # Enseignant : déjà limité à ses propres rendez-vous (``teacher_id`` ci-dessus).
+        scope_class_ids=scoped_class_ids(db, tenant_id, without_teacher_rule(current_user)),
     )
     return items
 
@@ -862,7 +863,7 @@ def update_teacher_appointment_status(
     # comme un rendez-vous inexistant, avant le contrôle de propriété et toute écriture.
     if (appointment.get("student") or {}).get("id") is not None:
         try:
-            require_student_in_scope(db, tenant_id, current_user, appointment["student"]["id"])
+            require_student_in_scope(db, tenant_id, without_teacher_rule(current_user), appointment["student"]["id"])
         except HTTPException:
             raise HTTPException(status_code=404, detail="Rendez-vous introuvable") from None
     owner = (appointment["teacher"] or {}).get("id")
@@ -1811,7 +1812,8 @@ def read_check_ins(
 ):
     try:
         tenant_id = resolve_current_tenant_id(request, current_user, db)
-        scope_class_ids = scoped_class_ids(db, tenant_id, current_user)  # périmètre par cycle (B2c-2)
+        # Périmètre par cycle (B2c-2) ; la règle enseignant est appliquée plus bas.
+        scope_class_ids = scoped_class_ids(db, tenant_id, without_teacher_rule(current_user))
         from app.core.security import user_has_permission
         if not user_has_permission(current_user, "school_life:read"):
             if not student_ids:
@@ -1860,7 +1862,11 @@ def create_check_in(
     try:
         tenant_id = resolve_current_tenant_id(request, current_user, db)
         # Périmètre par cycle (B2c-2), avant toute écriture : l'élève ET la séance (donc sa classe).
-        require_student_in_scope(db, tenant_id, current_user, obj_in.student_id)
+        # Un enseignant pointe ses élèves, et tout élève présent dans une séance qu'il a ouverte.
+        own_session = obj_in.session_id is not None and is_scoped_teacher(current_user) and _teacher_session_ids(
+            db, tenant_id=str(tenant_id), user_id=current_user.get("id"), session_ids={obj_in.session_id})
+        require_student_in_scope(
+            db, tenant_id, without_teacher_rule(current_user) if own_session else current_user, obj_in.student_id)
         if obj_in.session_id is not None:
             _require_check_in_session_in_scope(db, str(tenant_id), current_user, obj_in.session_id)
         ensure_refs_in_tenant(db, tenant_id, ("students", obj_in.student_id),

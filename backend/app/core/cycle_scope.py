@@ -214,6 +214,13 @@ def scoped_class_ids(db: Session, tenant_id, user: dict) -> Optional[list]:
     return taught
 
 
+def without_teacher_rule(user: dict) -> dict:
+    """Le même compte, limité à ses seuls cycles. Réservé aux routes qui appliquent déjà leur
+    propre règle à l'enseignant : SES rendez-vous et SES séances de pointage peuvent concerner
+    un élève d'une autre classe. La restriction par cycle, elle, reste appliquée."""
+    return {**user, "roles": [role for role in user.get("roles") or [] if role != "TEACHER"]}
+
+
 def require_student_in_scope(
     db: Session, tenant_id, user: dict, student_id, *, detail: str = "Élève introuvable",
 ) -> None:

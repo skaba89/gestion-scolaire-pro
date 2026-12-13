@@ -1590,6 +1590,8 @@ pas ; c'est leur **portée** qui est limitée, dans `app/core/cycle_scope.py`
 - **Devoirs** : créés ou déplacés uniquement vers une de ses classes (classe obligatoire).
 - **Non concernés** : un compte qui porte aussi un rôle de gestion (`PRIVILEGED_SCOPE_ROLES`).
 - **Enseignant et parent** : ses propres enfants restent visibles.
+- **Exceptions voulues** : il voit toujours SES rendez-vous avec des parents et SES séances de
+  pointage en entier, même pour un élève d'une autre classe (`without_teacher_rule`).
 
 Toute nouvelle route lisible par un enseignant et portant une donnée d'élève doit utiliser ces
 briques. Preuve : `backend/tests/test_teacher_reads_only_own_students.py`.
