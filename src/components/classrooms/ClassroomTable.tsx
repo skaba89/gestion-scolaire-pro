@@ -56,7 +56,7 @@ export const ClassroomTable = ({
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             <Users className="w-4 h-4 text-primary" />
-                                            <span>{classroom.enrollment_count || 0}</span>
+                                            <span>{classroom.enrollment_count ?? "—"}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell>{classroom.capacity ?? '-'}</TableCell>

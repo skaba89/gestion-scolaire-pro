@@ -117,13 +117,11 @@ export const parentsService = {
 
     async getChildCheckInHistory(studentIds: string[]) {
         if (!studentIds.length) return [];
-        const { data } = await apiClient.get<any[]>("/school-life/check-ins/", {
-            params: {
-                student_id: studentIds.join(","),
-                limit: "10",
-            },
-        });
-        return data || [];
+        // La route attend `student_ids` répété ; l'ancien `student_id` était refusé (403) aux parents.
+        const params = new URLSearchParams();
+        studentIds.forEach((id) => params.append("student_ids", id));
+        const { data } = await apiClient.get<any[]>("/school-life/check-ins/", { params });
+        return (data || []).slice(0, 10);
     },
 
     async getGrades(studentIds: string[], selectedStudentId?: string, termId?: string): Promise<ParentGrade[]> {
@@ -186,18 +184,16 @@ export const parentsService = {
         }
     },
 
-    async getStudentAllGradesDetailed(studentId: string) {
+    async getStudentAllGradesDetailed(studentId: string): Promise<ParentGrade[]> {
         if (!studentId) return [];
-        const { data } = await apiClient.get<any>("/grades/", {
-            params: { student_id: studentId, detailed: "true" },
-        });
-        return Array.isArray(data) ? data : (data?.items ?? []);
+        // `/grades/` ne renvoie ni l'évaluation ni la matière : la route parent, si.
+        return this.getGrades([studentId], studentId);
     },
 
     async getStudentAllAttendance(studentId: string) {
         if (!studentId) return [];
         const { data } = await apiClient.get<any>("/attendance/", {
-            params: { student_id: studentId },
+            params: { student_id: studentId, limit: 500 },
         });
         return Array.isArray(data) ? data : (data?.items ?? []);
     },

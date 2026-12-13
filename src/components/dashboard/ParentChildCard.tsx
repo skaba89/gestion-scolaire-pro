@@ -17,6 +17,8 @@ import { Link } from "react-router-dom";
 import { useTenantUrl } from "@/hooks/useTenantUrl";
 import { resolveUploadUrl } from "@/utils/url";
 import { useTranslation } from "react-i18next";
+import { attendanceSummary, averageOn20 } from "@/lib/student-metrics";
+import { parentsService } from "@/features/parents/services/parentsService";
 
 interface Student {
   id: string;
@@ -37,76 +39,23 @@ export const ParentChildCard = ({ student, tenantId }: ParentChildCardProps) => 
 
   // Fetch enrollment info
   const { data: enrollment } = useQuery({
-    queryKey: ["student-enrollment", student.id],
-    queryFn: async () => {
-      const { data } = await apiClient.get<any[]>("/enrollments/", {
-        params: {
-          student_id: student.id,
-          status: "active",
-        },
-      });
-      return Array.isArray(data) ? data[0] : data;
-    },
+    queryKey: ["student-enrollment", tenantId, student.id],
+    queryFn: () => parentsService.getStudentEnrollment(student.id),
   });
 
   // Fetch recent grades
   const { data: gradesStats } = useQuery({
-    queryKey: ["student-grades-stats", student.id],
+    queryKey: ["student-grades-stats", tenantId, student.id],
     queryFn: async () => {
-      const { data } = await apiClient.get<any[]>("/grades/", {
-        params: { student_id: student.id },
-      });
-
-      if (!data || data.length === 0) return { average: 0, count: 0 };
-
-      let totalNormalized = 0;
-      let count = 0;
-
-      data.forEach((grade: any) => {
-        if (grade.score !== null && grade.assessments?.max_score) {
-          totalNormalized += (grade.score / grade.assessments.max_score) * 20;
-          count++;
-        }
-      });
-
-      return {
-        average: count > 0 ? totalNormalized / count : 0,
-        count,
-      };
+      const grades = await parentsService.getStudentAllGradesDetailed(student.id);
+      return { average: averageOn20(grades), count: grades.filter((g) => g.score !== null).length };
     },
   });
 
-  // Fetch attendance stats (last 30 days)
+  // Fetch attendance stats
   const { data: attendanceStats } = useQuery({
-    queryKey: ["student-attendance-stats", student.id],
-    queryFn: async () => {
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-      const { data } = await apiClient.get<any[]>("/attendance/", {
-        params: {
-          student_id: student.id,
-          date_gte: thirtyDaysAgo.toISOString().split("T")[0],
-        },
-      });
-
-      if (!data) return { present: 0, absent: 0, late: 0, total: 0, rate: 0 };
-
-      const stats = {
-        present: data.filter(a => a.status === "PRESENT").length,
-        absent: data.filter(a => a.status === "ABSENT").length,
-        late: data.filter(a => a.status === "LATE").length,
-        excused: data.filter(a => a.status === "EXCUSED").length,
-        total: data.length,
-        rate: 0,
-      };
-
-      stats.rate = stats.total > 0
-        ? ((stats.present + stats.excused) / stats.total) * 100
-        : 100;
-
-      return stats;
-    },
+    queryKey: ["student-attendance-stats", tenantId, student.id],
+    queryFn: async () => attendanceSummary(await parentsService.getStudentAllAttendance(student.id)),
   });
 
   // Fetch pending homework
@@ -118,7 +67,7 @@ export const ParentChildCard = ({ student, tenantId }: ParentChildCardProps) => 
       const today = new Date().toISOString().split("T")[0];
 
       // Get homework for the classroom
-      const { data: homework } = await apiClient.get<any[]>("/homework/", {
+      const { data: homeworkData } = await apiClient.get<any>("/homework/", {
         params: {
           class_id: enrollment.class_id,
           is_published: true,
@@ -126,7 +75,7 @@ export const ParentChildCard = ({ student, tenantId }: ParentChildCardProps) => 
         },
       });
 
-      if (!homework) return { pending: 0, submitted: 0, graded: 0 };
+      const homework: { id: string }[] = Array.isArray(homeworkData) ? homeworkData : (homeworkData?.items ?? []);
 
       const homeworkIds = homework.map(h => h.id);
 
@@ -217,8 +166,8 @@ export const ParentChildCard = ({ student, tenantId }: ParentChildCardProps) => 
               <TrendingUp className="w-4 h-4 text-muted-foreground" />
               <span className="text-xs text-muted-foreground">{t("parentPortal.childCard.average")}</span>
             </div>
-            <div className={`text-2xl font-bold ${getAverageColor(gradesStats?.average || 0)}`}>
-              {gradesStats?.average ? gradesStats.average.toFixed(1) : "--"}/20
+            <div className={`text-2xl font-bold ${gradesStats?.average != null ? getAverageColor(gradesStats.average) : "text-muted-foreground"}`}>
+              {gradesStats?.average != null ? `${gradesStats.average.toFixed(1)}/20` : "—"}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
               {t("parentPortal.childCard.assessments", { count: gradesStats?.count || 0 })}
@@ -231,11 +180,11 @@ export const ParentChildCard = ({ student, tenantId }: ParentChildCardProps) => 
               <CalendarCheck className="w-4 h-4 text-muted-foreground" />
               <span className="text-xs text-muted-foreground">{t("parentPortal.childCard.presence")}</span>
             </div>
-            <div className={`text-2xl font-bold ${getAttendanceColor(attendanceStats?.rate || 100)}`}>
-              {attendanceStats?.rate?.toFixed(0) || 100}%
+            <div className={`text-2xl font-bold ${attendanceStats?.rate != null ? getAttendanceColor(attendanceStats.rate) : "text-muted-foreground"}`}>
+              {attendanceStats?.rate != null ? `${attendanceStats.rate.toFixed(0)}%` : "—"}
             </div>
             <Progress
-              value={attendanceStats?.rate || 100}
+              value={attendanceStats?.rate ?? 0}
               className="h-1.5 mt-2"
             />
           </div>
@@ -246,15 +195,15 @@ export const ParentChildCard = ({ student, tenantId }: ParentChildCardProps) => 
           <div className="flex items-center gap-3 text-xs">
             <div className="flex items-center gap-1 text-success">
               <CheckCircle2 className="w-3 h-3" />
-              {attendanceStats.present} présent
+              {t("parentPortal.childCard.presentCount", { count: attendanceStats.present })}
             </div>
             <div className="flex items-center gap-1 text-destructive">
               <XCircle className="w-3 h-3" />
-              {attendanceStats.absent} absent
+              {t("parentPortal.childCard.absentCount", { count: attendanceStats.absent })}
             </div>
             <div className="flex items-center gap-1 text-warning">
               <Clock className="w-3 h-3" />
-              {attendanceStats.late} retard
+              {t("parentPortal.childCard.lateCount", { count: attendanceStats.late })}
             </div>
           </div>
         )}
