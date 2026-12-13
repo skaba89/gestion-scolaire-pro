@@ -281,8 +281,7 @@ def _fetch(db: Session, admission_id: str, tenant_id: str, user: Optional[dict] 
     # under SQLite otherwise).
     # Périmètre par cycle (lot Admissions) : avec ``user`` restreint, une candidature d'un niveau hors
     # de ses cycles (ou sans niveau) est introuvable — même 404 qu'une candidature inexistante.
-    scope_sql, scope_binds = ("", []) if user is None else level_scope_and(
-        user, "a.level_id", tenant_id=tenant_id, tag="admf")
+    scope_sql, scope_binds = ("", []) if user is None else level_scope_and(db, user, "a.level_id", tenant_id=tenant_id, tag="admf")
     stmt = text("""
         SELECT a.*,
                ay.name AS academic_year_name,
@@ -316,7 +315,7 @@ def _require_level_in_scope(db: Session, tenant_id, user: dict, level_id) -> Non
         level_id = str(uuid.UUID(str(level_id)))
     except ValueError:
         raise HTTPException(status_code=404, detail="Niveau introuvable") from None
-    scope_sql, scope_binds = level_scope_and(user, "lv.id", tenant_id=tenant_id, tag="admlv")
+    scope_sql, scope_binds = level_scope_and(db, user, "lv.id", tenant_id=tenant_id, tag="admlv")
     found = db.execute(
         text("SELECT 1 FROM levels lv WHERE lv.id = :id AND lv.tenant_id = :tid" + scope_sql).bindparams(
             bindparam("id", type_=GUID()), bindparam("tid", type_=GUID()), *scope_binds),
@@ -366,7 +365,7 @@ def list_admissions(
         params["search"] = f"%{search}%"
 
     # Périmètre par cycle (lot Admissions) : candidatures d'un niveau des cycles du compte.
-    scope_sql, scope_binds = level_scope_and(current_user, "a.level_id", tenant_id=tenant_id, tag="adml")
+    scope_sql, scope_binds = level_scope_and(db, current_user, "a.level_id", tenant_id=tenant_id, tag="adml")
     where += scope_sql
     bindparams = [bindparam(name, type_=GUID()) for name in guid_params] + scope_binds
 
@@ -409,7 +408,7 @@ def get_stats(
         params["ay_id"] = academic_year_id
     # Périmètre par cycle (B2e-3, décision Q-E1) : un compte restreint ne compte que les
     # candidatures dont le niveau demandé appartient à un de ses cycles (sans niveau : exclue).
-    level_scope, level_binds = level_scope_and(current_user, "admission_applications.level_id",
+    level_scope, level_binds = level_scope_and(db, current_user, "admission_applications.level_id",
                                                tenant_id=tenant_id, tag="adms")
     q += level_scope
     q += " GROUP BY status"

@@ -20,7 +20,7 @@ from app.core.education_catalog import (
 )
 from app.core.cycle_pages import page_policies
 from app.core.cycle_scope import (
-    CYCLE_POLICY_AVAILABLE, RESTRICTABLE_ROLES, UNRESTRICTED_ROLES, can_be_cycle_restricted, is_cycle_restricted,
+    CYCLE_POLICY_AVAILABLE, RESTRICTABLE_ROLES, UNRESTRICTED_ROLES, can_be_cycle_restricted, has_cycle_assignment,
 )
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id, enter_tenant_context_or_404
@@ -228,7 +228,7 @@ def get_my_scope(request: Request, db: Session = Depends(get_db),
     classement des routes côté serveur (``app/core/cycle_pages.py``). Information de présentation :
     chaque appel d'API reste contrôlé par le serveur."""
     tenant_id = resolve_current_tenant_id(request, user, db)
-    if not is_cycle_restricted(user):
+    if not has_cycle_assignment(user):
         return {"restricted": False, "cycles": [], "pages": None,
                 "cycle_policy_available": CYCLE_POLICY_AVAILABLE}
     cycle_ids = [UUID(str(c)) for c in user["_cycle_ids"]]
