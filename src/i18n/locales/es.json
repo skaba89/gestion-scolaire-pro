@@ -3669,6 +3669,9 @@
       "overdue": "Vencidas"
     },
     "childCard": {
+      "presentCount": "{{count}} presente(s)",
+      "absentCount": "{{count}} ausente(s)",
+      "lateCount": "{{count}} retraso(s)",
       "primaryContact": "Contacto principal",
       "details": "Detalles y notas",
       "reportCards": "Boletines",

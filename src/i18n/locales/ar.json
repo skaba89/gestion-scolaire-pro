@@ -3669,6 +3669,9 @@
       "overdue": "متأخرة"
     },
     "childCard": {
+      "presentCount": "{{count}} حضور",
+      "absentCount": "{{count}} غياب",
+      "lateCount": "{{count}} تأخر",
       "primaryContact": "جهة الاتصال الرئيسية",
       "details": "التفاصيل والدرجات",
       "reportCards": "كشوف النقاط",

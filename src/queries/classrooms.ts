@@ -229,12 +229,8 @@ export const classroomQueries = {
             if (!classIds.length) return {};
             const params = new URLSearchParams();
             classIds.forEach(id => params.append('class_ids', id));
-            try {
-                const response = await apiClient.get<Record<string, number>>(`/infrastructure/enrollments/counts/?${params.toString()}`);
-                return response.data;
-            } catch (e) {
-                return {};
-            }
+            const response = await apiClient.get<Record<string, number>>(`/infrastructure/enrollments/counts/?${params.toString()}`);
+            return response.data;
         }
     })
 };
