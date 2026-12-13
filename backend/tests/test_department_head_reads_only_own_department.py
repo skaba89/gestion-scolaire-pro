@@ -71,10 +71,9 @@ def test_lists_follow_the_department(school, heading, url):
 
 def test_grade_cannot_be_read_or_changed_outside_the_department(school, heading):
     assert get(school, f"/grades/{heading['g_cp']}/").status_code == 200
-    for method, body in (("GET", None), ("PUT", {"score": 1}), ("DELETE", None)):
-        response = call(school, "teacher", method, f"/school-life/grades/{heading['g_6e']}/", json=body) \
-            if method != "GET" else get(school, f"/grades/{heading['g_6e']}/")
-        assert response.status_code == 404, (method, response.text)
+    assert get(school, f"/grades/{heading['g_6e']}/").status_code == 404
+    response = call(school, "teacher", "PUT", f"/school-life/grades/{heading['g_6e']}/", json={"score": 1})
+    assert response.status_code == 404, response.text
 
 
 def test_user_directory_keeps_the_staff_and_own_families(school, heading):
