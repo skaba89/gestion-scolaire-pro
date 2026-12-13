@@ -15,6 +15,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
@@ -44,6 +54,7 @@ export default function AppointmentSlots() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
+  const [slotToDelete, setSlotToDelete] = useState<AppointmentSlot | null>(null);
   const [formData, setFormData] = useState({
     date: "",
     start_time: "",
@@ -167,7 +178,7 @@ export default function AppointmentSlots() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <Calendar className="h-8 w-8 text-primary" />
@@ -177,7 +188,7 @@ export default function AppointmentSlots() {
             {t("appointments.teacherSubtitle")}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => bulkCreateMutation.mutate()}>
             {t("appointments.generateWeek")}
           </Button>
@@ -282,7 +293,7 @@ export default function AppointmentSlots() {
       </div>
 
       <Tabs defaultValue="slots" className="space-y-4">
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="slots">{t("appointments.mySlots")}</TabsTrigger>
           <TabsTrigger value="appointments">{t("appointments.bookedAppointments")} ({appointments?.length || 0})</TabsTrigger>
         </TabsList>
@@ -327,7 +338,7 @@ export default function AppointmentSlots() {
                                 variant="ghost"
                                 size="icon" aria-label={t("common.delete")}
                                 className="h-6 w-6"
-                                onClick={() => deleteMutation.mutate(slot.id)}
+                                onClick={() => setSlotToDelete(slot)}
                               >
                                 <Trash2 className="h-3 w-3" />
                               </Button>
@@ -419,6 +430,24 @@ export default function AppointmentSlots() {
           )}
         </TabsContent>
       </Tabs>
+
+      <AlertDialog open={!!slotToDelete} onOpenChange={(open) => !open && setSlotToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("teacherPortal.slots.deleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {slotToDelete &&
+                `${format(new Date(slotToDelete.date), "EEEE d MMMM yyyy", { locale: dateFnsLocale() })}, ${hhmm(slotToDelete.start_time)} - ${hhmm(slotToDelete.end_time)}`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => slotToDelete && deleteMutation.mutate(slotToDelete.id)}>
+              {t("common.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

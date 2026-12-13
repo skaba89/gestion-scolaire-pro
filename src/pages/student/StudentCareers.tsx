@@ -258,7 +258,7 @@ const StudentCareers = () => {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="offers">
             <Briefcase className="h-4 w-4 mr-2" />
             {t("careers.tabOffers")}
