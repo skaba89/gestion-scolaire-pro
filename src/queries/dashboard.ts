@@ -16,12 +16,13 @@ export const dashboardQueries = {
             const [academic, financial, admissions] = await Promise.all([
                 apiClient.get("/analytics/academic-kpis/"),
                 apiClient.get("/analytics/financial-kpis/"),
-                apiClient.get("/admissions/stats/").catch((err) => { console.error('[Dashboard] Failed to load admissions stats:', err); return { data: { SUBMITTED: 0, UNDER_REVIEW: 0 } }; }),
+                // Refusé à certains rôles (comptable) : inconnu, donc « — » à l'écran, jamais 0.
+                apiClient.get("/admissions/stats/").catch(() => null),
             ]);
 
             return {
                 totalStudents: academic.data.totalStudents || 0,
-                pendingAdmissions: (admissions.data.SUBMITTED || 0) + (admissions.data.UNDER_REVIEW || 0),
+                pendingAdmissions: admissions ? (admissions.data.SUBMITTED || 0) + (admissions.data.UNDER_REVIEW || 0) : null,
                 pendingInvoices: financial.data.pendingRevenue || 0,
                 currentAcademicYear: null, // fetched separately via academicYears query
             };
@@ -45,18 +46,20 @@ export const dashboardQueries = {
 
             const attendanceRate = operational.data.studentAttendanceRate || 0;
             return {
-                studentsByLevel: (academicStats.data.byClass || []).map((c: any) => ({
-                    name: c.name || c.class_name,
-                    count: c.total_students || 0
+                studentsByLevel: (academicStats.data.headcountByLevel || []).map((l: { level_name: string | null; students: number }) => ({
+                    name: l.level_name,
+                    count: l.students
                 })),
                 attendanceStats: [
                     { key: 'present', name: 'Présents', value: attendanceRate, percentage: attendanceRate },
                     { key: 'absent', name: 'Absents', value: 100 - attendanceRate, percentage: 100 - attendanceRate }
                 ],
-                classAverages: (academicStats.data.byClass || []).map((c: any) => ({
-                    name: c.name || c.class_name,
-                    moyenne: c.success_rate || 0
-                }))
+                classAverages: (academicStats.data.byClass || [])
+                    .filter((c: { average_grade: number | null }) => c.average_grade !== null && c.average_grade !== undefined)
+                    .map((c: { class_name: string; average_grade: number }) => ({
+                        name: c.class_name,
+                        moyenne: c.average_grade
+                    }))
             };
         },
         staleTime: 10 * 60 * 1000, // 10 minutes

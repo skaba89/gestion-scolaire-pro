@@ -237,8 +237,8 @@ const SecuritySessions = () => {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: t("securitySessions.stats.activeSessions"), value: sessions.length, icon: Activity },
-          { label: t("securitySessions.stats.successful"), value: successCount, icon: CheckCircle },
-          { label: t("securitySessions.stats.failed"), value: failureCount, icon: XCircle },
+          { label: t("securitySessions.stats.successful"), value: historyQuery.isSuccess ? successCount : "—", icon: CheckCircle },
+          { label: t("securitySessions.stats.failed"), value: historyQuery.isSuccess ? failureCount : "—", icon: XCircle },
           {
             label: t("securitySessions.stats.successRate"),
             value: loginAttempts.length ? `${Math.round((successCount / loginAttempts.length) * 100)} %` : "—",

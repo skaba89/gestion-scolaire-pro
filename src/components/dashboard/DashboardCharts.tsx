@@ -37,7 +37,10 @@ export const DashboardCharts = () => {
     enabled: !!tenant?.id,
   });
 
-  const studentsByLevel = data?.studentsByLevel || [];
+  const studentsByLevel = (data?.studentsByLevel || []).map((l: { name: string | null; count: number }) => ({
+    ...l,
+    name: l.name ?? t("adminDashboard.noLevel"),
+  }));
   // Libellés traduits à l'affichage ; « key » (present/absent) reste stable.
   const attendanceStats = (data?.attendanceStats || []).map((a: { key?: string; name: string; value: number; percentage: number }) => ({
     ...a,

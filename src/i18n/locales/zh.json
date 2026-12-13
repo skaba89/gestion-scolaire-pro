@@ -4372,6 +4372,7 @@
     }
   },
   "adminDashboard": {
+    "noLevel": "未设年级",
     "attendanceRate30": "出勤率（30 天）",
     "overallAverage": "总平均分",
     "headcountByLevel": "各年级人数（{{label}}）",
