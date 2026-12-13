@@ -77,6 +77,14 @@ class TestCsvParsing:
         assert "prenom" in headers
         assert rows[0]["prenom"] == "Mamadou"
 
+    def test_parses_double_bom(self):
+        """CSV-BOM-01 : les modèles téléchargés avant le correctif commencent par deux BOM."""
+        from app.api.v1.endpoints.core.imports import _parse_csv_bytes
+        content = b"\xef\xbb\xbf" * 2 + "prenom;nom\nAïssatou;Bah".encode()
+        headers, rows = _parse_csv_bytes(content)
+        assert headers == ["prenom", "nom"]
+        assert rows == [{"prenom": "Aïssatou", "nom": "Bah"}]
+
     def test_parses_latin1_fallback(self):
         from app.api.v1.endpoints.core.imports import _parse_csv_bytes
         latin1_csv = "prenom;nom\nMamadou;Diall\xe9\n".encode("latin-1")
