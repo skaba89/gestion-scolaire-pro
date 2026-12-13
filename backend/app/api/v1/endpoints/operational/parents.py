@@ -18,6 +18,7 @@ import re
 
 logger = logging.getLogger(__name__)
 
+from app.core.cycle_scope import require_student_in_scope, student_scope_and
 from app.core.database import get_db
 from app.core.config import settings
 from app.core.security import get_current_user, require_permission, user_has_permission
@@ -368,8 +369,9 @@ def read_children_teachers(
 # students:read alone would still let a PARENT enumerate any other family's
 # contact info — hence the extra ownership check for PARENT-only callers,
 # same pattern as generate_smart_report_card in school_life.py. Staff roles
-# (TENANT_ADMIN/DIRECTOR/STAFF/SECRETARY) and TEACHER (e.g. notifying a
-# parent of an absence, see useAbsenceNotifications) keep full access.
+# (TENANT_ADMIN/DIRECTOR/STAFF/SECRETARY) keep full access; a TEACHER (e.g.
+# notifying a parent of an absence, see useAbsenceNotifications) is limited
+# to the students of their own classes (2026-12-13).
 @router.get("/students/{student_id}/parents/", response_model=List[ParentStudent])
 def read_student_parents(
     request: Request,
@@ -390,6 +392,8 @@ def read_student_parents(
         if str(student_id) not in {str(link.student_id) for link in own_children}:
             raise HTTPException(status_code=403, detail="Accès refusé aux informations de ce parent")
 
+    # Un enseignant ne lit que les contacts des familles de ses classes.
+    require_student_in_scope(db, tenant_id, current_user, student_id)
     return crud_parents.get_student_parents(db, student_id=student_id, tenant_id=tenant_id)
 
 
@@ -475,9 +479,10 @@ def get_unlinked_students(
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     if not tenant_id:
         return []
+    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "s.id", tag="unl")
     # NOTE: students n'a ni colonne is_archived ni classroom_id (supprimées par
     # migration) — le statut fait foi et la classe vient de class_name.
-    rows = db.execute(text("""
+    rows = db.execute(text(f"""
         SELECT s.id, s.first_name, s.last_name, s.registration_number,
                NULL AS classroom_id,
                s.class_name AS classroom_name
@@ -486,10 +491,10 @@ def get_unlinked_students(
           AND s.status = 'ACTIVE'
           AND s.id NOT IN (
               SELECT DISTINCT student_id FROM parent_students WHERE tenant_id = :tid
-          )
+          ){scope_sql}
         ORDER BY s.last_name, s.first_name
         LIMIT :limit OFFSET :offset
-    """), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).mappings().all()
+    """).bindparams(*scope_binds), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).mappings().all()
     return rows
 
 

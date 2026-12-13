@@ -10,7 +10,7 @@ from uuid import UUID
 from datetime import datetime, date
 
 from app.core.cycle_scope import (
-    class_scope_sql, is_cycle_restricted, require_classes_in_scope, require_homework_in_scope,
+    class_scope_sql, is_student_scope_restricted, require_classes_in_scope, require_homework_in_scope,
     require_student_in_scope, require_submission_in_scope, scoped_class_ids, student_scope_sql,
 )
 from app.core.database import get_db
@@ -142,7 +142,7 @@ def list_homework(
         params["due_date_to"] = due_date_to
 
     scope_binds = []
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-1) : seuls les devoirs des classes du compte (un devoir sans
         # classe n'y est jamais) ; filtre avant comptage et pagination (totaux exacts).
         scope_sql, scope_binds = class_scope_sql(
@@ -250,7 +250,7 @@ def get_homework(
         submission_params["allowed_ids"] = list(allowed_ids)
 
     scope_binds = []
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-1) : les rendus des seuls élèves du périmètre.
         scope_sql, scope_binds = student_scope_sql(
             "homework_submissions.student_id", scoped_class_ids(db, tenant_id, current_user),
@@ -338,8 +338,8 @@ def create_homework(
     """Create new homework."""
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     user_id = current_user.get("id")
-    # Périmètre par cycle (B2c-1) : la classe est obligatoire et doit être dans le périmètre.
-    if is_cycle_restricted(current_user):
+    # Périmètre (cycles ou classes de l'enseignant) : la classe est obligatoire et doit y être.
+    if is_student_scope_restricted(current_user):
         require_classes_in_scope(db, tenant_id, current_user, [body.class_id])
     _validate_homework_fks(db, tenant_id=tenant_id, class_id=body.class_id, subject_id=body.subject_id)
 
@@ -390,7 +390,7 @@ def update_homework(
     # Périmètre par cycle (B2c-1) : le devoir actuel ET la classe de destination (y compris un
     # retrait de classe, qui sortirait le devoir du périmètre).
     require_homework_in_scope(db, tenant_id, current_user, homework_id)
-    if "class_id" in body.model_fields_set and is_cycle_restricted(current_user):
+    if "class_id" in body.model_fields_set and is_student_scope_restricted(current_user):
         require_classes_in_scope(db, tenant_id, current_user, [body.class_id])
 
     # SECURITY: Whitelist allowed column names in dynamic UPDATE to prevent SQL injection.

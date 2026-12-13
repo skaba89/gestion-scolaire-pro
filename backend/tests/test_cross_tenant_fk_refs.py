@@ -179,7 +179,7 @@ def test_teacher_cannot_start_session_for_a_class_they_do_not_teach():
     token = create_access_token({"sub": teacher["id"], "tenant_id": tenant_a, "roles": ["TEACHER"]})
     resp = client.post("/api/v1/school-life/check-ins/sessions/start/", json={"class_id": class_id},
                        headers={"Authorization": f"Bearer {token}", "X-Tenant-ID": tenant_a})
-    assert resp.status_code == 403, resp.text
+    assert resp.status_code == 404, resp.text
 
 
 # --- /schedule/ : corps typé et références du tenant (2026-11-11) ---------

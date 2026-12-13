@@ -221,8 +221,12 @@ def test_foreign_homework_is_rejected_before_insert(ctx):
     assert response.status_code == 404
 
 
+@pytest.mark.skipif(
+    engine.dialect.name != "postgresql",
+    reason="teacher_assignments est créée par migration (PostgreSQL).",
+)
 def test_teacher_cannot_create_for_foreign_student(ctx):
-    # Sur les deux moteurs, un étudiant d'un autre tenant est refusé,
+    # Un étudiant d'un autre tenant est refusé,
     # même si homework:write dispense le professeur du lien de propriété.
     other_tid, other_sid = str(uuid.uuid4()), str(uuid.uuid4())
     with ctx["factory"]() as db:
