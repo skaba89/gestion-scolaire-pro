@@ -325,7 +325,7 @@ def export_payments_csv(
              first_name, last_name, registration_number, invoice_number) in rows
     )
     buffer.seek(0)
-    content = "﻿" + buffer.getvalue()  # BOM for Excel UTF-8 compatibility
+    content = buffer.getvalue()
 
     log_audit(
         db, user_id=current_user.get("id"), tenant_id=tenant_id,
@@ -336,7 +336,7 @@ def export_payments_csv(
 
     date_str = datetime.now().strftime("%Y%m%d")
     return StreamingResponse(
-        iter([content.encode("utf-8-sig")]),
+        iter([content.encode("utf-8-sig")]),  # ajoute le BOM attendu par Excel
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="paiements_{date_str}.csv"'},
     )
