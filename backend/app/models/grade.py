@@ -1,5 +1,5 @@
 """Grade model"""
-from sqlalchemy import Column, String, Float, ForeignKey, Date, Integer
+from sqlalchemy import Column, String, Float, ForeignKey, Date, Index, Integer, text
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, GUID, UUIDMixin, TimestampMixin, TenantMixin
@@ -7,7 +7,11 @@ from app.models.base import Base, GUID, UUIDMixin, TimestampMixin, TenantMixin
 
 class Grade(Base, UUIDMixin, TimestampMixin, TenantMixin):
     __tablename__ = "grades"
-    
+    __table_args__ = (
+        # Notes les plus récentes d'un établissement (GET /grades/), migration 20261213_0001.
+        Index("ix_grades_tenant_created_at", "tenant_id", text("created_at DESC")),
+    )
+
     student_id = Column(GUID(), ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
     assessment_id = Column(GUID(), ForeignKey("assessments.id", ondelete="CASCADE"), nullable=True) # Optional for manual grades
     subject_id = Column(GUID(), ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True)
