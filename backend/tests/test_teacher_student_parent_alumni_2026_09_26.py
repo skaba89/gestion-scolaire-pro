@@ -251,7 +251,7 @@ class TestTeacherCheckInSessionLifecycle:
             student.card_uid = card_uid
             db.commit()
 
-        headers = _as({"id": str(uuid.uuid4()), "roles": ["TEACHER"], "tenant_id": tenant_id})
+        headers = _as({"id": str(uuid.uuid4()), "roles": ["TENANT_ADMIN"], "tenant_id": tenant_id})
         resp = headers.get(
             "/api/v1/school-life/check-ins/badges/",
             params={"qr_code_data": card_uid},

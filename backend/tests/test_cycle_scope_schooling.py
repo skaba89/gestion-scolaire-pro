@@ -13,7 +13,8 @@ JWT réel, lecture réelle des affectations (fixtures de ``test_cycle_scope_gate
   écriture ; un lot est refusé en entier (404, aucune écriture partielle) dès qu'un élément
   est hors périmètre.
 
-Les comptes non restreints, administrateurs, enseignants et parents gardent leur comportement.
+Les comptes non restreints, administrateurs et parents gardent leur comportement ; un enseignant
+ne voit que ses classes (``test_teacher_reads_only_own_students``).
 Les routes en SQL brut comparent des UUID en texte tiret : elles ne fonctionnent que sur
 PostgreSQL (même limite documentée dans ``test_cycle_scope_students``).
 """
@@ -313,7 +314,7 @@ def test_assessment_list_is_limited_to_classes_of_the_cycle(school, schooling):
     mine = {str(schooling["a_cp"]), str(schooling["a_cp_empty"])}
     assert ids(call(school, "director", "GET", "/assessments/")) == mine
     everything = mine | {str(schooling["a_6e"]), str(schooling["a_nocls"])}
-    for who in ("secretary_free", "admin_residual", "teacher"):
+    for who in ("secretary_free", "admin_residual"):
         assert ids(call(school, who, "GET", "/assessments/")) == everything, who
     # Un filtre de classe hors périmètre ne rend rien (jamais l'évaluation d'un autre cycle).
     hidden = call(school, "director", "GET", "/assessments/", params={"classId": str(schooling["cls_6e"])})
@@ -326,7 +327,7 @@ def test_assessment_detail_in_scope_and_404_elsewhere(school, schooling):
     for name in ("a_6e", "a_nocls", "a_foreign"):
         assert call(school, "director", "GET", f"/assessments/{schooling[name]}/").status_code == 404, name
     assert call(school, "director", "GET", f"/assessments/{uuid4()}/").status_code == 404
-    for who in ("admin_residual", "teacher"):
+    for who in ("admin_residual",):
         assert call(school, who, "GET", f"/assessments/{schooling['a_6e']}/").status_code == 200, who
 
 
@@ -386,7 +387,7 @@ def test_grade_list_follows_the_student_with_exact_total(school, schooling):
     other = call(school, "director", "GET", "/grades/", params={"student_id": str(schooling["s_6e"])}).json()
     assert other["total"] == 0 and other["items"] == []
     everything = {str(schooling[n]) for n in ("g_cp", "g_cp_old", "g_6e", "g_none")}
-    for who in ("admin_residual", "teacher"):
+    for who in ("admin_residual",):
         listed = call(school, who, "GET", "/grades/")
         assert ids(listed) == everything and listed.json()["total"] == 4, who
     assert call(school, "secretary_free", "GET", "/grades/").json()["total"] == 4
@@ -403,7 +404,7 @@ def test_grade_detail_follows_the_student(school, schooling):
         assert call(school, "director", "GET", f"/grades/{schooling[name]}/").status_code == 200, name
     for name in ("g_6e", "g_none", "g_foreign"):
         assert call(school, "director", "GET", f"/grades/{schooling[name]}/").status_code == 404, name
-    assert call(school, "teacher", "GET", f"/grades/{schooling['g_6e']}/").status_code == 200
+    assert call(school, "admin_residual", "GET", f"/grades/{schooling['g_6e']}/").status_code == 200
 
 
 def test_grade_average_follows_the_student(school, schooling):
@@ -412,7 +413,7 @@ def test_grade_average_follows_the_student(school, schooling):
     assert ok.json()["count"] == 2  # la note passée au collège compte : l'historique suit l'élève
     for name in ("s_6e", "s_none", "s_foreign"):
         assert call(school, "director", "GET", f"/grades/student/{schooling[name]}/average/").status_code == 404, name
-    assert call(school, "teacher", "GET", f"/grades/student/{schooling['s_6e']}/average/").status_code == 200
+    assert call(school, "admin_residual", "GET", f"/grades/student/{schooling['s_6e']}/average/").status_code == 200
 
 
 @needs_postgres
@@ -542,7 +543,7 @@ def test_grade_history_alias_follows_the_student(school, schooling):
     restricted = ids(call(school, "director", "GET", "/grade-history/"))
     assert restricted == {str(schooling["gh_cp"]), str(schooling["gh_cp_old"])}
     everything = {str(schooling[n]) for n in ("gh_cp", "gh_cp_old", "gh_6e")}
-    for who in ("admin_residual", "teacher"):
+    for who in ("admin_residual",):
         assert ids(call(school, who, "GET", "/grade-history/")) == everything, who
 
 
@@ -581,7 +582,7 @@ def test_attendance_list_and_stats_follow_the_student(school, schooling):
     hidden = call(school, "secretary", "GET", "/attendance/", params={"student_id": str(schooling["s_6e"])}).json()
     assert hidden["items"] == []
     everything = {str(schooling[n]) for n in ("att_cp", "att_cp_old", "att_6e", "att_none")}
-    for who in ("secretary_free", "admin_residual", "teacher"):
+    for who in ("secretary_free", "admin_residual"):
         assert ids(call(school, who, "GET", "/attendance/")) == everything, who
     stats = call(school, "secretary", "GET", "/attendance/stats/").json()
     assert (stats["total"], stats["present"], stats["absent"], stats["late"]) == (2, 1, 1, 0)
@@ -664,7 +665,7 @@ def test_homework_list_is_limited_with_exact_total(school, schooling):
     assert paged["total"] == 2 and len(paged["items"]) == 1 and paged["pages"] == 2
     assert call(school, "director", "GET", "/homework/", params={"class_id": str(schooling["cls_6e"])}).json()["total"] == 0
     everything = {str(schooling[n]) for n in ("hw_cp", "hw_cp2", "hw_6e", "hw_nocls")}
-    for who in ("admin_residual", "teacher"):
+    for who in ("admin_residual",):
         listed = call(school, who, "GET", "/homework/")
         assert ids(listed) == everything and listed.json()["total"] == 4, who
 
@@ -677,9 +678,9 @@ def test_homework_detail_hides_other_classes_and_other_cycle_submissions(school,
     assert {s["id"] for s in ok.json()["submissions"]} == {str(schooling["sub_cp"])}
     for name in ("hw_6e", "hw_nocls", "hw_foreign"):
         assert call(school, "director_teacher", "GET", f"/homework/{schooling[name]}/").status_code == 404, name
-    free = call(school, "teacher", "GET", f"/homework/{schooling['hw_cp']}/")
+    free = call(school, "admin_residual", "GET", f"/homework/{schooling['hw_cp']}/")
     assert {s["id"] for s in free.json()["submissions"]} == {str(schooling["sub_cp"]), str(schooling["sub_6e_on_cp"])}
-    assert call(school, "teacher", "GET", f"/homework/{schooling['hw_6e']}/").status_code == 200
+    assert call(school, "admin_residual", "GET", f"/homework/{schooling['hw_6e']}/").status_code == 200
 
 
 @needs_postgres
@@ -689,7 +690,7 @@ def test_student_submissions_follow_the_student(school, schooling):
     assert ids(ok) == {str(schooling["sub_cp"]), str(schooling["sub_cp_on_6e"])}
     for name in ("s_6e", "s_none", "s_foreign"):
         assert call(school, "director_teacher", "GET", f"/homework/submissions/{schooling[name]}/").status_code == 404, name
-    assert call(school, "teacher", "GET", f"/homework/submissions/{schooling['s_6e']}/").status_code == 200
+    assert call(school, "admin_residual", "GET", f"/homework/submissions/{schooling['s_6e']}/").status_code == 200
 
 
 @needs_postgres
@@ -703,7 +704,7 @@ def test_homework_create_needs_a_class_in_scope_without_effect(school, schooling
     ok = call(school, "director_teacher", "POST", "/homework/", json={"title": "Ok", "class_id": str(schooling["cls_cp"])})
     assert ok.status_code == 201, ok.text
     for klass in (str(schooling["cls_6e"]), None):
-        free = call(school, "teacher", "POST", "/homework/", json={"title": "Libre", "class_id": klass})
+        free = call(school, "admin_residual", "POST", "/homework/", json={"title": "Libre", "class_id": klass})
         assert free.status_code == 201, (klass, free.text)
 
 
@@ -725,8 +726,8 @@ def test_homework_update_and_delete_need_the_class_in_scope_without_effect(schoo
     before = raw_count("homework", t)
     assert call(school, "director_teacher", "DELETE", f"/homework/{schooling['hw_cp2']}/").status_code == 204
     assert raw_count("homework", t) == before - 1
-    assert call(school, "teacher", "PUT", f"/homework/{schooling['hw_6e']}/", json={"title": "Libre"}).status_code == 200
-    assert call(school, "teacher", "DELETE", f"/homework/{schooling['hw_nocls']}/").status_code == 204
+    assert call(school, "admin_residual", "PUT", f"/homework/{schooling['hw_6e']}/", json={"title": "Libre"}).status_code == 200
+    assert call(school, "admin_residual", "DELETE", f"/homework/{schooling['hw_nocls']}/").status_code == 204
 
 
 @needs_postgres
@@ -743,7 +744,7 @@ def test_homework_submit_needs_homework_and_student_in_scope_without_effect(scho
         assert submit("director_teacher", homework, student).status_code == 404, (homework, student)
     assert raw_count("homework_submissions", t) == before
     assert submit("director_teacher", "hw_cp2", "s_cp").status_code == 201
-    assert submit("teacher", "hw_6e", "s_none").status_code == 201
+    assert submit("admin_residual", "hw_6e", "s_none").status_code == 201
     assert raw_count("homework_submissions", t) == before + 2
 
 
@@ -762,7 +763,7 @@ def test_student_submission_content_update_needs_homework_and_student_in_scope(s
                          i=schooling[submission]) == "copie"
     assert edit("director_teacher", "hw_cp", "sub_cp").status_code == 200
     assert raw_value("SELECT content FROM homework_submissions WHERE id = CAST(:i AS uuid)", i=schooling["sub_cp"]) == "modifié"
-    assert edit("teacher", "hw_6e", "sub_6e").status_code == 200
+    assert edit("admin_residual", "hw_6e", "sub_6e").status_code == 200
 
 
 @pytest.fixture
@@ -804,7 +805,7 @@ def test_homework_submissions_alias_list_and_grading_are_scoped(school, schoolin
     listed = call(school, "director_teacher", "GET", "/homework-submissions/")
     assert ids(listed) == {str(schooling["sub_cp"]), str(schooling["sub_cp_on_6e"])}
     everything = {str(schooling[n]) for n in ("sub_cp", "sub_6e", "sub_cp_on_6e", "sub_6e_on_cp")}
-    assert ids(call(school, "teacher", "GET", "/homework-submissions/")) == everything
+    assert ids(call(school, "admin_residual", "GET", "/homework-submissions/")) == everything
     for submission in ("sub_6e", "sub_cp_on_6e", "sub_6e_on_cp", "sub_foreign"):
         response = call(school, "director_teacher", "PUT", f"/homework-submissions/{schooling[submission]}",
                         json={"grade": 12})
@@ -844,7 +845,7 @@ def test_exam_session_list_counts_only_assessments_of_the_cycle(school, schoolin
     # a_cp (primaire) et a_6e (collège) sont rattachées à la session.
     assert count_of("director") == 1
     assert count_of("admin_residual") == 2
-    assert call(school, "teacher", "GET", "/exam-sessions/").status_code == 200
+    assert call(school, "admin_residual", "GET", "/exam-sessions/").status_code == 200
 
 
 @pytest.fixture
@@ -890,7 +891,7 @@ def test_class_sessions_are_limited_to_classes_of_the_cycle(school, schooling, c
     primary = {keys["cp"]} if active else {keys["cp"], keys["ended"], keys["expired"]}
     for who in ("director", "director_teacher"):
         assert ids(call(school, who, "GET", path)) == primary
-    for who in ("secretary_free", "admin_residual", "teacher"):
+    for who in ("secretary_free", "admin_residual"):
         assert ids(call(school, who, "GET", path)) == primary | {keys["college"], keys["unassigned"]}
     for who in ("parent", "student"):
         assert call(school, who, "GET", path).status_code == 403

@@ -71,6 +71,7 @@ def _make_user(tenant_id: str) -> str:
 
 
 def _as(user: dict):
+    user = {"_cycle_ids": None, **user}  # compte non restreint par cycle
     app.dependency_overrides[get_current_user] = lambda: user
     return client
 
@@ -128,12 +129,12 @@ class TestLegitimateAccessKeepsWorking:
         resp = _as(staff_user).get(LIST_URL, headers=HEADERS)
         assert resp.status_code == 200, resp.text
 
-    def test_teacher_can_view_a_students_parents(self):
+    def test_teacher_cannot_view_parents_outside_their_classes(self):
         tenant_id = _make_tenant()
         student_id = _make_student(tenant_id, reg="REG-PAR-3")
         teacher_user = {"id": str(uuid.uuid4()), "roles": ["TEACHER"], "tenant_id": tenant_id}
         resp = _as(teacher_user).get(f"/api/v1/parents/students/{student_id}/parents/", headers=HEADERS)
-        assert resp.status_code == 200, resp.text
+        assert resp.status_code == 404, resp.text
 
     def test_director_can_view_a_students_parents(self):
         tenant_id = _make_tenant()

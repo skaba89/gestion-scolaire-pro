@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from datetime import datetime, timezone
 
 from app.core.cycle_scope import (
-    is_cycle_restricted, require_students_in_scope, scoped_class_ids, student_scope_sql,
+    is_cycle_restricted, is_student_scope_restricted, require_students_in_scope, scoped_class_ids, student_scope_sql,
 )
 from app.core.database import get_db
 from app.core.security import require_permission
@@ -156,7 +156,7 @@ def list_incidents(
     # grows indefinitely, so an unbounded SELECT would eventually load the
     # entire tenant's incident history into memory on every page view.
     scope_sql, scope_binds = "1 = 1", []
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Filtre avant LIMIT/OFFSET et règle « tous les participants » :
         # l'existence d'un seul élève hors périmètre masque tout le texte libre.
         participant_in_scope, scope_binds = student_scope_sql(

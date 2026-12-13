@@ -22,7 +22,7 @@ from app.models.student import Student as StudentModel, StudentStatus
 from app.models.parent_student import ParentStudent as ParentStudentModel
 from app.models.user import User as UserModel
 from app.core.cycle_scope import (
-    class_scope_sql, is_cycle_restricted, require_class_in_scope, require_classes_in_scope,
+    class_scope_sql, is_cycle_restricted, is_student_scope_restricted, require_class_in_scope, require_classes_in_scope,
     require_assessment_in_scope, require_student_in_scope, require_students_in_scope,
     scoped_class_ids, student_scope_clause, student_scope_sql,
 )
@@ -1418,6 +1418,13 @@ def list_check_in_sessions(
                 "classroom_id", scoped_class_ids(db, tenant_id, current_user), tag="cis",
             )
             conditions.append(scope_sql)
+        elif is_scoped_teacher(current_user):
+            # Un enseignant voit les séances de ses classes et celles qu'il a lui-même ouvertes.
+            scope_sql, scope_binds = class_scope_sql(
+                "classroom_id", scoped_class_ids(db, tenant_id, current_user), tag="cis",
+            )
+            conditions.append(f"({scope_sql} OR teacher_id = :own_teacher_id)")
+            params["own_teacher_id"] = str(current_user["id"])
         if teacher_id:
             conditions.append("teacher_id = :teacher_id")
             params["teacher_id"] = teacher_id
@@ -1660,7 +1667,7 @@ def list_check_in_assignments(
         conditions = ["ca.tenant_id = :tid"]
         params: Dict[str, Any] = {"tid": tenant_id}
         scope_binds: list = []
-        if is_cycle_restricted(current_user):
+        if is_student_scope_restricted(current_user):
             # Périmètre par cycle (B2c-2) : les affectations des seuls élèves du périmètre.
             scope_sql, scope_binds = student_scope_sql(
                 "ca.student_id", scoped_class_ids(db, tenant_id, current_user), tenant_id=tenant_id, tag="cia",
@@ -1896,7 +1903,7 @@ def lookup_check_in_badge(
         StudentModel.tenant_id == tenant_id,
         StudentModel.card_uid == qr_code_data,
     )
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-2) : une carte d'un élève hors périmètre se comporte comme un
         # code inconnu (null), jamais comme une erreur qui confirmerait son existence.
         lookup = lookup.filter(student_scope_clause(
@@ -2044,7 +2051,7 @@ def list_event_registrations(
             where += " AND student_id = :student_id"
             params["student_id"] = student_id
         scope_binds: list = []
-        if is_cycle_restricted(current_user):
+        if is_student_scope_restricted(current_user):
             # Périmètre par cycle (B2c-2) : seules les inscriptions d'élèves du périmètre (une
             # inscription sans élève, d'ancien élève, n'appartient à aucun cycle) ; avant LIMIT.
             scope_sql, scope_binds = student_scope_sql(

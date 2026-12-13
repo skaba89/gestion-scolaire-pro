@@ -17,7 +17,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from sqlalchemy.orm import Session
 
 # Rôles qui ne sont jamais restreints à « leurs » classes.
@@ -50,6 +50,25 @@ def teacher_teaches_class(db: Session, *, tenant_id: str, user_id: str,
     """), {"tid": str(tenant_id), "uid": str(user_id), "cid": str(class_id),
            "sid": str(subject_id) if subject_id else None}).first()
     return row is not None
+
+
+def teacher_class_ids(db: Session, *, tenant_id, user_id) -> list:
+    """Classes enseignées : affectation OU créneau d'emploi du temps (même règle que
+    ``teacher_teaches_class``, toutes matières confondues). Liste vide : aucune classe."""
+    from app.models.base import GUID
+
+    if not user_id:
+        return []
+    rows = db.execute(text("""
+        SELECT classroom_id AS class_id FROM teacher_assignments
+        WHERE tenant_id = :tid AND user_id = :uid AND classroom_id IS NOT NULL
+        UNION
+        SELECT class_id FROM schedule
+        WHERE tenant_id = :tid AND teacher_id = :uid AND class_id IS NOT NULL
+    """).bindparams(
+        bindparam("tid", type_=GUID()), bindparam("uid", type_=GUID()),
+    ).columns(class_id=GUID()), {"tid": tenant_id, "uid": user_id}).all()
+    return [class_id for (class_id,) in rows]
 
 
 def require_teacher_submission_class(db: Session, tenant_id: str, user: dict, submission_id: str) -> None:

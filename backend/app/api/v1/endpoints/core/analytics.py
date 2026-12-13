@@ -1260,7 +1260,8 @@ def list_course_enrollments(
     `completed_at` = dernière leçon terminée quand le cours est fini.
     `student_id` est l'identifiant de la fiche élève (students.id)."""
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
-    rows = db.execute(text("""
+    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "d.student_id", tag="elc")
+    rows = db.execute(text(f"""
         WITH published AS (
             SELECT course_id, COUNT(*) AS total
               FROM elearning_lessons WHERE tenant_id = :tid AND is_published
@@ -1280,8 +1281,9 @@ def list_course_enrollments(
           FROM done d
           JOIN published pub ON pub.course_id = d.course_id
           JOIN elearning_courses c ON c.id = d.course_id AND c.tenant_id = :tid
+         WHERE TRUE{scope_sql}
          ORDER BY d.first_done DESC
-    """), {"tid": tenant_id}).mappings().all()
+    """).bindparams(*scope_binds), {"tid": tenant_id}).mappings().all()
     return [{"id": f"{r['course_id']}:{r['student_id']}", **dict(r)} for r in rows]
 
 
