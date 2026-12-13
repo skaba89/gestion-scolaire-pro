@@ -313,12 +313,17 @@ def export_payments_csv(
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(["reference", "date", "eleve", "matricule", "facture", "montant", "devise", "mode", "statut"])
-    for r in rows:
-        writer.writerow([
-            csv_safe(r.reference), r.payment_date.isoformat() if r.payment_date else "",
-            csv_safe(f"{r.first_name or ''} {r.last_name or ''}".strip()), csv_safe(r.registration_number),
-            csv_safe(r.invoice_number), r.amount, csv_safe(r.currency or "GNF"), r.payment_method, r.status,
-        ])
+    # Ligne dépaquetée une seule fois (ordre du SELECT) : l'accès par attribut coûtait, sur des
+    # milliers de lignes, autant de CPU que la neutralisation elle-même.
+    writer.writerows(
+        (
+            csv_safe(reference), payment_date.isoformat() if payment_date else "",
+            csv_safe(f"{first_name or ''} {last_name or ''}".strip()), csv_safe(registration_number),
+            csv_safe(invoice_number), amount, csv_safe(currency or "GNF"), payment_method, pay_status,
+        )
+        for (reference, payment_date, amount, currency, payment_method, pay_status,
+             first_name, last_name, registration_number, invoice_number) in rows
+    )
     buffer.seek(0)
     content = "﻿" + buffer.getvalue()  # BOM for Excel UTF-8 compatibility
 
