@@ -78,3 +78,14 @@ it("confirme un rendez-vous avec le statut du serveur", async () => {
     "/school-life/appointment-slots/appointments/apt-1/", { status: "CONFIRMED" },
   ));
 });
+
+it("demande confirmation avant de supprimer un créneau", async () => {
+  del.mockResolvedValue({ data: {} });
+  setup();
+  await screen.findByText("16:00 - 16:30");
+  fireEvent.click(screen.getByRole("button", { name: "common.delete" }));
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent("16:00 - 16:30");
+  expect(del).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "common.delete" }));
+  await waitFor(() => expect(del).toHaveBeenCalledWith("/school-life/appointment-slots/slot-free/"));
+});

@@ -3943,6 +3943,7 @@
   },
   "teacherPortal": {
     "slots": {
+      "deleteTitle": "删除此时段？",
       "deleted": "时段已删除",
       "onlinePlaceholder": "https://meet.google.com/...",
       "roomPlaceholder": "101 教室、办公室…"

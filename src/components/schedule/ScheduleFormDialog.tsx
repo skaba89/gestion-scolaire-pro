@@ -66,9 +66,14 @@ export const ScheduleFormDialog = ({
         }
     }, [open]);
 
+    // Le serveur refuse un créneau sans matière ou qui finit avant de commencer (422).
+    const isValid = !!formData.subject_id && formData.end_time > formData.start_time;
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onSubmit(formData);
+        if (!isValid) return;
+        // Salle facultative : un texte vide n'est pas un identifiant, le serveur le refuse.
+        onSubmit({ ...formData, room_id: formData.room_id || null });
     };
 
     return (
@@ -168,7 +173,7 @@ export const ScheduleFormDialog = ({
                             </Select>
                         </div>
                     </div>
-                    <Button type="submit" className="w-full h-12 rounded-xl text-md font-bold shadow-colored" disabled={isPending}>
+                    <Button type="submit" className="w-full h-12 rounded-xl text-md font-bold shadow-colored" disabled={isPending || !isValid}>
                         Ajouter au planning
                     </Button>
                 </form>
