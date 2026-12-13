@@ -3,7 +3,7 @@
 Rapport daté. Exécutions réelles sur la REC isolée du VPS (données fictives, opérateurs de
 paiement simulés). Fichiers bruts non versionnés : `~/gsp-rec/evidence/wave-20261213/`.
 
-**Référence** : `11b5a1d4` (code identique à `main` `71f83f49`, qui n'ajoute que de la documentation).
+**Référence** : `11b5a1d4` (code identique à `main` `71f83f49` au début de la vague).
 **Production** : `e0e134b9`, non modifiée, `healthy`, RLS active.
 
 ## 1. Synthèse
@@ -85,9 +85,12 @@ rares quand le trafic passe par nginx. Aucun changement proposé.
 
 - Il indique que `deploy/vps/deploy.sh` étiquette les images de retour arrière. **C'est
   inexact** : le script ne le fait pas. #737 l'ajoute.
-- `/api/v1/...` sans préfixe répond 401 en production sur une route publique. #736 corrige le routage.
+- `/api/v1/...` sans préfixe répond 401 en production sur une route publique. #736 corrige le routage ; la production le recevra au prochain déploiement.
 
-## 6. PR ouvertes (toutes en brouillon)
+## 6. PR de la vague
+
+État au 13 décembre, 10 h 15 UTC : #736 fusionnée par le mainteneur (`882211d5`, CI 6/6, non déployée) ;
+#737 à #740 ouvertes, prêtes pour relecture, CI 6/6.
 
 | PR | Objet | Fichiers de production | Migration |
 |---|---|---|---|
@@ -97,7 +100,7 @@ rares quand le trafic passe par nginx. Aucun changement proposé.
 | #739 | index des notes récentes | `models/grade.py` | `20261213_0001`, additive |
 | #740 | outil et données de charge | aucun | non |
 
-Aucun fichier commun entre ces PR. Ordre conseillé : #740, #738, #739, #736, #737.
+Aucun fichier commun entre ces PR. Ordre conseillé pour la suite : #740, #738, #739, #737.
 
 ## 7. Décisions
 
