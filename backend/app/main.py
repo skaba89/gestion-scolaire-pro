@@ -11,6 +11,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.core.config import enforce_bootstrap_secret, settings
+from app.core.gc_tuning import freeze_startup_heap, unfreeze_startup_heap
 from app.core.client_ip import get_client_ip, get_client_ip_or_load_test_bypass
 
 # Fail-closed avant de construire l'application : sans BOOTSTRAP_SECRET solide
@@ -339,9 +340,13 @@ async def lifespan(app: FastAPI):
         extra={"debug": settings.DEBUG, "log_level": settings.LOG_LEVEL},
     )
 
+    # En dernier : tout ce qui vit jusqu'à l'arrêt du processus est déjà alloué.
+    freeze_startup_heap()
+
     yield  # App is running
 
     # ── SHUTDOWN ──
+    unfreeze_startup_heap()
     logger.info("Academy Guinéenne API shutting down...")
     try:
         from app.core.cache import redis_client
