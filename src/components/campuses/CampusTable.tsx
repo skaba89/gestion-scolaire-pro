@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Building2, Edit, Trash2 } from "lucide-react";
 import {
     Table,
@@ -30,6 +31,7 @@ export const CampusTable = ({
     onEdit,
     onDelete,
 }: CampusTableProps) => {
+    const { t } = useTranslation();
     return (
         <Card>
             <CardHeader>
@@ -75,10 +77,10 @@ export const CampusTable = ({
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-2">
-                                            <Button variant="ghost" size="sm" onClick={() => onEdit(campus)}>
+                                            <Button aria-label={t("common.edit")} variant="ghost" size="sm" onClick={() => onEdit(campus)}>
                                                 <Edit className="w-4 h-4" />
                                             </Button>
-                                            <Button
+                                            <Button aria-label={t("common.delete")}
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => onDelete(campus.id)}

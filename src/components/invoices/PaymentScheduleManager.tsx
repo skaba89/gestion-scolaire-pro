@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
@@ -49,6 +50,7 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
 };
 
 export function PaymentScheduleManager({ invoice, onUpdate }: PaymentScheduleManagerProps) {
+  const { t } = useTranslation();
   const { tenant } = useTenant();
   const { formatCurrency } = useCurrency();
   const queryClient = useQueryClient();
@@ -236,7 +238,7 @@ export function PaymentScheduleManager({ invoice, onUpdate }: PaymentScheduleMan
                       </TableCell>
                       <TableCell className="text-right">
                         {schedule.status !== "PAID" && (
-                          <Button
+                          <Button aria-label={t("common.approve")}
                             variant="ghost"
                             size="sm"
                             onClick={() => markAsPaid.mutate(schedule.id)}

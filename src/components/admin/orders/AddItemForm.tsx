@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,6 +30,7 @@ interface AddItemFormProps {
 }
 
 export const AddItemForm = ({ onAdd }: AddItemFormProps) => {
+    const { t } = useTranslation();
     const { tenant } = useTenant();
     const [selectedItemId, setSelectedItemId] = useState<string>("manual");
 
@@ -156,7 +158,7 @@ export const AddItemForm = ({ onAdd }: AddItemFormProps) => {
                                 />
                                 {errors.quantity && <p className="text-sm text-destructive">{errors.quantity.message}</p>}
                             </div>
-                            <Button
+                            <Button aria-label={t("common.add")}
                                 type="submit"
                                 className="h-11 w-11 p-0 rounded-xl shadow-primary/20 hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
                             >

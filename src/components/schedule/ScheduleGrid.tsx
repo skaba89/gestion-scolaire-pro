@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
     Calendar,
     Clock,
@@ -39,6 +40,7 @@ export const ScheduleGrid = ({
     selectedClassroom,
     hasClasses,
 }: ScheduleGridProps) => {
+    const { t } = useTranslation();
 
     const getSlotForDayAndTime = (day: number, time: string) => {
         return (scheduleSlots || []).filter(
@@ -126,7 +128,7 @@ export const ScheduleGrid = ({
                                                                         <MapPin className="w-2.5 h-2.5" />
                                                                         <span className="font-bold">{slot.room?.name || "Salle"}</span>
                                                                     </div>
-                                                                    <Button
+                                                                    <Button aria-label={t("common.delete")}
                                                                         variant="ghost"
                                                                         size="icon"
                                                                         className="h-6 w-6 opacity-0 group-hover/slot:opacity-100 hover:bg-rose-100 hover:text-rose-600 transition-all rounded-full"

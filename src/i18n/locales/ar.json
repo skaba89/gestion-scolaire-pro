@@ -1,5 +1,22 @@
 {
   "common": {
+    "approve": "قبول",
+    "copy": "نسخ",
+    "decrease": "تقليل",
+    "gridView": "عرض شبكي",
+    "history": "السجل",
+    "linkedin": "ملف LinkedIn",
+    "listView": "عرض قائمة",
+    "moveDown": "تحريك لأسفل",
+    "moveUp": "تحريك لأعلى",
+    "openLink": "فتح الرابط",
+    "qrCode": "عرض رمز QR",
+    "reject": "رفض",
+    "send": "إرسال",
+    "settings": "الإعدادات",
+    "view": "عرض",
+    "emoji": "إضافة رمز تعبيري",
+    "like": "إرسال إعجاب",
     "gender": {
       "male": "ذكر",
       "female": "أنثى",

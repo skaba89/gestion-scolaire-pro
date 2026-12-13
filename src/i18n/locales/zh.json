@@ -1,5 +1,22 @@
 {
   "common": {
+    "approve": "通过",
+    "copy": "复制",
+    "decrease": "减少",
+    "gridView": "网格视图",
+    "history": "历史记录",
+    "linkedin": "LinkedIn 资料",
+    "listView": "列表视图",
+    "moveDown": "下移",
+    "moveUp": "上移",
+    "openLink": "打开链接",
+    "qrCode": "显示二维码",
+    "reject": "拒绝",
+    "send": "发送",
+    "settings": "设置",
+    "view": "查看",
+    "emoji": "添加表情",
+    "like": "发送点赞",
     "gender": {
       "male": "男",
       "female": "女",

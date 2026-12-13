@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export function AlumniRequestsTable({
     statusLabels,
     documentTypes
 }: AlumniRequestsTableProps) {
+    const { t } = useTranslation();
     if (requests.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -109,7 +111,7 @@ export function AlumniRequestsTable({
                                 </Badge>
                             </TableCell>
                             <TableCell className="text-right">
-                                <Button
+                                <Button aria-label={t("common.view")}
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => onViewDetails(request)}

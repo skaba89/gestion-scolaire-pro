@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
@@ -48,6 +49,7 @@ function debounce<T extends (...args: any[]) => any>(fn: T, delay: number) {
 }
 
 export function MessageSearchBar({ onSelectMessage, onClose }: MessageSearchBarProps) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { tenant } = useTenant();
   const [open, setOpen] = useState(true);
@@ -149,7 +151,7 @@ export function MessageSearchBar({ onSelectMessage, onClose }: MessageSearchBarP
               autoFocus
             />
             {searchTerm && (
-              <Button
+              <Button aria-label={t("common.close")}
                 variant="ghost"
                 size="icon"
                 className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"

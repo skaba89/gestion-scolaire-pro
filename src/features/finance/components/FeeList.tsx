@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -24,6 +25,7 @@ interface FeeListProps {
 }
 
 export const FeeList = ({ fees, isLoading, onNewFee, onEditFee, onDeleteFee }: FeeListProps) => {
+    const { t } = useTranslation();
     const { studentsLabel } = useStudentLabel();
     const { formatCurrency } = useCurrency();
     const [currentPage, setCurrentPage] = useState(1);
@@ -83,10 +85,10 @@ export const FeeList = ({ fees, isLoading, onNewFee, onEditFee, onDeleteFee }: F
                                                 <p className="font-bold text-primary">
                                                     {formatCurrency(Number(fee.amount))}
                                                 </p>
-                                                <Button variant="ghost" size="icon" onClick={() => onEditFee(fee)}>
+                                                <Button aria-label={t("common.edit")} variant="ghost" size="icon" onClick={() => onEditFee(fee)}>
                                                     <Pencil className="w-4 h-4" />
                                                 </Button>
-                                                <Button variant="ghost" size="icon" onClick={() => onDeleteFee(fee)}>
+                                                <Button aria-label={t("common.delete")} variant="ghost" size="icon" onClick={() => onDeleteFee(fee)}>
                                                     <Trash2 className="w-4 h-4 text-destructive" />
                                                 </Button>
                                             </div>

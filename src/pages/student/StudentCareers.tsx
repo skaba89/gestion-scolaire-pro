@@ -387,7 +387,7 @@ const StudentCareers = () => {
                   )}
                   {offer.external_url && (
                     <Button variant="outline" size="icon" asChild>
-                      <a href={offer.external_url} target="_blank" rel="noopener noreferrer">
+                      <a aria-label={t("common.openLink")} href={offer.external_url} target="_blank" rel="noopener noreferrer">
                         <ExternalLink className="h-4 w-4" />
                       </a>
                     </Button>
@@ -630,7 +630,7 @@ const StudentCareers = () => {
                     )}
                     {mentor.linkedin_url && (
                       <Button variant="outline" size="icon" asChild>
-                        <a href={mentor.linkedin_url} target="_blank" rel="noopener noreferrer">
+                        <a aria-label={t("common.linkedin")} href={mentor.linkedin_url} target="_blank" rel="noopener noreferrer">
                           <Linkedin className="h-4 w-4" />
                         </a>
                       </Button>

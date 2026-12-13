@@ -41,7 +41,7 @@ export const StudentRiskBanner = ({
                     </Button>
                 </div>
             </div>
-            <Button variant="ghost" size="icon" className="text-red-500 hover:bg-red-100" onClick={onClose}>
+            <Button aria-label={t("common.close")} variant="ghost" size="icon" className="text-red-500 hover:bg-red-100" onClick={onClose}>
                 <UserX className="w-4 h-4" />
             </Button>
         </div>

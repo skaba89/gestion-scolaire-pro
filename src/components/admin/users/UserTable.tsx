@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -102,6 +103,7 @@ export const UserTable = ({
     currentUserId,
     isSuperAdmin
 }: UserTableProps) => {
+    const { t } = useTranslation();
     const parentRef = useRef<HTMLDivElement>(null);
     const { StudentLabel } = useStudentLabel();
     const totalPages = Math.ceil(totalCount / pageSize);
@@ -241,7 +243,7 @@ export const UserTable = ({
                                         <TableCell className="text-right">
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" className="h-8 w-8 p-0">
+                                                    <Button aria-label={t("common.actions")} variant="ghost" className="h-8 w-8 p-0">
                                                         <MoreHorizontal className="w-4 h-4" />
                                                     </Button>
                                                 </DropdownMenuTrigger>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,7 @@ const TEMPLATES = {
 };
 
 export const StructureStep = ({ data, onUpdate }: StructureStepProps) => {
+    const { t } = useTranslation();
     const [levels, setLevels] = useState(data.levels || []);
     const [newLevel, setNewLevel] = useState("");
 
@@ -186,7 +188,7 @@ export const StructureStep = ({ data, onUpdate }: StructureStepProps) => {
                                         </div>
                                         <span className="font-medium">{level.name}</span>
                                     </div>
-                                    <Button
+                                    <Button aria-label={t("common.delete")}
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => handleRemoveLevel(index)}

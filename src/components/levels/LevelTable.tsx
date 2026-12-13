@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
     GraduationCap,
     Search,
@@ -62,6 +63,7 @@ export const LevelTable = ({
     pageSize,
     onPageSizeChange,
 }: LevelTableProps) => {
+    const { t } = useTranslation();
     const totalItems = levels.length;
     const totalPages = Math.ceil(totalItems / pageSize);
     const paginatedLevels = levels.slice(
@@ -115,7 +117,7 @@ export const LevelTable = ({
                                         <TableRow key={level.id}>
                                             <TableCell>
                                                 <div className="flex gap-1">
-                                                    <Button
+                                                    <Button aria-label={t("common.moveUp")}
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={() => onMove(level, "up")}
@@ -123,7 +125,7 @@ export const LevelTable = ({
                                                     >
                                                         <ArrowUp className="w-4 h-4" />
                                                     </Button>
-                                                    <Button
+                                                    <Button aria-label={t("common.moveDown")}
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={() => onMove(level, "down")}
@@ -137,10 +139,10 @@ export const LevelTable = ({
                                             <TableCell>{level.code}</TableCell>
                                             <TableCell>{level.label}</TableCell>
                                             <TableCell className="text-right">
-                                                <Button variant="ghost" size="sm" onClick={() => onEdit(level)}>
+                                                <Button aria-label={t("common.edit")} variant="ghost" size="sm" onClick={() => onEdit(level)}>
                                                     <Edit className="w-4 h-4" />
                                                 </Button>
-                                                <Button
+                                                <Button aria-label={t("common.delete")}
                                                     variant="ghost"
                                                     size="sm"
                                                     onClick={() => onDelete(level.id)}
