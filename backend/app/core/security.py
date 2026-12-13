@@ -741,7 +741,10 @@ ROLE_PERMISSIONS: dict = {
         "settings:read", "settings:write",
         # MFA
         "mfa:manage",
-        # EXPLICITLY EXCLUDED: "rgpd:delete", "tenants:write", "tenants:delete"
+        # Décision du 2026-12-13 : lecture seule de la page RGPD, déjà dans le menu de ce rôle et
+        # affichée à zéro faute de droit. Le traitement des demandes (rgpd:write) reste à la direction.
+        "rgpd:read",
+        # EXPLICITLY EXCLUDED: "rgpd:write", "rgpd:delete", "tenants:write", "tenants:delete"
     ],
     "DIRECTOR": [
         "users:read", "users:write",
