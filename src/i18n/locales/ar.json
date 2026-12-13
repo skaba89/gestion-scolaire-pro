@@ -3926,6 +3926,7 @@
   },
   "teacherPortal": {
     "slots": {
+      "deleteTitle": "هل تريد حذف هذا الموعد؟",
       "deleted": "تم حذف الموعد",
       "onlinePlaceholder": "https://meet.google.com/...",
       "roomPlaceholder": "القاعة 101، المكتب..."
