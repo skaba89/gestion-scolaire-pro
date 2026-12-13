@@ -218,7 +218,7 @@ def test_teacher_who_is_also_a_parent_keeps_their_own_children(school, teaching)
     assert seen == raw == {teaching["s_cp"], teaching["s_6e"], teaching["s_none"]}
 
 
-@pytest.mark.parametrize("roles", [["TEACHER", "DIRECTOR"], ["TENANT_ADMIN"], ["SECRETARY"], ["DEPARTMENT_HEAD"]])
+@pytest.mark.parametrize("roles", [["TEACHER", "DIRECTOR"], ["TENANT_ADMIN"], ["SECRETARY"], ["DEPARTMENT_HEAD", "STAFF"]])
 def test_management_roles_stay_unrestricted(school, teaching, roles):
     with SessionLocal() as db:
         assert scoped_class_ids(

@@ -1595,3 +1595,18 @@ pas ; c'est leur **portée** qui est limitée, dans `app/core/cycle_scope.py`
 
 Toute nouvelle route lisible par un enseignant et portant une donnée d'élève doit utiliser ces
 briques. Preuve : `backend/tests/test_teacher_reads_only_own_students.py`.
+
+## DEPARTMENT_HEAD : seulement les classes de son département (2026-12-13)
+
+Même principe que pour l'enseignant : les permissions ne changent pas, leur **portée** est limitée
+dans `app/core/cycle_scope.py` (`is_scoped_department_head`, `department_class_ids`).
+
+- **Classes visibles** : celles des départements qu'il dirige (`departments.head_id`) ; à défaut,
+  de ceux dont il est membre. S'il est aussi enseignant, ses classes s'y ajoutent.
+- **Lecture et écriture** : élèves, notes, présences, inscriptions, emploi du temps, incidents,
+  familles. Hors du département : liste vide ou 404. Sans département : aucun élève.
+- **Candidatures** : celles des niveaux de ses classes.
+- **Non concernés** : un compte qui porte aussi un rôle plus large (direction, secrétariat,
+  personnel, comptabilité).
+
+Preuve : `backend/tests/test_department_head_reads_only_own_department.py`.

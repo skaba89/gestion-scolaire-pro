@@ -56,7 +56,7 @@ def test_default_is_deny():
 
 # Briques de ``cycle_scope`` dont l'appel prouve qu'un handler FILTERED applique le périmètre.
 SCOPE_HELPERS = (
-    "scoped_class_ids", "is_cycle_restricted", "require_student_in_scope", "require_class_in_scope",
+    "scoped_class_ids", "is_cycle_restricted", "has_cycle_assignment", "require_student_in_scope", "require_class_in_scope",
     "require_enrollment_in_scope", "student_scope_clause", "class_scope_clause", "allowed_class_ids",
     # Lot B2c-1 : briques par lot, par objet, fragments SQL et enveloppes locales aux handlers.
     "require_students_in_scope", "require_classes_in_scope", "require_assessments_in_scope",

@@ -31,12 +31,16 @@ from app.core.security import create_access_token, get_current_user  # noqa: E40
 from app.main import app  # noqa: E402
 from app.models.academic_year import AcademicYear  # noqa: E402
 from app.models.assessment import Assessment  # noqa: E402
-from app.models.associations import subject_prerequisites  # noqa: E402
+from app.models.associations import classroom_departments, subject_prerequisites  # noqa: E402
+from app.models.classroom import Classroom  # noqa: E402
+from app.models.department import Department  # noqa: E402
+from app.models.enrollment import Enrollment  # noqa: E402
 from app.models.grade import Grade  # noqa: E402
 from app.models.student import Gender, Student, StudentStatus  # noqa: E402
 from app.models.subject import Subject  # noqa: E402
 from app.models.tenant import Tenant  # noqa: E402
 from app.models.term import Term  # noqa: E402
+from app.models.user import User  # noqa: E402
 
 _needs_postgres = pytest.mark.skipif(
     engine.dialect.name != "postgresql",
@@ -109,10 +113,28 @@ class TestAssignSubjectsToStudent:
         assert resp.json()["total"] == 1
 
     def test_department_head_can_register_student_for_course(self):
+        """Seulement pour un étudiant de son département (décision du 2026-12-13)."""
         ctx = _make_tenant_with_student_and_subject()
-        resp = _as({"id": str(uuid.uuid4()), "roles": ["DEPARTMENT_HEAD"], "tenant_id": ctx["tenant_id"]}).post(
-            URL, json={"student_id": ctx["student_id"], "subject_ids": [ctx["subject_id"]]},
-        )
+        tid, head, class_id = ctx["tenant_id"], str(uuid.uuid4()), str(uuid.uuid4())
+        body = {"student_id": ctx["student_id"], "subject_ids": [ctx["subject_id"]]}
+        caller = _as({"id": head, "roles": ["DEPARTMENT_HEAD"], "tenant_id": tid})
+        assert caller.post(URL, json=body).status_code == 404  # étudiant hors de son département
+
+        with SessionLocal() as db:
+            db.add(User(id=head, tenant_id=tid, email=f"{head}@example.com", username=head, is_active=True))
+            year = AcademicYear(tenant_id=tid, name="2026", code="2026", start_date=date(2026, 9, 1),
+                                end_date=date(2027, 7, 1), is_current=True)
+            db.add_all([year, Classroom(id=class_id, tenant_id=tid, name="L1")])
+            db.flush()
+            department = Department(tenant_id=tid, name="Informatique", head_id=head)
+            db.add(department)
+            db.flush()
+            db.execute(classroom_departments.insert().values(
+                tenant_id=tid, class_id=class_id, department_id=department.id))
+            db.add(Enrollment(tenant_id=tid, student_id=ctx["student_id"], class_id=class_id,
+                              academic_year_id=year.id, status="ACTIVE"))
+            db.commit()
+        resp = caller.post(URL, json=body)
         assert resp.status_code == 201, resp.text
 
     def test_teacher_cannot_register_student_for_course(self):
