@@ -21,7 +21,7 @@ from conftest import get_test_client
 
 client = get_test_client()
 
-from app.core.database import SessionLocal  # noqa: E402
+from app.core.database import SessionLocal, engine  # noqa: E402
 from app.core.security import get_current_user  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.parent_student import ParentStudent  # noqa: E402
@@ -129,6 +129,10 @@ class TestLegitimateAccessKeepsWorking:
         resp = _as(staff_user).get(LIST_URL, headers=HEADERS)
         assert resp.status_code == 200, resp.text
 
+    @pytest.mark.skipif(
+        engine.dialect.name != "postgresql",
+        reason="teacher_assignments est créée par migration (PostgreSQL).",
+    )
     def test_teacher_cannot_view_parents_outside_their_classes(self):
         tenant_id = _make_tenant()
         student_id = _make_student(tenant_id, reg="REG-PAR-3")

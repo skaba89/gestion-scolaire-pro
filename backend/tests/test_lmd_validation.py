@@ -58,7 +58,8 @@ def _fixture(scores=(12, 8), *, name="Université Validation"):
                     db.add(Grade(tenant_id=tenant_id, student_id=student_id, subject_id=subject.id,
                                  assessment_id=assessment.id, academic_year_id=year_id, score=value, max_score=20))
         db.commit()
-    user = {"id": str(uuid.uuid4()), "tenant_id": tenant_id, "roles": ["TENANT_ADMIN"]}
+    user = {"id": str(uuid.uuid4()), "tenant_id": tenant_id, "roles": ["TENANT_ADMIN"],
+            "_cycle_ids": None}  # compte non restreint
     app.dependency_overrides[get_current_user] = lambda: user
     token = create_access_token({"sub": user["id"], "tenant_id": tenant_id, "roles": user["roles"]})
     return {"tenant": tenant_id, "year": year_id, "semester": semester_id, "student": student_id,
