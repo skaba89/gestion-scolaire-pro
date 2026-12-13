@@ -3711,6 +3711,9 @@
       "overdue": "逾期"
     },
     "childCard": {
+      "presentCount": "出勤 {{count}} 次",
+      "absentCount": "缺勤 {{count}} 次",
+      "lateCount": "迟到 {{count}} 次",
       "primaryContact": "主要联系人",
       "details": "详情与成绩",
       "reportCards": "成绩报告",

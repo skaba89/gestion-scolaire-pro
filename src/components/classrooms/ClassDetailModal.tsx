@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Users, Home, Clock, Mail, CheckCircle2 } from "lucide-react";
+import { Calendar, Users, Home, Clock, CheckCircle2 } from "lucide-react";
 import { apiClient } from "@/api/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -11,15 +11,12 @@ import { useTenant } from "@/contexts/TenantContext";
 import { ClassSubjectsManager } from "./ClassSubjectsManager";
 import { BookOpen } from "lucide-react";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
-import { useGenderLabel } from "@/lib/gender";
 
 interface Student {
     id: string;
     first_name: string;
     last_name: string;
-    email: string | null;
-    gender: string | null;
-    status: string;
+    registration_number: string;
 }
 
 interface ClassDetailModalProps {
@@ -29,7 +26,6 @@ interface ClassDetailModalProps {
 }
 
 export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModalProps) => {
-  const genderLabel = useGenderLabel();
     const { tenant } = useTenant();
     const { studentLabel, StudentLabel, studentsLabel, StudentsLabel } = useStudentLabel();
     const [students, setStudents] = useState<Student[]>([]);
@@ -51,7 +47,7 @@ export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModa
         });
 
         if (data) {
-            setStudents(data.map((d: any) => d.students || d).filter(Boolean));
+            setStudents(data.map((d: any) => d.student).filter(Boolean));
         }
         setLoading(false);
     };
@@ -76,16 +72,15 @@ export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModa
                                 <Badge variant="secondary" className="bg-primary/10 text-primary border-none">
                                     {classroom.level?.name || "Niveau non défini"}
                                 </Badge>
-                                <span className="text-muted-foreground text-sm">• {classroom.academic_year_name || "2024-2025"}</span>
+                                <span className="text-muted-foreground text-sm">{classroom.academic_year_name ? `• ${classroom.academic_year_name}` : ""}</span>
                             </div>
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
-                        <StatSmall icon={Users} label={StudentsLabel} value={classroom.enrollment_count || 0} />
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-8">
+                        <StatSmall icon={Users} label={StudentsLabel} value={classroom.enrollment_count ?? "—"} />
                         <StatSmall icon={Home} label="Capacité" value={classroom.capacity || "-"} />
-                        <StatSmall icon={Clock} label="Salle" value={classroom.room_name || "B201"} />
-                        <StatSmall icon={Calendar} label="Cours/sem." value="24h" />
+                        <StatSmall icon={Clock} label="Salle" value={classroom.room?.name || "—"} />
                     </div>
                 </div>
 
@@ -130,8 +125,7 @@ export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModa
                                                             {student.first_name} {student.last_name}
                                                         </p>
                                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                                            <Mail className="w-3 h-3" />
-                                                            {student.email || "pas d'email"}
+                                                            {student.registration_number}
                                                         </div>
                                                     </div>
                                                 </div>
@@ -140,9 +134,6 @@ export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModa
                                                         <CheckCircle2 className="w-3 h-3 mr-1" />
                                                         Actif
                                                     </Badge>
-                                                    <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-md">
-                                                        {genderLabel(student.gender)}
-                                                    </span>
                                                 </div>
                                             </div>
                                         ))
