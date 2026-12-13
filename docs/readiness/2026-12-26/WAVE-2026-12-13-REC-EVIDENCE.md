@@ -89,8 +89,9 @@ rares quand le trafic passe par nginx. Aucun changement proposé.
 
 ## 6. PR de la vague
 
-État au 13 décembre, 10 h 15 UTC : #736 fusionnée par le mainteneur (`882211d5`, CI 6/6, non déployée) ;
-#737 à #740 ouvertes, prêtes pour relecture, CI 6/6.
+État au 13 décembre, 12 h UTC : #736 (`882211d5`), #737 (`2d3f768b`) et #738 (`ec976202`) fusionnées
+par le mainteneur, CI de `main` réussie après chacune, **aucune déployée**. #739 et #740 ouvertes,
+prêtes pour relecture.
 
 | PR | Objet | Fichiers de production | Migration |
 |---|---|---|---|
@@ -100,7 +101,7 @@ rares quand le trafic passe par nginx. Aucun changement proposé.
 | #739 | index des notes récentes | `models/grade.py` | `20261213_0001`, additive |
 | #740 | outil et données de charge | aucun | non |
 
-Aucun fichier commun entre ces PR. Ordre conseillé pour la suite : #740, #738, #739, #737.
+Aucun fichier commun entre ces PR. Ordre conseillé pour la suite : #740, puis #739 (migration).
 
 ## 7. Décisions
 
