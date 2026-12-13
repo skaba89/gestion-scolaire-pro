@@ -27,7 +27,7 @@ export function TenantBranding({ showName = true, subtitle, size = "md" }: Tenan
     md: {
       logo: "w-10 h-10",
       icon: "w-6 h-6",
-      title: "text-base font-bold",
+      title: "text-sm font-bold",
       subtitle: "text-xs",
     },
     lg: {
@@ -41,24 +41,24 @@ export function TenantBranding({ showName = true, subtitle, size = "md" }: Tenan
   const classes = sizeClasses[size];
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 min-w-0">
       {logo_url ? (
         <img
           src={resolveUploadUrl(logo_url)}
           alt={name || "Logo"}
-          className={`${classes.logo} rounded-xl object-contain`}
+          className={`${classes.logo} shrink-0 rounded-xl object-contain`}
         />
       ) : (
-        <div className={`${classes.logo} rounded-xl bg-gradient-primary flex items-center justify-center`}>
+        <div className={`${classes.logo} shrink-0 rounded-xl bg-gradient-primary flex items-center justify-center`}>
           <GraduationCap className={`${classes.icon} text-primary-foreground`} />
         </div>
       )}
       {showName && show_logo_text && (
-        <div>
+        <div className="min-w-0">
           {subtitle && (
             <p className={`${classes.subtitle} text-muted-foreground`}>{subtitle}</p>
           )}
-          <p className="text-[10px] text-muted-foreground/50 italic mt-1 font-light tracking-tight">{name}</p>
+          <p title={name} className={`${classes.title} text-foreground leading-tight truncate`}>{name}</p>
         </div>
       )}
     </div>

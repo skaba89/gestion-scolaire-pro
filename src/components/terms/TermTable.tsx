@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Calendar, Edit, Trash2, Search } from "lucide-react";
 import {
     Table,
@@ -47,6 +48,7 @@ export const TermTable = ({
     pageSize,
     onPageSizeChange,
 }: TermTableProps) => {
+    const { t } = useTranslation();
     const totalItems = terms.length;
     const totalPages = Math.ceil(totalItems / pageSize);
     const paginatedTerms = terms.slice(
@@ -114,10 +116,11 @@ export const TermTable = ({
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-2">
-                                                <Button variant="ghost" size="sm" onClick={() => onEdit(term)}>
+                                                <Button aria-label={t("common.edit")} variant="ghost" size="sm" onClick={() => onEdit(term)}>
                                                     <Edit className="w-4 h-4" />
                                                 </Button>
                                                 <Button
+                                                    aria-label={t("common.delete")}
                                                     variant="ghost"
                                                     size="sm"
                                                     onClick={() => onDelete(term.id)}

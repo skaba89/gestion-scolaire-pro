@@ -108,7 +108,15 @@
     "settings": "Settings",
     "logout": "Logout"
   },
+  "notificationPrompt": {
+    "title": "Stay informed",
+    "subtitle": "Never miss important information",
+    "body": "Turn on notifications to be alerted about new grades, absences and messages.",
+    "enable": "Turn on",
+    "later": "Later"
+  },
   "nav": {
+    "evaluationPeriods": "Grading periods",
     "overview": "Overview",
     "dashboard": "Dashboard",
     "analytics": "Analytics",
@@ -241,7 +249,7 @@
     "createTenantBtn": "Create my institution",
     "statStudents": "Enrolled {{label}}",
     "statPendingAdmissions": "Pending applications",
-    "statPendingInvoices": "Pending invoices",
+    "statPendingInvoices": "Outstanding balance",
     "statAcademicYear": "Academic year",
     "quickActions": "Quick Actions",
     "quickAdmissions": "Admissions",

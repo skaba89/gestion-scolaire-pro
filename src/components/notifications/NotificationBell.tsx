@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
@@ -96,6 +97,7 @@ const groupNotificationsByDate = (notifications: Notification[]) => {
 };
 
 export const NotificationBell = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
@@ -242,6 +244,7 @@ export const NotificationBell = () => {
               </div>
             </button>
             <Button
+              aria-label={t("common.delete")}
               variant="ghost"
               size="icon"
               className="absolute top-2 right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -261,7 +264,7 @@ export const NotificationBell = () => {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button variant="ghost" size="icon" className="relative" aria-label={t("settings.notifications")}>
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
             <Badge

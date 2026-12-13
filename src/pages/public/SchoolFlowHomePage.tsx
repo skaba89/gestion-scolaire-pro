@@ -8,7 +8,6 @@ import {
   Smartphone,
   BarChart3,
   CheckCircle,
-  Star,
   ArrowRight,
   Zap,
   Menu,
@@ -53,7 +52,7 @@ const FEATURES = [
     icon: Shield,
     title: "RGPD & Conformité",
     description:
-      "Données hébergées en Europe, droit à l'oubli, exports, consentements et audits intégrés nativement dans la plateforme.",
+      "Données hébergées en France, droit à l'oubli, exports, consentements et audits intégrés nativement dans la plateforme.",
     color: "bg-green-100 text-green-700",
   },
   {
@@ -86,11 +85,13 @@ const FEATURES = [
   },
 ];
 
+// Uniquement des faits vérifiables dans le produit (pas de nombre de clients ni de disponibilité
+// tant qu'ils ne sont pas mesurés).
 const STATS = [
-  { value: "500+", label: "Élèves gérés" },
-  { value: "4", label: "Langues supportées" },
-  { value: "99.9%", label: "Disponibilité" },
-  { value: "RGPD", label: "Conforme" },
+  { value: "6", label: "Espaces dédiés" },
+  { value: "5", label: "Langues" },
+  { value: "GNF", label: "Facturation en francs guinéens" },
+  { value: "PWA", label: "Consultation hors connexion" },
 ];
 
 // Grille du 2026-10-26 : une seule source pour le site public,
@@ -107,30 +108,6 @@ const pricingCards = (t: TFunction, locale: string) =>
     cta: plan.priceMonthly === null ? t("pricing.contactUs") : t("pricing.trialCta", { days: TRIAL_DAYS }),
     highlight: plan.highlight,
   }));
-
-const TESTIMONIALS = [
-  {
-    name: "Dr. Marie Leclerc",
-    role: "Directrice, Institut Polytechnique",
-    content:
-      "Academy Guinéenne a transformé notre gestion administrative. Nous économisons 15h par semaine sur les tâches répétitives.",
-    rating: 5,
-  },
-  {
-    name: "Thomas Renard",
-    role: "Proviseur, Lycée Jean Moulin",
-    content:
-      "La conformité RGPD était notre plus grand défi. Avec Academy Guinéenne, tout est géré nativement. Un vrai soulagement.",
-    rating: 5,
-  },
-  {
-    name: "Fatou Diallo",
-    role: "Responsable pédagogique, CFPB",
-    content:
-      "L'application mobile est parfaite pour nos apprenants. Les parents reçoivent les notifications en temps réel.",
-    rating: 5,
-  },
-];
 
 // ---------------------------------------------------------------------------
 // Sub-components
@@ -290,10 +267,10 @@ function HeroIllustration() {
           <circle key={i} cx={cx} cy={cy} r="4" fill="#3b82f6" />
         ))}
 
-        {/* Floating badge: RGPD */}
+        {/* Floating badge */}
         <rect x="340" y="170" width="80" height="36" rx="10" fill="#22c55e" />
         <text x="380" y="193" textAnchor="middle" fill="white" fontSize="11" fontWeight="700">
-          RGPD ✓
+          5 langues
         </text>
 
         {/* Floating user avatars */}
@@ -471,23 +448,23 @@ export default function SchoolFlowHomePage() {
               plateforme sécurisée, pensée pour la Guinée.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
               <button
                 onClick={() => navigate("/inscription")}
-                className="flex items-center justify-center gap-2 px-6 py-3.5 bg-[#1e3a5f] text-white font-semibold rounded-xl hover:bg-[#162d4a] transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 transform"
+                className="flex items-center justify-center gap-2 whitespace-nowrap px-6 py-3.5 bg-[#1e3a5f] text-white font-semibold rounded-xl hover:bg-[#162d4a] transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 transform"
               >
                 <School className="w-4 h-4" />
                 Créer mon établissement
               </button>
               <a
-                href="mailto:sales@schoolflow.pro?subject=Demande%20de%20d%C3%A9monstration"
-                className="flex items-center justify-center gap-2 px-6 py-3.5 bg-white text-[#1e3a5f] font-semibold rounded-xl border-2 border-[#1e3a5f]/20 hover:border-[#1e3a5f]/40 transition-all"
+                href={`mailto:${SALES_EMAIL}?subject=Demande%20de%20d%C3%A9monstration`}
+                className="flex items-center justify-center gap-2 whitespace-nowrap px-6 py-3.5 bg-white text-[#1e3a5f] font-semibold rounded-xl border-2 border-[#1e3a5f]/20 hover:border-[#1e3a5f]/40 transition-all"
               >
                 Demander une démonstration
               </a>
               <button
                 onClick={() => navigate("/auth")}
-                className="flex items-center justify-center gap-2 px-6 py-3.5 text-[#1e3a5f] font-semibold rounded-xl hover:bg-[#1e3a5f]/5 transition-all"
+                className="flex items-center justify-center gap-2 whitespace-nowrap px-6 py-3.5 text-[#1e3a5f] font-semibold rounded-xl hover:bg-[#1e3a5f]/5 transition-all"
               >
                 <LogIn className="w-4 h-4" />
                 Se connecter
@@ -496,7 +473,7 @@ export default function SchoolFlowHomePage() {
 
             {/* Trust badges */}
             <div className="flex flex-wrap gap-4 pt-2">
-              {["RGPD conforme", "Hébergé en Europe", "Support 24h/7j"].map((badge) => (
+              {["Outils RGPD intégrés", "Hébergé en France"].map((badge) => (
                 <div key={badge} className="flex items-center gap-1.5 text-gray-500 text-sm">
                   <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
                   {badge}
@@ -562,44 +539,6 @@ export default function SchoolFlowHomePage() {
                 </div>
               );
             })}
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================ */}
-      {/* TESTIMONIALS                                                     */}
-      {/* ================================================================ */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-slate-50">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <span className="inline-block text-blue-600 font-semibold text-sm uppercase tracking-widest mb-3">
-              Cas d'usage
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#1e3a5f] mb-4">
-              Ce que la plateforme apporte au quotidien
-            </h2>
-            <p className="text-sm text-gray-400">Exemples illustratifs de bénéfices constatés</p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-6">
-            {TESTIMONIALS.map((testimonial) => (
-              <div key={testimonial.name} className="bg-white rounded-2xl p-7 shadow-sm border border-gray-100 flex flex-col gap-4">
-                <div className="flex gap-1">
-                  {Array.from({ length: testimonial.rating }).map((_, i) => (
-                    <Star key={i} className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                  ))}
-                </div>
-                <p className="text-gray-600 text-sm leading-relaxed italic flex-1">
-                  &ldquo;{testimonial.content}&rdquo;
-                </p>
-                <div className="flex items-center gap-3">
-                  <InitialsAvatar name={testimonial.name} size="sm" />
-                  <div>
-                    <p className="font-semibold text-gray-900 text-sm">{testimonial.name}</p>
-                    <p className="text-gray-400 text-xs">{testimonial.role}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </section>
@@ -756,14 +695,14 @@ export default function SchoolFlowHomePage() {
               {`Créer mon établissement — essai ${TRIAL_DAYS} jours`}
             </button>
             <button
-              onClick={() => navigate("/ecole/lasource")}
+              onClick={() => navigate("/annuaire")}
               className="px-8 py-4 border-2 border-white/30 text-white font-semibold rounded-xl hover:border-white/60 transition-all text-base"
             >
-              Voir la démo
+              Voir l'annuaire
             </button>
           </div>
           <p className="text-blue-300 text-sm">
-            Aucune carte de crédit requise &bull; Données hébergées en France &bull; RGPD conforme
+            Aucune carte de crédit requise &bull; Données hébergées en France &bull; Outils RGPD intégrés
           </p>
         </div>
       </section>
@@ -844,9 +783,9 @@ export default function SchoolFlowHomePage() {
             </p>
             <div className="flex items-center gap-2 text-xs">
               <Shield className="w-3.5 h-3.5 text-green-400" />
-              <span className="text-green-400">RGPD conforme</span>
+              <span className="text-green-400">Outils RGPD intégrés</span>
               <span className="mx-2 text-gray-700">|</span>
-              <span>Hébergé en Europe</span>
+              <span>Hébergé en France</span>
             </div>
           </div>
         </div>

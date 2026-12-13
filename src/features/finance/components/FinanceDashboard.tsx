@@ -30,15 +30,15 @@ export const FinanceDashboard = ({ invoices, payments, overview }: FinanceDashbo
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <Card className="bg-gradient-to-br from-green-500/10 to-green-600/5 border-green-500/20">
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center">
+                            <div className="w-10 h-10 shrink-0 rounded-lg bg-green-500/20 flex items-center justify-center">
                                 <DollarSign className="w-5 h-5 text-green-600" />
                             </div>
-                            <div>
-                                <p className="text-2xl font-bold text-green-600">
+                            <div className="min-w-0">
+                                <p className="text-xl font-bold whitespace-nowrap tabular-nums text-green-600">
                                     {formatCurrency(totalRevenue)}
                                 </p>
                                 <p className="text-xs text-muted-foreground">Revenus perçus</p>
@@ -49,11 +49,11 @@ export const FinanceDashboard = ({ invoices, payments, overview }: FinanceDashbo
                 <Card className="bg-gradient-to-br from-orange-500/10 to-orange-600/5 border-orange-500/20">
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center">
+                            <div className="w-10 h-10 shrink-0 rounded-lg bg-orange-500/20 flex items-center justify-center">
                                 <Clock className="w-5 h-5 text-orange-600" />
                             </div>
-                            <div>
-                                <p className="text-2xl font-bold text-orange-600">
+                            <div className="min-w-0">
+                                <p className="text-xl font-bold whitespace-nowrap tabular-nums text-orange-600">
                                     {formatCurrency(totalPending)}
                                 </p>
                                 <p className="text-xs text-muted-foreground">En attente</p>
@@ -64,11 +64,11 @@ export const FinanceDashboard = ({ invoices, payments, overview }: FinanceDashbo
                 <Card>
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                            <div className="w-10 h-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
                                 <CheckCircle className="w-5 h-5 text-primary" />
                             </div>
-                            <div>
-                                <p className="text-2xl font-bold">{stats.paid}</p>
+                            <div className="min-w-0">
+                                <p className="text-xl font-bold whitespace-nowrap tabular-nums">{stats.paid}</p>
                                 <p className="text-xs text-muted-foreground">Factures payées</p>
                             </div>
                         </div>
@@ -77,11 +77,11 @@ export const FinanceDashboard = ({ invoices, payments, overview }: FinanceDashbo
                 <Card>
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-destructive/10 flex items-center justify-center">
+                            <div className="w-10 h-10 shrink-0 rounded-lg bg-destructive/10 flex items-center justify-center">
                                 <AlertCircle className="w-5 h-5 text-destructive" />
                             </div>
-                            <div>
-                                <p className="text-2xl font-bold">{stats.overdue}</p>
+                            <div className="min-w-0">
+                                <p className="text-xl font-bold whitespace-nowrap tabular-nums">{stats.overdue}</p>
                                 <p className="text-xs text-muted-foreground">En retard</p>
                             </div>
                         </div>

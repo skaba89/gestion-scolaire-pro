@@ -183,6 +183,7 @@ export const AdmissionTable = ({
                                         </Button>
                                         {app.status === "SUBMITTED" && (
                                             <Button
+                                                aria-label={t("homework.view")}
                                                 size="sm"
                                                 variant="outline"
                                                 onClick={() => onUpdateStatus(app.id, "UNDER_REVIEW", app)}

@@ -290,14 +290,12 @@ export function MessengerInterface({
                 variant="ghost" 
                 size="icon" 
                 className="rounded-full"
+                aria-label={t("messenger.newConversation")}
                 onClick={() => setIsNewConversationOpen(true)}
               >
                 <Plus className="h-5 w-5" />
               </Button>
             )}
-            <Button variant="ghost" size="icon" className="rounded-full">
-              <Settings className="h-5 w-5" />
-            </Button>
           </div>
         </div>
         
@@ -410,7 +408,7 @@ export function MessengerInterface({
           <div className="flex items-center justify-between p-3 border-b bg-card/50 backdrop-blur-sm">
             <div className="flex items-center gap-3">
               {isMobile && (
-                <Button variant="ghost" size="icon" onClick={handleBackToList} className="rounded-full">
+                <Button variant="ghost" size="icon" aria-label={t("common.back")} onClick={handleBackToList} className="rounded-full">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
               )}

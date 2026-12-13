@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, LogOut, ChevronDown, ChevronRight, LucideIcon, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { activeHref } from "@/lib/nav-active";
 import { useAuth } from "@/contexts/AuthContext";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
@@ -64,12 +65,10 @@ export const ResponsiveSidebar = ({
     );
   };
 
-  const isItemActive = (href: string, basePath?: string) => {
-    if (basePath && location.pathname === basePath) {
-      return href === basePath;
-    }
-    return location.pathname === href || location.pathname.startsWith(href + "/");
-  };
+  const currentHref = activeHref(location.pathname, [
+    ...(navItems ?? []), ...(navGroups ?? []).flatMap(group => group.items),
+  ].map(item => item.href));
+  const isItemActive = (href: string) => href === currentHref;
 
   /** Derive a data-tour attribute from the nav item href for onboarding tour targeting. */
   const getTourAttr = (href: string): string | undefined => {
@@ -199,6 +198,7 @@ export const ResponsiveSidebar = ({
             size="icon"
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="touch-target"
+            aria-label={sidebarOpen ? t("nav.closeMenu") : t("nav.openMenu")}
           >
             {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </Button>

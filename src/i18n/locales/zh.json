@@ -100,7 +100,15 @@
       "setupStartFailed": "无法开始启用多重身份验证"
     }
   },
+  "notificationPrompt": {
+    "title": "随时了解动态",
+    "subtitle": "不错过任何重要信息",
+    "body": "开启通知，及时获取新成绩、缺勤和消息提醒。",
+    "enable": "开启",
+    "later": "稍后"
+  },
   "nav": {
+    "evaluationPeriods": "评估周期",
     "dashboard": "仪表板",
     "students": "学生",
     "teachers": "教师",
@@ -225,7 +233,7 @@
     "createTenantBtn": "创建我的机构",
     "statStudents": "已注册{{label}}",
     "statPendingAdmissions": "待处理申请",
-    "statPendingInvoices": "待处理发票",
+    "statPendingInvoices": "待收金额",
     "statAcademicYear": "学年",
     "quickActions": "快捷操作",
     "quickAdmissions": "招生",

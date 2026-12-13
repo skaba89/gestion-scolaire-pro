@@ -327,7 +327,7 @@ function TenantDetailDialog({ tenant }: { tenant: TenantStat }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost">
+        <Button aria-label={t("homework.view")} size="sm" variant="ghost">
           <Eye className="w-4 h-4" />
         </Button>
       </DialogTrigger>

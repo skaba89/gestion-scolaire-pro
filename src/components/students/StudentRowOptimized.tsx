@@ -143,6 +143,7 @@ export const StudentRowOptimized = memo(function StudentRowOptimized({
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
           <Button
+            aria-label={t("homework.view")}
             size="sm"
             variant="ghost"
             className="h-8 w-8 p-0"
@@ -151,6 +152,7 @@ export const StudentRowOptimized = memo(function StudentRowOptimized({
             <Eye className="w-4 h-4" />
           </Button>
           <Button
+            aria-label={t("common.edit")}
             size="sm"
             variant="ghost"
             className="h-8 w-8 p-0"
@@ -162,7 +164,7 @@ export const StudentRowOptimized = memo(function StudentRowOptimized({
           {/* Dropdown for more actions */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0">
+              <Button aria-label={t("common.actions")} size="sm" variant="ghost" className="h-8 w-8 p-0">
                 <MoreHorizontal className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
