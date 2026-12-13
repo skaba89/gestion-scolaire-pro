@@ -158,7 +158,7 @@ class TestHomeworkSubmissionsIdor:
         )
         assert resp.status_code == 403, resp.text
 
-    def test_teacher_can_read_any_students_submissions(self):
+    def test_teacher_cannot_read_submissions_outside_their_classes(self):
         tenant_id = _make_tenant()
         student_id = _make_student(tenant_id)
 
@@ -166,7 +166,7 @@ class TestHomeworkSubmissionsIdor:
             SUBMISSIONS_URL.format(student_id=student_id),
             headers=_as({"id": str(uuid.uuid4()), "roles": ["TEACHER"], "tenant_id": tenant_id}),
         )
-        assert resp.status_code == 200, resp.text
+        assert resp.status_code == 404, resp.text
 
 
 class TestHomeworkCrossTenantFk:

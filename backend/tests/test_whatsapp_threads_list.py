@@ -100,7 +100,7 @@ class TestListWhatsAppThreads:
         student_id = _make_student(tenant_id, parent_id)
         thread_id = _make_thread_with_message(tenant_id, parent_id, "Bonjour, mon fils est malade.", student_id=student_id)
 
-        headers = _as(str(uuid.uuid4()), tenant_id, ["TEACHER"])
+        headers = _as(str(uuid.uuid4()), tenant_id, ["SECRETARY"])
         resp = client.get(THREADS_URL, headers=headers)
         assert resp.status_code == 200, resp.text
         threads = resp.json()

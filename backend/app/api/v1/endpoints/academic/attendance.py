@@ -10,7 +10,7 @@ from datetime import date
 logger = logging.getLogger(__name__)
 
 from app.core.cycle_scope import (
-    is_cycle_restricted, require_classes_in_scope, require_students_in_scope,
+    is_cycle_restricted, is_student_scope_restricted, require_classes_in_scope, require_students_in_scope,
     scoped_class_ids, student_scope_sql,
 )
 from app.core.database import get_db
@@ -201,7 +201,7 @@ def get_attendance(
 
     scope_binds = []
     scope_sql = None
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-1) : la présence suit l'élève ; filtre avant LIMIT/OFFSET.
         scope_sql, scope_binds = student_scope_sql(
             "a.student_id", scoped_class_ids(db, tenant_id, current_user), tenant_id=tenant_id, tag="att",
@@ -314,7 +314,7 @@ def get_attendance_stats(
     """
     params: dict = {"tenant_id": tenant_id}
     scope_binds = []
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-1) : les compteurs ne couvrent que les élèves du périmètre.
         scope_sql, scope_binds = student_scope_sql(
             "attendance.student_id", scoped_class_ids(db, tenant_id, current_user),

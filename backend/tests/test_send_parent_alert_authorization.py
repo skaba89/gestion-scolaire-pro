@@ -63,6 +63,7 @@ def _payload(student_id: str) -> dict:
 
 
 def _as(user: dict):
+    user = {"_cycle_ids": None, **user}  # compte non restreint par cycle
     app.dependency_overrides[get_current_user] = lambda: user
     return client
 
@@ -102,7 +103,7 @@ class TestNoBusinessSendingParentAlerts:
            "Exercised by the CI Postgres job.",
 )
 class TestLegitimateAccessKeepsWorking:
-    def test_teacher_can_send_parent_alert(self):
+    def test_staff_can_send_parent_alert(self):
         tenant_id = _make_tenant()
         student_id = _make_student(tenant_id)
         parent_id = str(uuid.uuid4())
@@ -118,7 +119,7 @@ class TestLegitimateAccessKeepsWorking:
             ))
             db.commit()
 
-        teacher_user = {"id": str(uuid.uuid4()), "roles": ["TEACHER"], "tenant_id": tenant_id}
-        resp = _as(teacher_user).post(URL, json=_payload(student_id), headers=HEADERS)
+        staff_user = {"id": str(uuid.uuid4()), "roles": ["TENANT_ADMIN"], "tenant_id": tenant_id}
+        resp = _as(staff_user).post(URL, json=_payload(student_id), headers=HEADERS)
         assert resp.status_code == 200, resp.text
         assert resp.json()["sent"] == 1

@@ -11,7 +11,7 @@ import math
 logger = logging.getLogger(__name__)
 
 from app.core.cycle_scope import (
-    is_cycle_restricted, require_assessments_in_scope, require_student_in_scope,
+    is_cycle_restricted, is_student_scope_restricted, require_assessments_in_scope, require_student_in_scope,
     require_students_in_scope, scoped_class_ids, student_scope_sql,
 )
 from app.core.database import get_db
@@ -296,7 +296,7 @@ def list_grade_history(
     # can only inspect their own revisions; parents only their children's.
     # Apply this on the SQL query itself, including when filtering by grade_id.
     scope_binds = []
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-1) : l'historique suit l'élève (toute classe d'origine).
         # Filtre par la note (grade_history n'a pas de colonne élève).
         scope_sql, scope_binds = student_scope_sql(

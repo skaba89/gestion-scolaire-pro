@@ -160,7 +160,7 @@ class TestHomeworkSubmissionOwnership:
         assert resp.status_code == 403, resp.text
 
     @_needs_postgres
-    def test_teacher_can_submit_on_behalf_of_student(self):
+    def test_teacher_cannot_submit_for_a_student_outside_their_classes(self):
         tenant_id = _make_tenant()
         teacher_id = str(uuid.uuid4())
         student_id = _make_student(tenant_id)
@@ -171,4 +171,4 @@ class TestHomeworkSubmissionOwnership:
             headers=_as({"id": teacher_id, "roles": ["TEACHER"], "tenant_id": tenant_id}),
             json={"homework_id": homework_id, "student_id": student_id, "content": "Soumis en présentiel"},
         )
-        assert resp.status_code == 201, resp.text
+        assert resp.status_code == 404, resp.text

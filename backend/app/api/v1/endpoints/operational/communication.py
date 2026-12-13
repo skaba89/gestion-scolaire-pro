@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from uuid import UUID
 import datetime, json
 
-from app.core.cycle_scope import is_cycle_restricted, scoped_class_ids, student_scope_clause, student_scope_sql
+from app.core.cycle_scope import family_account_scope_sql, is_student_scope_restricted, scoped_class_ids, student_scope_clause
 from app.core.database import get_db
 from app.core.idempotency import get_idempotent_response_or_lock, store_idempotent_response
 from app.core.security import get_current_user, require_permission
@@ -153,28 +153,16 @@ def _recipient_scope_sql(db: Session, tenant_id: str, user: dict, alias: str = "
     compte non restreint. Compte restreint : tout le personnel (rôle autre qu'élève, parent ou
     ancien) ; un parent seulement s'il a un enfant dans le périmètre ; un élève seulement s'il est
     lui-même dans le périmètre ; jamais un ancien élève. Paramètres liés uniquement."""
-    if not is_cycle_restricted(user):
+    if not is_student_scope_restricted(user):
         return "", []
-    class_ids = scoped_class_ids(db, tenant_id, user)
-    child_sql, child_binds = student_scope_sql("ps_r.student_id", class_ids, tenant_id=tenant_id, tag="mrp")
-    self_sql, self_binds = student_scope_sql("st_r.id", class_ids, tenant_id=tenant_id, tag="mrs")
-    sql = (
-        f" AND ("
-        f"EXISTS (SELECT 1 FROM user_roles ur_r WHERE ur_r.user_id = {alias}.id "
-        f"AND ur_r.role NOT IN ('STUDENT', 'PARENT', 'ALUMNI'))"
-        f" OR EXISTS (SELECT 1 FROM parent_students ps_r WHERE ps_r.parent_id = {alias}.id "
-        f"AND ps_r.tenant_id = :tenant_id AND {child_sql})"
-        f" OR EXISTS (SELECT 1 FROM students st_r WHERE st_r.user_id = {alias}.id "
-        f"AND st_r.tenant_id = :tenant_id AND {self_sql})"
-        f")"
-    )
-    return sql, [*child_binds, *self_binds]
+    sql, binds = family_account_scope_sql(db, tenant_id, user, alias)
+    return f" AND {sql}", binds
 
 
 def _require_thread_in_scope(db: Session, tenant_id: str, user: dict, thread) -> None:
     """Fil WhatsApp : pour un compte restreint, l'élève du fil doit être dans le périmètre ; fil
     sans élève ou hors périmètre : 404 identique à un fil inexistant."""
-    if not is_cycle_restricted(user):
+    if not is_student_scope_restricted(user):
         return
     from app.models import Student
     in_scope = thread.student_id is not None and db.query(Student.id).filter(
@@ -645,7 +633,7 @@ def list_whatsapp_threads(
             raise HTTPException(status_code=403, detail="Accès refusé")
 
         query = db.query(MessageThread).filter(MessageThread.tenant_id == tenant_id)
-        if is_cycle_restricted(current_user):
+        if is_student_scope_restricted(current_user):
             # Périmètre par cycle : fils dont l'élève est dans le périmètre (fil sans élève exclu).
             query = query.filter(student_scope_clause(
                 MessageThread.student_id, scoped_class_ids(db, tenant_id, current_user), tenant_id=tenant_id))

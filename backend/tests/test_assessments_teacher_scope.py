@@ -93,8 +93,8 @@ def test_teacher_cannot_edit_or_delete_another_class_assessment(school):
     put = client.put(f"{BASE}/{theirs}/", json={"name": "Modifié"}, headers=_as(school["teacher"]))
     delete = client.delete(f"{BASE}/{theirs}/", headers=_as(school["teacher"]))
 
-    assert put.status_code == 403
-    assert delete.status_code == 403
+    assert put.status_code == 404
+    assert delete.status_code == 404
 
 
 def test_teacher_cannot_move_their_assessment_to_a_colleagues_class(school):
@@ -102,7 +102,7 @@ def test_teacher_cannot_move_their_assessment_to_a_colleagues_class(school):
 
     resp = client.put(f"{BASE}/{own}/", json={"class_id": school["other"]}, headers=_as(school["teacher"]))
 
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 def test_teacher_edits_and_deletes_their_own_assessment(school):

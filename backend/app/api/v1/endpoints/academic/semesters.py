@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from uuid import UUID
 
+from app.core.cycle_scope import require_student_in_scope
 from app.core.database import get_db
 from app.core.security import require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
@@ -113,6 +114,8 @@ def get_semester_progression_eligibility(
         raise HTTPException(status_code=404, detail="Élève/étudiant introuvable")
     if not _can_view_transcript(db, current_user=current_user, student_id=str(student_id), tenant_id=tenant_id):
         raise HTTPException(status_code=403, detail="Accès non autorisé")
+    # Un enseignant ne consulte que les élèves de ses classes (404, sans oracle d'existence).
+    require_student_in_scope(db, tenant_id, current_user, student_id, detail="Élève/étudiant introuvable")
 
     semester = crud.get_semester(db, semester_id=semester_id, tenant_id=tenant_id)
     if not semester:
@@ -137,6 +140,8 @@ def get_semester_validation(
         raise HTTPException(status_code=403, detail="Contexte établissement requis")
     if not _can_view_transcript(db, current_user=current_user, student_id=str(student_id), tenant_id=tenant_id):
         raise HTTPException(status_code=403, detail="Accès non autorisé")
+    # Un enseignant ne consulte que les élèves de ses classes (404, sans oracle d'existence).
+    require_student_in_scope(db, tenant_id, current_user, student_id, detail="Élève/étudiant introuvable")
     result = build_semester_validation(
         db, tenant_id=tenant_id, student_id=str(student_id), semester_id=str(semester_id),
     )

@@ -89,11 +89,11 @@ def _make_thread(tenant_id: str, parent_id: str) -> str:
 
 
 class TestReplyWhatsApp:
-    def test_teacher_can_reply_and_message_item_is_queued(self):
+    def test_staff_can_reply_and_message_item_is_queued(self):
         tenant_id = _make_tenant()
         parent_id = _make_parent(tenant_id, "+224677889900")
         thread_id = _make_thread(tenant_id, parent_id)
-        headers = _as(_make_staff(tenant_id), tenant_id, ["TEACHER"])
+        headers = _as(_make_staff(tenant_id), tenant_id, ["SECRETARY"])
 
         with patch("app.core.jobs.enqueue_job", new=AsyncMock(return_value="job-1")) as mock_enqueue:
             resp = client.post(
@@ -170,7 +170,7 @@ class TestReplyWhatsAppIdempotency:
         tenant_id = _make_tenant()
         parent_id = _make_parent(tenant_id, "+224677889904")
         thread_id = _make_thread(tenant_id, parent_id)
-        headers = _as(_make_staff(tenant_id), tenant_id, ["TEACHER"])
+        headers = _as(_make_staff(tenant_id), tenant_id, ["SECRETARY"])
         headers = {**headers, "X-Idempotency-Key": f"key-{uuid.uuid4().hex}"}
         payload = {"body": "Rejoué après coupure réseau."}
 
@@ -191,7 +191,7 @@ class TestReplyWhatsAppIdempotency:
         tenant_id = _make_tenant()
         parent_id = _make_parent(tenant_id, "+224677889905")
         thread_id = _make_thread(tenant_id, parent_id)
-        headers = _as(_make_staff(tenant_id), tenant_id, ["TEACHER"])
+        headers = _as(_make_staff(tenant_id), tenant_id, ["SECRETARY"])
         key = f"key-{uuid.uuid4().hex}"
         headers = {**headers, "X-Idempotency-Key": key}
 

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from uuid import UUID
 
 from app.core.cycle_scope import (
-    class_scope_sql, is_cycle_restricted, require_assessment_in_scope, require_classes_in_scope,
+    class_scope_sql, is_student_scope_restricted, require_assessment_in_scope, require_classes_in_scope,
     scoped_class_ids,
 )
 from app.core.database import get_db
@@ -152,7 +152,7 @@ def get_assessments(
     """
     params = {"tenant_id": tenant_id}
     scope_binds = []
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-1) : seules les évaluations des classes du compte ;
         # une évaluation sans classe n'est visible que des comptes non restreints.
         scope_sql, scope_binds = class_scope_sql(

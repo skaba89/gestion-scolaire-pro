@@ -267,7 +267,7 @@ def get_student_messaging_recipients(
         FROM enrollments e
         JOIN teacher_assignments ta ON ta.classroom_id = e.class_id AND ta.tenant_id = :tenant_id
         JOIN users u ON u.id = ta.user_id
-        WHERE e.student_id = :student_id AND e.status = 'active'
+        WHERE e.student_id = :student_id AND UPPER(e.status) = 'ACTIVE'
         ORDER BY u.last_name, u.first_name
     """), {"student_id": student_id, "tenant_id": tenant_id}).mappings().all()
 

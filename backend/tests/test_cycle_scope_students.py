@@ -5,7 +5,8 @@ JWT réel, lecture réelle des affectations (fixtures de ``test_cycle_scope_gate
 Un compte restreint au cycle « primaire » ne voit que les élèves inscrits (ACTIVE,
 année courante) dans une classe de ce cycle ; tout autre objet répond 404 et
 l'écriture n'a aucun effet en base. Les comptes non restreints, administrateurs,
-enseignants et parents gardent leur comportement antérieur.
+et parents gardent leur comportement antérieur ; un enseignant ne voit que ses classes
+(``test_teacher_reads_only_own_students``).
 """
 from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
@@ -131,7 +132,7 @@ def test_student_list_total_stays_exact_under_pagination_and_filters(school, wor
     assert free["total"] == len(ALL_TENANT_STUDENTS) and len(free["items"]) == 2 and free["pages"] == 4
 
 
-@pytest.mark.parametrize("who", ["secretary_free", "admin_residual", "teacher"])
+@pytest.mark.parametrize("who", ["secretary_free", "admin_residual"])
 def test_unrestricted_accounts_still_list_every_student(school, world, who):
     response = call(school, who, "GET", "/students/")
     assert ids(response) == {str(world[name]) for name in ALL_TENANT_STUDENTS}
@@ -153,7 +154,7 @@ def test_student_detail_in_scope_and_404_elsewhere(school, world):
     assert call(school, "secretary", "GET", f"/students/{uuid4()}/").status_code == 404
 
 
-@pytest.mark.parametrize("who", ["secretary_free", "admin_residual", "teacher"])
+@pytest.mark.parametrize("who", ["secretary_free", "admin_residual"])
 def test_unrestricted_detail_is_unchanged(school, world, who):
     assert call(school, who, "GET", f"/students/{world['s_6e']}/").status_code == 200
     assert call(school, who, "GET", f"/students/{world['s_none']}/").status_code == 200
