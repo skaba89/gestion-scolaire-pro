@@ -2217,6 +2217,10 @@
         "emptyDescription": "Créez votre premier club étudiant"
     },
     "departments": {
+        "head": "Chef de département",
+        "noHead": "Aucun chef",
+        "currentHead": "Chef actuel",
+        "headHelp": "Il ne voit que les élèves des classes rattachées à son département. Sans département, il ne voit aucun élève.",
         "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ce département ?",
         "createSuccess": "Département créé avec succès",
         "updateSuccess": "Département mis à jour avec succès",

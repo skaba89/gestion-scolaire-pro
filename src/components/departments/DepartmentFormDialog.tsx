@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import {
     Dialog,
     DialogContent,
@@ -12,9 +13,14 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Department } from "@/queries/departments";
 
+const NO_HEAD = "none";
+
 interface DepartmentFormDialogProps {
+    /** Comptes qui portent le rôle « chef de département ». */
+    heads: { id: string; name: string }[];
     open: boolean;
     onOpenChange: (open: boolean) => void;
     editingDepartment: Department | null;
@@ -28,11 +34,14 @@ export const DepartmentFormDialog = ({
     editingDepartment,
     onSubmit,
     isPending,
+    heads,
 }: DepartmentFormDialogProps) => {
+    const { t } = useTranslation();
     const [formData, setFormData] = useState({
         name: "",
         code: "",
         description: "",
+        head_id: NO_HEAD,
     });
 
     useEffect(() => {
@@ -41,20 +50,28 @@ export const DepartmentFormDialog = ({
                 name: editingDepartment.name || "",
                 code: editingDepartment.code || "",
                 description: editingDepartment.description || "",
+                head_id: editingDepartment.head_id || NO_HEAD,
             });
         } else {
             setFormData({
                 name: "",
                 code: "",
                 description: "",
+                head_id: NO_HEAD,
             });
         }
     }, [editingDepartment, open]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onSubmit(formData);
+        onSubmit({ ...formData, head_id: formData.head_id === NO_HEAD ? null : formData.head_id });
     };
+
+    // Chef actuel absent de la liste (rôle retiré, liste non chargée) : il reste affiché.
+    const currentHead = editingDepartment?.head_id;
+    const options = currentHead && !heads.some((h) => h.id === currentHead)
+        ? [...heads, { id: currentHead, name: t("departments.currentHead") }]
+        : heads;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -104,6 +121,22 @@ export const DepartmentFormDialog = ({
                                 value={formData.description}
                                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                             />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="head">{t("departments.head")}</Label>
+                            <Select value={formData.head_id} onValueChange={(v) => setFormData({ ...formData, head_id: v })}>
+                                <SelectTrigger id="head">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={NO_HEAD}>{t("departments.noHead")}</SelectItem>
+                                    {options.map((h) => (
+                                        <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">{t("departments.headHelp")}</p>
                         </div>
 
                         <DialogFooter>

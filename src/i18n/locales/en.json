@@ -2217,6 +2217,10 @@
     "emptyDescription": "Create your first student club"
   },
   "departments": {
+    "head": "Head of department",
+    "noHead": "No head",
+    "currentHead": "Current head",
+    "headHelp": "They only see students in classes linked to their department. Without a department, they see no students.",
     "deleteConfirm": "Are you sure you want to delete this department?",
     "createSuccess": "Department created successfully",
     "updateSuccess": "Department updated successfully",

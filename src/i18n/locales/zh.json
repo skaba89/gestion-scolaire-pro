@@ -2170,6 +2170,10 @@
     "emptyDescription": "创建您的第一个学生社团"
   },
   "departments": {
+    "head": "系主任",
+    "noHead": "无系主任",
+    "currentHead": "现任系主任",
+    "headHelp": "只能查看其所在系关联班级的学生。未分配系时看不到任何学生。",
     "deleteConfirm": "您确定要删除此部门吗？",
     "createSuccess": "部门创建成功",
     "updateSuccess": "部门更新成功",

@@ -2136,6 +2136,10 @@
     "emptyDescription": "Cree su primer club estudiantil"
   },
   "departments": {
+    "head": "Jefe de departamento",
+    "noHead": "Sin jefe",
+    "currentHead": "Jefe actual",
+    "headHelp": "Solo ve a los alumnos de las clases vinculadas a su departamento. Sin departamento, no ve a ningún alumno.",
     "deleteConfirm": "¿Está seguro de que desea eliminar este departamento?",
     "createSuccess": "Departamento creado con éxito",
     "updateSuccess": "Departamento actualizado con éxito",
