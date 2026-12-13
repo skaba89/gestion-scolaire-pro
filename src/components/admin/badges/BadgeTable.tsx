@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ export function BadgeTable({
     statusLabels,
     statusColors,
 }: BadgeTableProps) {
+    const { t } = useTranslation();
     return (
         <Table>
             <TableHeader>
@@ -70,7 +72,7 @@ export function BadgeTable({
                         </TableCell>
                         <TableCell>
                             <div className="flex gap-2">
-                                <Button
+                                <Button aria-label={t("common.qrCode")}
                                     variant="outline"
                                     size="sm"
                                     onClick={() => onSelect(badge)}

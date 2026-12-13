@@ -289,7 +289,7 @@ export const NotificationBell = () => {
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </Button>
-            <Button
+            <Button aria-label={t("common.settings")}
               variant="ghost"
               size="icon"
               className="h-8 w-8"

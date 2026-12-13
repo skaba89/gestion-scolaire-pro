@@ -355,7 +355,7 @@ export default function ProfileSettings() {
                                     <code className="flex-1 p-2 bg-muted rounded text-xs font-mono text-center">
                                         {enrollmentData.totp.secret}
                                     </code>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyToClipboard(enrollmentData.totp.secret)}>
+                                    <Button aria-label={t("common.copy")} variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyToClipboard(enrollmentData.totp.secret)}>
                                         <Copy className="h-4 w-4" />
                                     </Button>
                                 </div>

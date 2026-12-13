@@ -100,7 +100,7 @@ export const CollaborativeTools = () => {
               currentPage={activeTab}
               maxAvatars={3}
             />
-            <Button variant="ghost" size="icon" onClick={handleRefresh}>
+            <Button aria-label={t("common.refresh")} variant="ghost" size="icon" onClick={handleRefresh}>
               <RefreshCw className="w-4 h-4" />
             </Button>
           </div>

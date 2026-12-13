@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import { useTenant } from "@/contexts/TenantContext";
 import { apiClient } from "@/api/client";
@@ -46,6 +47,7 @@ const defaultGradeScale: GradeScale[] = [
 ];
 
 const GradingSettings = () => {
+  const { t } = useTranslation();
   const { tenant } = useTenant();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -308,7 +310,7 @@ const GradingSettings = () => {
                       />
                     </div>
                   </div>
-                  <Button
+                  <Button aria-label={t("common.delete")}
                     variant="ghost"
                     size="sm"
                     onClick={() => removeGradeLevel(index)}

@@ -102,7 +102,7 @@ export const TeacherGradeTable = ({
                                             <TableCell className="px-6 py-4 text-right">
                                                 <div className="flex justify-end gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
                                                     {existingGrade && (
-                                                        <Button
+                                                        <Button aria-label={t("common.history")}
                                                             size="icon"
                                                             variant="ghost"
                                                             className="h-9 w-9 text-muted-foreground hover:text-primary hover:bg-primary/10"

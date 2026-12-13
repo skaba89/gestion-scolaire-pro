@@ -1,5 +1,22 @@
 {
   "common": {
+    "approve": "Aprobar",
+    "copy": "Copiar",
+    "decrease": "Disminuir",
+    "gridView": "Vista de cuadrícula",
+    "history": "Historial",
+    "linkedin": "Perfil de LinkedIn",
+    "listView": "Vista de lista",
+    "moveDown": "Bajar",
+    "moveUp": "Subir",
+    "openLink": "Abrir el enlace",
+    "qrCode": "Mostrar el código QR",
+    "reject": "Rechazar",
+    "send": "Enviar",
+    "settings": "Configuración",
+    "view": "Ver",
+    "emoji": "Añadir un emoji",
+    "like": "Enviar un pulgar arriba",
     "gender": {
       "male": "Masculino",
       "female": "Femenino",

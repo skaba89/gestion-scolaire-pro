@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Calendar, Edit, Trash2 } from "lucide-react";
 import {
     Table,
@@ -30,6 +31,7 @@ export const AcademicYearTable = ({
     onEdit,
     onDelete,
 }: AcademicYearTableProps) => {
+    const { t } = useTranslation();
     return (
         <Card>
             <CardHeader>
@@ -74,10 +76,10 @@ export const AcademicYearTable = ({
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <Button variant="ghost" size="sm" onClick={() => onEdit(year)}>
+                                        <Button aria-label={t("common.edit")} variant="ghost" size="sm" onClick={() => onEdit(year)}>
                                             <Edit className="w-4 h-4" />
                                         </Button>
-                                        <Button
+                                        <Button aria-label={t("common.delete")}
                                             variant="ghost"
                                             size="sm"
                                             onClick={() => onDelete(year.id)}

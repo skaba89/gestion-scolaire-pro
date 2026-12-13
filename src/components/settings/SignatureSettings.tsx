@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useEffect, useRef } from "react";
 import { useTenant } from "@/contexts/TenantContext";
 import { apiClient } from "@/api/client";
@@ -22,6 +23,7 @@ import {
 
 
 const SignatureSettings = () => {
+  const { t } = useTranslation();
   const { tenant, setCurrentTenant } = useTenant();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -226,7 +228,7 @@ const SignatureSettings = () => {
                       alt="Signature du directeur"
                       className="h-16 object-contain mx-auto"
                     />
-                    <Button
+                    <Button aria-label={t("common.delete")}
                       variant="destructive"
                       size="icon"
                       className="absolute top-2 right-2 h-6 w-6"
@@ -296,7 +298,7 @@ const SignatureSettings = () => {
                       alt="Signature du secrétaire"
                       className="h-16 object-contain mx-auto"
                     />
-                    <Button
+                    <Button aria-label={t("common.delete")}
                       variant="destructive"
                       size="icon"
                       className="absolute top-2 right-2 h-6 w-6"

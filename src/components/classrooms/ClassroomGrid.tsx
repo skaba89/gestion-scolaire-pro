@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { MoreVertical, Edit, Trash2, MapPin, Users } from "lucide-react";
 import {
     Card,
@@ -35,6 +36,7 @@ export const ClassroomGrid = ({
     onDelete,
     onDetail,
 }: ClassroomGridProps) => {
+    const { t } = useTranslation();
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {classrooms.map((classroom) => {
@@ -61,7 +63,7 @@ export const ClassroomGrid = ({
                                 </div>
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                        <Button variant="ghost" size="icon" className="rounded-full h-8 w-8 hover:bg-background">
+                                        <Button aria-label={t("common.actions")} variant="ghost" size="icon" className="rounded-full h-8 w-8 hover:bg-background">
                                             <MoreVertical className="w-4 h-4" />
                                         </Button>
                                     </DropdownMenuTrigger>

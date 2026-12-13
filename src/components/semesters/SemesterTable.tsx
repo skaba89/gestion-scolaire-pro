@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { GraduationCap, Edit, Trash2, Search } from "lucide-react";
 import {
     Table,
@@ -47,6 +48,7 @@ export const SemesterTable = ({
     pageSize,
     onPageSizeChange,
 }: SemesterTableProps) => {
+    const { t } = useTranslation();
     const totalItems = semesters.length;
     const totalPages = Math.ceil(totalItems / pageSize);
     const paginatedSemesters = semesters.slice(
@@ -122,10 +124,10 @@ export const SemesterTable = ({
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-2">
-                                                <Button variant="ghost" size="sm" onClick={() => onEdit(semester)}>
+                                                <Button aria-label={t("common.edit")} variant="ghost" size="sm" onClick={() => onEdit(semester)}>
                                                     <Edit className="w-4 h-4" />
                                                 </Button>
-                                                <Button
+                                                <Button aria-label={t("common.delete")}
                                                     variant="ghost"
                                                     size="sm"
                                                     onClick={() => onDelete(semester.id)}

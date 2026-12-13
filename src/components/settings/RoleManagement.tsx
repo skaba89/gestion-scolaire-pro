@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -49,6 +50,7 @@ interface UserRole {
 }
 
 const RoleManagement = () => {
+  const { t } = useTranslation();
   const { tenant } = useTenant();
   const { hasRole } = useAuth();
   const { StudentLabel, studentLabel, studentsLabel } = useStudentLabel();
@@ -213,7 +215,7 @@ const RoleManagement = () => {
                       value={searchEmail}
                       onChange={(e) => setSearchEmail(e.target.value)}
                     />
-                    <Button variant="outline" onClick={searchUserByEmail}>
+                    <Button aria-label={t("common.search")} variant="outline" onClick={searchUserByEmail}>
                       <Search className="w-4 h-4" />
                     </Button>
                   </div>
@@ -314,7 +316,7 @@ const RoleManagement = () => {
                     </span>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
+                    <Button aria-label={t("common.delete")}
                       variant="ghost"
                       size="sm"
                       onClick={() => removeRole(ur.id)}

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { formatDistanceToNow, format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -29,6 +30,7 @@ function threadInitials(thread: WhatsAppThread): string {
 }
 
 export function WhatsAppThreadsPanel() {
+  const { t } = useTranslation();
   const { data: threads, isLoading } = useWhatsAppThreads();
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
@@ -188,7 +190,7 @@ export function WhatsAppThreadsPanel() {
                     }
                   }}
                 />
-                <Button
+                <Button aria-label={t("common.send")}
                   onClick={handleSend}
                   disabled={replyMutation.isPending || !replyBody.trim()}
                   size="icon"

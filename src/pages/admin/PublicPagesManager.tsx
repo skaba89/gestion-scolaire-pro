@@ -1447,7 +1447,7 @@ function SortablePageRow({
       </TableCell>
       <TableCell>
         <div className="flex items-center justify-center gap-1">
-          <Button
+          <Button aria-label={t("common.moveUp")}
             variant="ghost"
             size="icon"
             className="h-7 w-7"
@@ -1460,7 +1460,7 @@ function SortablePageRow({
             <ChevronUp className="h-4 w-4" />
           </Button>
           <span className="text-sm text-muted-foreground w-6 text-center">{page.sort_order}</span>
-          <Button
+          <Button aria-label={t("common.moveDown")}
             variant="ghost"
             size="icon"
             className="h-7 w-7"

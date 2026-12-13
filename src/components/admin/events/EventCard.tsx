@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,7 @@ interface EventCardProps {
 }
 
 export const EventCard = ({ event, onDelete, registrationCount }: EventCardProps) => {
+    const { t } = useTranslation();
     const config = eventTypeConfig[event.event_type] || eventTypeConfig.general;
     const Icon = config.icon;
     const isPastEvent = isPast(new Date(event.start_date));
@@ -51,7 +53,7 @@ export const EventCard = ({ event, onDelete, registrationCount }: EventCardProps
                             {config.label}
                         </Badge>
                     </div>
-                    <Button
+                    <Button aria-label={t("common.delete")}
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
