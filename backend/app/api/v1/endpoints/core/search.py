@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.client_ip import get_client_ip
-from app.core.cycle_scope import is_cycle_restricted, scoped_class_ids, student_scope_clause
+from app.core.cycle_scope import has_cycle_assignment, scoped_class_ids, student_scope_clause
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.core.tenant_resolution import resolve_current_tenant_id
@@ -256,7 +256,7 @@ def global_search(
     # sont refusés, Q6) et les élèves sont limités à ceux des cycles du compte.
     # Matières et niveaux (structure) ne contiennent aucune donnée d'élève : inchangés.
     scope_class_ids = scoped_class_ids(db, tenant_id, current_user)
-    if is_cycle_restricted(current_user) and {"payments", "teachers"} & set(resource_types):
+    if has_cycle_assignment(current_user) and {"payments", "teachers"} & set(resource_types):
         resource_types = [t for t in resource_types if t not in ("payments", "teachers")]
         if not resource_types:
             raise HTTPException(status_code=403, detail="Accès refusé à ce type de ressource")
