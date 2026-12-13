@@ -537,12 +537,12 @@ export default function Bookings() {
                       </Badge>
                     </div>
                     <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => handleEditResource(resource)}>
+                      <Button variant="ghost" size="icon" aria-label={t("common.edit")} onClick={() => handleEditResource(resource)}>
                         <Edit className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
-                        size="icon"
+                        size="icon" aria-label={t("common.delete")}
                         onClick={() => deleteResourceMutation.mutate(resource.id)}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />

@@ -17,7 +17,7 @@ export function StudentDetailHeader({ title, subtitle, onEditClick }: StudentDet
 
     return (
         <div className="flex items-center gap-4">
-            <Button variant="outline" size="icon" onClick={() => navigate(getTenantUrl("/admin/students"))}>
+            <Button variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate(getTenantUrl("/admin/students"))}>
                 <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>

@@ -309,6 +309,7 @@ export default function EarlyWarnings() {
                       {t("earlyWarnings.acknowledge")}
                     </Button>
                     <Button
+                      aria-label={t("common.close")}
                       size="sm"
                       variant="ghost"
                       onClick={() => dismissAlert(alert.id)}

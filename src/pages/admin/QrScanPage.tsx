@@ -91,7 +91,7 @@ export default function QrScanPage() {
         <div className="flex flex-col h-[calc(100vh-4rem)] md:h-full gap-4 pb-4">
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" onClick={() => navigate("/admin")}>
+                    <Button variant="ghost" size="icon" aria-label={t("common.back")} onClick={() => navigate("/admin")}>
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
                     <div>

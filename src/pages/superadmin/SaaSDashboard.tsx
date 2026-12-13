@@ -676,6 +676,7 @@ export default function SaaSDashboard() {
               </span>
               <div className="flex gap-2">
                 <Button
+                  aria-label={t("common.previous")}
                   size="sm"
                   variant="outline"
                   className="h-8 px-2"
@@ -688,6 +689,7 @@ export default function SaaSDashboard() {
                   {page} / {tenantsPage.pages}
                 </span>
                 <Button
+                  aria-label={t("common.next")}
                   size="sm"
                   variant="outline"
                   className="h-8 px-2"

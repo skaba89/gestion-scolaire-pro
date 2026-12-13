@@ -100,7 +100,15 @@
       "setupStartFailed": "تعذّر بدء تفعيل المصادقة متعددة العوامل"
     }
   },
+  "notificationPrompt": {
+    "title": "ابقَ على اطلاع",
+    "subtitle": "لا تفوّت أي معلومة مهمة",
+    "body": "فعّل الإشعارات لتلقي تنبيهات حول الدرجات الجديدة والغيابات والرسائل.",
+    "enable": "تفعيل",
+    "later": "لاحقًا"
+  },
   "nav": {
+    "evaluationPeriods": "فترات التقييم",
     "dashboard": "لوحة التحكم",
     "students": "الطلاب",
     "teachers": "المعلمون",
@@ -225,7 +233,7 @@
     "createTenantBtn": "إنشاء مؤسستي",
     "statStudents": "{{label}} المسجلون",
     "statPendingAdmissions": "الطلبات المعلقة",
-    "statPendingInvoices": "الفواتير المعلقة",
+    "statPendingInvoices": "المبلغ المتبقي للتحصيل",
     "statAcademicYear": "السنة الدراسية",
     "quickActions": "الإجراءات السريعة",
     "quickAdmissions": "القبول",

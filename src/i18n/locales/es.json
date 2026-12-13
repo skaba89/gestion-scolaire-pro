@@ -100,7 +100,15 @@
       "setupStartFailed": "No se pudo iniciar la activación de la MFA"
     }
   },
+  "notificationPrompt": {
+    "title": "Manténgase informado",
+    "subtitle": "No se pierda ninguna información importante",
+    "body": "Active las notificaciones para recibir avisos sobre nuevas notas, ausencias y mensajes.",
+    "enable": "Activar",
+    "later": "Más tarde"
+  },
   "nav": {
+    "evaluationPeriods": "Períodos de evaluación",
     "dashboard": "Panel",
     "students": "Estudiantes",
     "teachers": "Profesores",
@@ -225,7 +233,7 @@
     "createTenantBtn": "Crear mi centro",
     "statStudents": "{{label}} Inscritos",
     "statPendingAdmissions": "Solicitudes pendientes",
-    "statPendingInvoices": "Facturas pendientes",
+    "statPendingInvoices": "Saldo pendiente de cobro",
     "statAcademicYear": "Año académico",
     "quickActions": "Acciones Rápidas",
     "quickAdmissions": "Admisiones",

@@ -37,18 +37,22 @@ export const TeacherDashboardCharts = () => {
       const { data: classroomsData } = await apiClient.get('/classrooms/', {
         params: { tenant_id: tenant.id },
       });
-      const classrooms = classroomsData.data || classroomsData || [];
+      const classrooms: { id: string; name: string }[] = classroomsData.data || classroomsData || [];
 
-      const stats = await Promise.all(
-        classrooms.map(async (classroom: any) => {
-          const { data: countData } = await apiClient.get('/enrollments/', {
-            params: { class_id: classroom.id, status: 'active', count_only: 'true' },
-          });
-          return { name: classroom.name, effectif: (countData?.data?.count || countData?.count) || 0 };
-        })
+      if (classrooms.length === 0) return [];
+
+      // Un seul appel, autorisé à l'enseignant (« /enrollments/?count_only » lui est refusé : 403).
+      const params = new URLSearchParams();
+      classrooms.forEach((classroom) => params.append('class_ids', classroom.id));
+      const { data: counts } = await apiClient.get<Record<string, number>>(
+        `/infrastructure/enrollments/counts/?${params.toString()}`,
       );
+      const stats = classrooms.map((classroom) => ({
+        name: classroom.name,
+        effectif: counts?.[classroom.id] ?? 0,
+      }));
 
-      return stats.filter(s => s.effectif > 0).slice(0, 8);
+      return stats.filter((s) => s.effectif > 0).slice(0, 8);
     },
     enabled: !!tenant?.id,
   });

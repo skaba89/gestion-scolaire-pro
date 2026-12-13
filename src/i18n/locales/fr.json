@@ -108,7 +108,15 @@
         "settings": "Paramètres",
         "logout": "Déconnexion"
     },
+    "notificationPrompt": {
+        "title": "Rester informé",
+        "subtitle": "Ne manquez aucune information importante",
+        "body": "Activez les notifications pour recevoir des alertes sur les nouvelles notes, les absences et les messages.",
+        "enable": "Activer",
+        "later": "Plus tard"
+    },
     "nav": {
+        "evaluationPeriods": "Périodes d'évaluation",
         "collapseSidebar": "Réduire le menu",
         "expandSidebar": "Agrandir le menu",
         "overview": "Vue d'ensemble",
@@ -241,7 +249,7 @@
         "createTenantBtn": "Créer mon établissement",
         "statStudents": "{{label}} Inscrits",
         "statPendingAdmissions": "Candidatures en attente",
-        "statPendingInvoices": "Factures en Attente",
+        "statPendingInvoices": "Reste à encaisser",
         "statAcademicYear": "Année Scolaire",
         "quickActions": "Actions Rapides",
         "quickAdmissions": "Admissions",

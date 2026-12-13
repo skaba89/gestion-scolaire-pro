@@ -102,7 +102,7 @@ export const SuperAdminLayout = () => {
                 <GraduationCap className="w-5 h-5 text-primary" />
                 <span className="font-bold text-sm">Super Admin</span>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(false)}>
+              <Button variant="ghost" size="icon" aria-label={t("common.close")} onClick={() => setSidebarOpen(false)}>
                 <X className="h-5 w-5" />
               </Button>
             </div>

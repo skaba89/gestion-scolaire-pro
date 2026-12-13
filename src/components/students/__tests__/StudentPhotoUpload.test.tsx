@@ -54,7 +54,7 @@ describe("StudentPhotoUpload API contract", () => {
       <StudentPhotoUpload studentId={studentId} studentName="Aminata Diallo"
         currentPhotoUrl="https://example.test/old.jpg" onPhotoUpdated={onPhotoUpdated} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: /common\.delete|Supprimer/ }));
     await waitFor(() => expect(mockPut).toHaveBeenCalledWith(`/students/${studentId}/`, { photo_url: null }));
     expect(mockPatch).not.toHaveBeenCalled();
     expect(onPhotoUpdated).toHaveBeenCalledWith(null);
@@ -67,7 +67,7 @@ describe("StudentPhotoUpload API contract", () => {
       <StudentPhotoUpload studentId={studentId} studentName="Aminata Diallo"
         currentPhotoUrl="https://example.test/old.jpg" onPhotoUpdated={onPhotoUpdated} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "" }));
+    fireEvent.click(screen.getByRole("button", { name: /common\.delete|Supprimer/ }));
     await waitFor(() => expect(mockError).toHaveBeenCalled());
     expect(onPhotoUpdated).not.toHaveBeenCalled();
     expect(mockSuccess).not.toHaveBeenCalled();

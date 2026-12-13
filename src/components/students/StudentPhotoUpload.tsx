@@ -133,6 +133,7 @@ export function StudentPhotoUpload({
         
         {currentPhotoUrl && (
           <Button
+            aria-label={t("common.delete")}
             type="button"
             variant="outline"
             size="sm"

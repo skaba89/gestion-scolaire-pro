@@ -139,6 +139,7 @@ export function StudentDetailInfo({
                                                         )}
                                                     </div>
                                                     <Button
+                                                        aria-label={t("common.delete")}
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={() => onRemoveParent(link.id, link.type)}

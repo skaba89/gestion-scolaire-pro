@@ -192,6 +192,7 @@ export default function KioskDevices() {
                                         <TableCell className="text-right">
                                             {device.is_active && (
                                                 <Button
+                                                    aria-label={t("common.delete")}
                                                     size="sm" variant="ghost"
                                                     className="text-destructive hover:text-destructive"
                                                     onClick={() => setRevokeTarget(device)}

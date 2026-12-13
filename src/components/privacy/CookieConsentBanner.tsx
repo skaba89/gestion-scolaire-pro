@@ -123,7 +123,7 @@ export const CookieConsentBanner = () => {
                                 </h3>
                                 <Button
                                     variant="ghost"
-                                    size="icon"
+                                    size="icon" aria-label={t("common.close")}
                                     className="h-6 w-6"
                                     onClick={() => setShowDetails(false)}
                                 >

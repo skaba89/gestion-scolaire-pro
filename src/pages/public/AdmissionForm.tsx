@@ -572,6 +572,7 @@ const AdmissionForm = () => {
                     </div>
                     {uploaded ? (
                       <Button
+                        aria-label={t("common.close")}
                         type="button"
                         variant="ghost"
                         size="sm"

@@ -289,7 +289,7 @@ export function LinkParentDialog({ studentId, tenantId, onSuccess }: LinkParentD
                     value={parentSearchTerm}
                     onChange={e => setParentSearchTerm(e.target.value)}
                   />
-                  <Button type="button" variant="outline" onClick={searchDataParents} disabled={isSearchingDataParent}>
+                  <Button aria-label={t("common.search")} type="button" variant="outline" onClick={searchDataParents} disabled={isSearchingDataParent}>
                     <Search className="w-4 h-4" />
                   </Button>
                 </div>

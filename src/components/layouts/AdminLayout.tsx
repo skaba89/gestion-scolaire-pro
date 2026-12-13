@@ -63,6 +63,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { activeHref } from "@/lib/nav-active";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -185,7 +186,6 @@ export const AdminLayout = () => {
       id: "guides",
       title: t("nav.guides"),
       icon: BookOpen,
-      defaultOpen: true,
       items: [
         { href: getTenantUrl("/admin/testing-guide"), label: t("nav.testingGuide"), icon: TestTube2, permission: "guides:read" },
         { href: getTenantUrl("/admin/university-guide"), label: isUniversity ? t("nav.universityGuide") : t("nav.schoolGuide"), icon: BookOpen, permission: "guides:read" },
@@ -213,10 +213,9 @@ export const AdminLayout = () => {
       id: "structure",
       title: t("nav.structure"),
       icon: Building2,
-      defaultOpen: true,
       items: [
         { href: getTenantUrl("/admin/academic-years"), label: t("nav.academicYears"), icon: Calendar, permission: "academic_years:manage" },
-        { href: getTenantUrl("/admin/terms"), label: termsLabel, icon: CalendarDays, permission: "terms:manage" },
+        { href: getTenantUrl("/admin/terms"), label: isUniversity ? t("nav.evaluationPeriods") : termsLabel, icon: CalendarDays, permission: "terms:manage" },
         { href: getTenantUrl("/admin/semesters"), label: t("nav.semesters"), icon: CalendarDays, permission: "terms:manage" },
         { href: getTenantUrl("/admin/teaching-units"), label: t("nav.teachingUnits"), icon: BookOpen, permission: "subjects:manage" },
         { href: getTenantUrl("/admin/levels"), label: levelLabel, icon: Layers, permission: "levels:manage" },
@@ -233,7 +232,6 @@ export const AdminLayout = () => {
       id: "planning",
       title: t("nav.planning"),
       icon: Calendar,
-      defaultOpen: true,
       items: [
         { href: getTenantUrl("/admin/schedule"), label: t("nav.schedule"), icon: Clock, permission: "schedule:read" },
         { href: getTenantUrl("/admin/calendar"), label: t("nav.calendar"), icon: CalendarDays, permission: "settings:read" }, // Calendar often global
@@ -344,7 +342,7 @@ export const AdminLayout = () => {
 
   // Mobile bottom nav items - most used actions (memoized to prevent infinite re-renders)
   const mobileNavItems = useMemo(() => [
-    { href: getTenantUrl("/admin"), label: t("nav.dashboard"), icon: Home },
+    { href: getTenantUrl("/admin"), label: t("nav.home"), icon: Home },
     { href: getTenantUrl("/admin/students"), label: StudentsLabel, icon: Users },
     { href: getTenantUrl("/admin/scan"), label: t("nav.scan"), icon: ScanLine },
     { href: getTenantUrl("/admin/finances"), label: t("nav.finances"), icon: CreditCard },
@@ -359,10 +357,8 @@ export const AdminLayout = () => {
     return true; // Dashboard always visible usually
   }), [t, getTenantUrl, StudentsLabel, roles]);
 
-  const isItemActive = (href: string) => {
-    return location.pathname === href ||
-      (href !== getTenantUrl("/admin") && location.pathname.startsWith(href));
-  };
+  const currentHref = activeHref(location.pathname, navSections.flatMap(section => section.items.map(item => item.href)));
+  const isItemActive = (href: string) => href === currentHref;
 
   const isSectionActive = (section: NavSection) => {
     return section.items.some(item => isItemActive(item.href));
@@ -473,8 +469,8 @@ export const AdminLayout = () => {
               </div>
             ) : (
             <div className="p-3 border-t border-border bg-muted/30">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-primary flex items-center justify-center text-white font-semibold shadow-colored">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-primary flex items-center justify-center text-white font-semibold shadow-colored">
                   {profile?.first_name?.[0]}{profile?.last_name?.[0]}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -483,7 +479,8 @@ export const AdminLayout = () => {
                   </p>
                   <p className="text-xs text-muted-foreground truncate">{profile?.email}</p>
                 </div>
-                <div className="hidden lg:flex items-center gap-1">
+              </div>
+              <div className="hidden lg:flex items-center justify-between mb-2">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -499,7 +496,6 @@ export const AdminLayout = () => {
                   <div className="px-1">
                     <OfflineStatusDot />
                   </div>
-                </div>
               </div>
               <Link to={getTenantUrl("/admin/profile")} onClick={() => setSidebarOpen(false)}>
                 <Button
@@ -570,6 +566,10 @@ interface NavSectionComponentProps {
 
 const NavSectionComponent = ({ section, isActive, isItemActive, onItemClick, isCompact }: NavSectionComponentProps) => {
   const [isOpen, setIsOpen] = useState(section.defaultOpen || isActive);
+
+  useEffect(() => {
+    if (isActive) setIsOpen(true);
+  }, [isActive]);
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen} className="mb-1">

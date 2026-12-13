@@ -325,7 +325,7 @@ export default function AppointmentSlots() {
                             {slot.is_available ? (
                               <Button
                                 variant="ghost"
-                                size="icon"
+                                size="icon" aria-label={t("common.delete")}
                                 className="h-6 w-6"
                                 onClick={() => deleteMutation.mutate(slot.id)}
                               >

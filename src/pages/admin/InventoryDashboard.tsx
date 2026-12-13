@@ -76,7 +76,7 @@ export const InventoryDashboard = () => {
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="icon" onClick={() => navigate(getTenantUrl('/admin/inventory'))}>
+                    <Button variant="ghost" size="icon" aria-label={t("common.back")} onClick={() => navigate(getTenantUrl('/admin/inventory'))}>
                         <ArrowLeft className="w-5 h-5" />
                     </Button>
                     <div>

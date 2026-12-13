@@ -247,10 +247,10 @@ const DepartmentExams = () => {
                     <TableCell>{getStatusBadge(exam.status)}</TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openEdit(exam)}>
+                        <Button variant="ghost" size="icon" aria-label={t("common.edit")} onClick={() => openEdit(exam)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleDelete(exam.id)}>
+                        <Button variant="ghost" size="icon" aria-label={t("common.delete")} onClick={() => handleDelete(exam.id)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
