@@ -4293,6 +4293,7 @@
         }
     },
     "adminDashboard": {
+        "noLevel": "Sans niveau",
         "attendanceRate30": "Taux de présence (30j)",
         "overallAverage": "Moyenne générale",
         "headcountByLevel": "Effectifs par Niveau ({{label}})",

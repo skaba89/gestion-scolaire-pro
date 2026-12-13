@@ -1,4 +1,6 @@
 import React from 'react';
+import { isAxiosError } from "axios";
+import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
 import { useAuditLogs } from "@/hooks/queries/useAuditLogs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +12,7 @@ import { useTranslation } from "react-i18next";
 export const SecurityAlerts = () => {
     const { t } = useTranslation();
     // Fetch only WARNING and CRITICAL alerts from the last 7 days
-    const { data, isLoading } = useAuditLogs({
+    const { data, isLoading, isError, error, refetch } = useAuditLogs({
         severity: "CRITICAL", // Start with critical, we might want to blend WARNING too
         pageSize: 5
     });
@@ -35,6 +37,14 @@ export const SecurityAlerts = () => {
                 </CardContent>
             </Card>
         );
+    }
+
+    // Jamais « aucune menace » quand le journal n'a pas pu être lu : rien pour un rôle qui n'y a
+    // pas accès, un avis d'indisponibilité pour toute autre erreur.
+    if (isError) {
+        return isAxiosError(error) && error.response?.status === 403
+            ? null
+            : <AnalyticsUnavailable onRetry={() => refetch()} />;
     }
 
     if (alerts.length === 0) {

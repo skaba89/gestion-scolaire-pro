@@ -290,3 +290,14 @@ describe('newIdempotencyKey', () => {
     expect(a.length).toBeGreaterThan(10);
   });
 });
+
+describe('apiClient list parameters', () => {
+  it('repeats the key (a=1&a=2), the only form FastAPI reads', async () => {
+    const adapter = vi.fn(async (config: any) => ({ data: [], status: 200, statusText: 'OK', headers: {}, config }));
+
+    await apiClient.get('/school-life/attendance/', { adapter, params: { student_ids: ['s1', 's2'] } });
+
+    // « student_ids[]=s1 » était ignoré par le serveur : toute l'école était renvoyée.
+    expect(apiClient.getUri(adapter.mock.calls[0][0])).toMatch(/\?student_ids=s1&student_ids=s2$/);
+  });
+});

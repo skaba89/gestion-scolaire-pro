@@ -51,7 +51,7 @@ const Dashboard = () => {
 
   const statsCards = [
     { label: t("dashboard.statStudents", { label: StudentsLabel }), value: stats?.totalStudents || 0, icon: Users, color: "bg-primary" },
-    { label: t("dashboard.statPendingAdmissions"), value: stats?.pendingAdmissions || 0, icon: ClipboardList, color: "bg-info" },
+    { label: t("dashboard.statPendingAdmissions"), value: stats?.pendingAdmissions ?? "—", icon: ClipboardList, color: "bg-info" },
     { label: t("dashboard.statPendingInvoices"), value: formatCurrencyCompact(stats?.pendingInvoices || 0), icon: CreditCard, color: "bg-warning" },
     { label: t("dashboard.statAcademicYear"), value: currentAcademicYear || "—", icon: Calendar, color: "bg-success" },
   ];

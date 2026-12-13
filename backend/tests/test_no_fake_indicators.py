@@ -131,3 +131,18 @@ def test_academic_stats_count_a_grade_only_in_the_class_of_its_year(tenant):
     body = client.get("/api/v1/analytics/academic-stats/", headers=HEADERS).json()
 
     assert [(c["class_name"], c["total_students"], c["success_rate"]) for c in body["byClass"]] == [("5e A", 2, 50.0)]
+    # Moyenne sur 20, distincte du taux de réussite ; effectif = élèves inscrits, pas les notes.
+    assert body["byClass"][0]["average_grade"] == 11.0
+    assert body["headcountByLevel"] == [{"level_name": None, "students": 1}]
+
+
+def test_averages_are_on_20_whatever_the_marking_scale(tenant):
+    student = _student(tenant)
+    with SessionLocal() as db:
+        for score, scale in ((5.0, 10.0), (16.0, 20.0)):
+            db.add(Grade(tenant_id=tenant, student_id=student, score=score, max_score=scale))
+        db.commit()
+
+    body = client.get("/api/v1/analytics/academic-kpis/", headers=HEADERS).json()
+
+    assert body["averageGrade"] == 13.0  # (10/20 + 16/20) / 2, et non (5 + 16) / 2

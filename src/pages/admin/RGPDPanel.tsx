@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -79,21 +80,23 @@ export default function AdminRGPDPanel() {
     const [isGeneratingReport, setIsGeneratingReport] = useState(false);
     const [activeTab, setActiveTab] = useState('requests');
 
-    const { data: stats = { totalConsents: 0, anonymizedUsers: 0, pendingRequests: 0, complianceRisks: 0, totalExports: 0 } } = useQuery({
+    // Sans réponse du serveur (droit manquant, panne), afficher « — » : un zéro ferait croire
+    // que l'établissement est en règle.
+    const { data: stats } = useQuery({
         queryKey: ['rgpd', 'stats'],
         queryFn: () => gdprService.getStats(),
         enabled: isAdmin,
         staleTime: 2 * 60 * 1000,
     });
 
-    const { data: pendingRequests = [] } = useQuery({
+    const { data: pendingRequests = [], isError: pendingRequestsError, refetch: refetchPendingRequests } = useQuery({
         queryKey: ['rgpd', 'pending-requests'],
         queryFn: () => gdprService.getPendingRequests(),
         enabled: isAdmin,
         staleTime: 60 * 1000,
     });
 
-    const { data: exportHistory = [] } = useQuery({
+    const { data: exportHistory = [], isError: exportHistoryError, refetch: refetchExportHistory } = useQuery({
         queryKey: ['rgpd', 'export-history'],
         queryFn: async (): Promise<ExportHistoryItem[]> => {
             const response = await apiClient.get('/rgpd/export-history/');
@@ -103,7 +106,7 @@ export default function AdminRGPDPanel() {
         staleTime: 2 * 60 * 1000,
     });
 
-    const { data: retentionRisks = [] } = useQuery({
+    const { data: retentionRisks = [], isError: retentionRisksError, refetch: refetchRetentionRisks } = useQuery({
         queryKey: ['rgpd', 'retention-risks'],
         queryFn: async (): Promise<RetentionRisk[]> => {
             const response = await apiClient.get('/rgpd/retention-risks/');
@@ -247,7 +250,7 @@ export default function AdminRGPDPanel() {
                         <CardTitle className="text-sm font-medium">{t("rgpd.activeConsents")}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{stats.totalConsents}</div>
+                        <div className="text-2xl font-bold">{stats?.totalConsents ?? "—"}</div>
                         <p className="text-xs text-muted-foreground">{t("rgpd.activeConsentsDesc")}</p>
                     </CardContent>
                 </Card>
@@ -256,25 +259,25 @@ export default function AdminRGPDPanel() {
                         <CardTitle className="text-sm font-medium">{t("rgpd.anonymizedAccounts")}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{stats.anonymizedUsers}</div>
+                        <div className="text-2xl font-bold">{stats?.anonymizedUsers ?? "—"}</div>
                         <p className="text-xs text-muted-foreground">{t("rgpd.anonymizedAccountsDesc")}</p>
                     </CardContent>
                 </Card>
-                <Card className={stats.pendingRequests > 0 ? "border-orange-500" : ""}>
+                <Card className={(stats?.pendingRequests ?? 0) > 0 ? "border-orange-500" : ""}>
                     <CardHeader className="pb-2">
                         <CardTitle className="text-sm font-medium">{t("rgpd.pendingRequests")}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{stats.pendingRequests}</div>
+                        <div className="text-2xl font-bold">{stats?.pendingRequests ?? "—"}</div>
                         <p className="text-xs text-muted-foreground">{t("rgpd.pendingRequestsDesc")}</p>
                     </CardContent>
                 </Card>
-                <Card className={stats.complianceRisks > 0 ? "border-red-500" : ""}>
+                <Card className={(stats?.complianceRisks ?? 0) > 0 ? "border-red-500" : ""}>
                     <CardHeader className="pb-2">
                         <CardTitle className="text-sm font-medium">{t("rgpd.retentionRisks")}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{stats.complianceRisks}</div>
+                        <div className="text-2xl font-bold">{stats?.complianceRisks ?? "—"}</div>
                         <p className="text-xs text-muted-foreground">{t("rgpd.retentionRisksDesc")}</p>
                     </CardContent>
                 </Card>
@@ -283,7 +286,7 @@ export default function AdminRGPDPanel() {
                         <CardTitle className="text-sm font-medium">{t("rgpd.dataExports")}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{stats.totalExports}</div>
+                        <div className="text-2xl font-bold">{stats?.totalExports ?? "—"}</div>
                         <p className="text-xs text-muted-foreground">{t("rgpd.dataExportsDesc")}</p>
                     </CardContent>
                 </Card>
@@ -304,7 +307,9 @@ export default function AdminRGPDPanel() {
                         </TabsList>
 
                         <TabsContent value="requests" className="space-y-4 pt-4">
-                            {pendingRequests.length === 0 ? (
+                            {pendingRequestsError ? (
+                                <AnalyticsUnavailable onRetry={() => refetchPendingRequests()} />
+                            ) : pendingRequests.length === 0 ? (
                                 <div className="text-center py-8 text-muted-foreground border rounded-lg border-dashed">
                                     {t("rgpd.noPendingRequests")}
                                 </div>
@@ -354,6 +359,9 @@ export default function AdminRGPDPanel() {
                         </TabsContent>
 
                         <TabsContent value="exports" className="pt-4">
+                            {exportHistoryError ? (
+                                <AnalyticsUnavailable onRetry={() => refetchExportHistory()} />
+                            ) : (
                             <div className="border rounded-lg overflow-hidden">
                                 <Table>
                                     <TableHeader>
@@ -389,9 +397,13 @@ export default function AdminRGPDPanel() {
                                     </TableBody>
                                 </Table>
                             </div>
+                            )}
                         </TabsContent>
 
                         <TabsContent value="risks" className="pt-4">
+                            {retentionRisksError ? (
+                                <AnalyticsUnavailable onRetry={() => refetchRetentionRisks()} />
+                            ) : (
                             <div className="border rounded-lg overflow-hidden">
                                 <Table>
                                     <TableHeader>
@@ -433,6 +445,7 @@ export default function AdminRGPDPanel() {
                                     </TableBody>
                                 </Table>
                             </div>
+                            )}
                         </TabsContent>
                     </Tabs>
                 </CardContent>

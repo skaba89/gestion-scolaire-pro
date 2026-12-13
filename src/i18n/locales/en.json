@@ -4293,6 +4293,7 @@
     }
   },
   "adminDashboard": {
+    "noLevel": "No level",
     "attendanceRate30": "Attendance rate (30d)",
     "overallAverage": "Overall average",
     "headcountByLevel": "Headcount by level ({{label}})",
