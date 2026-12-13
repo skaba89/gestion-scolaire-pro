@@ -24,7 +24,8 @@ plus qu'à la main.
 | Fichier | Rôle |
 |---|---|
 | `docker-compose.vps.yml` | Overlay de production |
-| `deploy.sh` | Mise à jour : pull → build → migrations → redémarrage → contrôle de santé |
+| `deploy.sh` | Mise à jour : pull → images de retour arrière → build → migrations → redémarrage → contrôle de santé |
+| `scripts/images-rollback.sh` | Images de retour arrière : `preserver`, `lister`, `restaurer <sha>` |
 | `scripts/configurer-smtp.sh` | Saisie des identifiants Gmail SMTP (interactif) |
 | `scripts/configurer-sauvegarde-b2.sh` | Saisie des clés Backblaze B2 + création des clés de chiffrement (interactif) |
 | `scripts/sauvegarde-distante.sh` | Copie chiffrée des dumps vers B2 (cron) |
@@ -62,9 +63,30 @@ sudo docker compose --env-file .env.docker -f docker-compose.yml -f deploy/vps/d
 
 `deploy.sh` supprime aussi le cache de build Docker de plus de 7 jours
 (il grossissait d'environ 14 Go par jour de déploiements). Il s'arrête en erreur si `/api/health/ready` (via le proxy commun, sur le vrai
-domaine) ne répond pas `healthy`. Retour arrière : `git checkout <sha précédent>`
-puis relancer les étapes build / up du script (pas de `git pull`) ; une
-migration ne se défait qu'avec `alembic downgrade` explicite.
+domaine) ne répond pas `healthy`.
+
+### Retour arrière
+
+Avant chaque build, `deploy.sh` étiquette les images en service
+`…:rollback-<sha>` (les 3 dernières versions sont gardées, `ROLLBACK_KEEP`
+pour en changer). Le retour se fait sans reconstruire :
+
+```bash
+./deploy/vps/scripts/images-rollback.sh lister
+./deploy/vps/scripts/images-rollback.sh restaurer <sha>
+```
+
+Au premier déploiement qui apporte ce mécanisme, c'est encore l'ancien
+`deploy.sh` qui s'exécute : lancer d'abord `git pull --ff-only` puis
+`images-rollback.sh preserver` à la main.
+
+Le script contrôle que les trois images existent avant de toucher aux
+services, puis que l'API répond `healthy` avec le bon `release_sha`. Il ne
+défait aucune migration : si l'ancienne version n'est pas compatible avec le
+schéma, l'API refuse de démarrer (`alembic downgrade` explicite, ou
+restauration du dump pris avant le déploiement). Ne jamais lancer
+`docker image prune -a` sur ce serveur : il efface aussi ces images. Si elles
+manquent : `git checkout <sha>` puis les étapes build / up du script.
 
 ## Remise en route sur un nouveau VPS
 
