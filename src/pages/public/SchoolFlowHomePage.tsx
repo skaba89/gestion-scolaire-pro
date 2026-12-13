@@ -66,7 +66,7 @@ const FEATURES = [
     icon: Globe,
     title: "Multilingue",
     description:
-      "Interface disponible en 5 langues : français, anglais, arabe, espagnol et portugais. Changement instantané par utilisateur.",
+      "Interface disponible en 5 langues : français, anglais, arabe, espagnol et chinois. Changement instantané par utilisateur.",
     color: "bg-orange-100 text-orange-700",
   },
   {
