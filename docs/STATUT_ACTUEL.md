@@ -1,7 +1,9 @@
 # Statut actuel — source de vérité datée
 
-**Dernière mise à jour : 2026-12-12 — production en `e0e134b9` depuis le 2026-12-08 vers 8 h UTC
-(base `20261207_0001`, #710) ; `main` en `11b5a1d4` (#711 à #733, aucune migration, non déployés).
+**Dernière mise à jour : 2026-12-13 — production en `e0e134b9` depuis le 2026-12-08 vers 8 h UTC
+(base `20261207_0001`, #710) ; `main` : code de `11b5a1d4` (#711 à #733, aucune migration, non déployés).
+Performance sur données réalistes : objectif non atteint dès 25 utilisateurs
+(`docs/readiness/2026-12-26/WAVE-2026-12-13-REC-EVIDENCE.md`).
 (Mentions antérieures : « 2026-12-07, production en `97606892` » ; « 2026-12-03,
 production en `bde342e2` » ; « 2026-12-02, production en `874e0575` » ; « 2026-11-23, production
 en `61b9740` » ; « 2026-11-11, production en
