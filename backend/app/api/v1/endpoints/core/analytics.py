@@ -1051,12 +1051,11 @@ def export_ministry_csv(
 
     # Stream the response
     output.seek(0)
-    # Add BOM for Excel UTF-8 compatibility
-    content = "\ufeff" + output.getvalue()
+    content = output.getvalue()
     date_str = datetime.now().strftime("%Y%m%d")
     filename = f"rapport_ministere_{date_str}.csv"
     return StreamingResponse(
-        iter([content.encode("utf-8-sig")]),
+        iter([content.encode("utf-8-sig")]),  # ajoute le BOM attendu par Excel
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',

@@ -376,9 +376,9 @@ def download_student_template(
     ])
 
     output.seek(0)
-    content = "\ufeff" + output.getvalue()
+    content = output.getvalue()
     return StreamingResponse(
-        iter([content.encode("utf-8-sig")]),
+        iter([content.encode("utf-8-sig")]),  # ajoute le BOM attendu par Excel
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": 'attachment; filename="modele_import_eleves.csv"',
@@ -578,9 +578,9 @@ def download_parent_template(
     ])
 
     output.seek(0)
-    content = "\ufeff" + output.getvalue()
+    content = output.getvalue()
     return StreamingResponse(
-        iter([content.encode("utf-8-sig")]),
+        iter([content.encode("utf-8-sig")]),  # ajoute le BOM attendu par Excel
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": 'attachment; filename="modele_import_parents.csv"',
@@ -752,9 +752,9 @@ def download_teacher_template(
     ])
 
     output.seek(0)
-    content = "\ufeff" + output.getvalue()
+    content = output.getvalue()
     return StreamingResponse(
-        iter([content.encode("utf-8-sig")]),
+        iter([content.encode("utf-8-sig")]),  # ajoute le BOM attendu par Excel
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": 'attachment; filename="modele_import_enseignants.csv"',
