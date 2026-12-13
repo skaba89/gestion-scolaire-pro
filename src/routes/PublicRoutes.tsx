@@ -44,6 +44,8 @@ export const PublicRoutes = () => {
             {/* Legacy index (kept for compatibility) */}
             <Route path="/app" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
+            {/* Sans cette route, « login » est pris pour l'identifiant d'une école. */}
+            <Route path="/login" element={<Navigate to="/auth" replace />} />
             <Route path="/change-password" element={
                 <ProtectedRoute>
                     <ChangePassword />

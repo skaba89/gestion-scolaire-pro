@@ -104,7 +104,7 @@ export const ClassroomGrid = ({
                                     <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                                         <Users className="w-4 h-4 text-primary" />
                                         <span>
-                                            {classroom.enrollment_count} / {classroom.capacity || '-'} {classroom.enrollment_count && classroom.enrollment_count > 1 ? studentsLabel : studentLabel}
+                                            {classroom.enrollment_count ?? "—"} / {classroom.capacity || '-'} {classroom.enrollment_count && classroom.enrollment_count > 1 ? studentsLabel : studentLabel}
                                         </span>
                                     </div>
                                     <span className={`text-xs font-bold ${occupancyRate > 90 ? 'text-destructive' : 'text-primary'}`}>

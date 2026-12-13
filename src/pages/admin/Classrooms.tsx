@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
 import { toast } from "sonner";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { School, Building2, LayoutGrid, List } from "lucide-react";
 
@@ -78,9 +79,15 @@ const Classrooms = () => {
   const pageSize = 10;
 
   // --- Data Fetching ---
-  const { data: classrooms = [], isLoading: classroomsLoading } = useQuery({
+  const { data: classroomRows = [], isLoading: classroomsLoading } = useQuery({
     ...classroomQueries.all(tenant?.id || ""),
     enabled: !!tenant?.id,
+  });
+
+  // La liste des classes ne contient pas l'effectif : il vient de son propre endpoint.
+  const { data: enrollmentCounts } = useQuery({
+    ...classroomQueries.enrollmentCounts(classroomRows.map((c) => c.id)),
+    enabled: classroomRows.length > 0,
   });
 
   const { data: levels = [] } = useQuery({
@@ -105,6 +112,18 @@ const Classrooms = () => {
 
   const { data: roomsCount = 0 } = useRoomsCount(tenant?.id);
   const { data: allRooms = [] } = useAllRooms(tenant?.id);
+  // L'API ne renvoie que des identifiants : les libellés viennent des référentiels déjà chargés.
+  const classrooms = useMemo(() => {
+    const named = (rows: { id: string; name: string }[], id?: string | null) => rows.find((row) => row.id === id);
+    return classroomRows.map((c) => ({
+      ...c,
+      level: c.level ?? named(levels, c.level_id),
+      campus: c.campus ?? named(campuses, c.campus_id),
+      room: c.room ?? named(allRooms, c.main_room_id),
+      academic_year_name: named(academicYears, c.academic_year_id)?.name,
+      enrollment_count: enrollmentCounts ? (enrollmentCounts[c.id] ?? 0) : undefined,
+    }));
+  }, [classroomRows, enrollmentCounts, levels, campuses, allRooms, academicYears]);
   const { data: initialDeptIds = [] } = useClassroomDepartments(editingClassroom?.id);
 
   // Mutations
@@ -262,7 +281,14 @@ const Classrooms = () => {
                   <p className="text-sm text-muted-foreground">
                     {t("classrooms.paginationInfo", { from: (currentPage - 1) * pageSize + 1, to: Math.min(currentPage * pageSize, filteredClassrooms.length), total: filteredClassrooms.length })}
                   </p>
-                  {/* ... pagination buttons (simplified here, but could be modularized too) ... */}
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setCurrentPage((p) => p - 1)}>
+                      {t("common.previous")}
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={currentPage >= totalPages} onClick={() => setCurrentPage((p) => p + 1)}>
+                      {t("common.next")}
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>

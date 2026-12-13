@@ -89,4 +89,13 @@ describe("parentsService", () => {
       expect(result.map((inv) => inv.id)).toEqual(["a", "c", "d"]);
     });
   });
+
+  it("demande les passages des enfants avec student_ids répété (sinon 403)", async () => {
+    mocks.get.mockResolvedValue({ data: [{ id: "c1" }] });
+
+    await expect(parentsService.getChildCheckInHistory(["s1", "s2"])).resolves.toEqual([{ id: "c1" }]);
+    const [url, { params }] = mocks.get.mock.calls[0];
+    expect(url).toBe("/school-life/check-ins/");
+    expect(String(params)).toBe("student_ids=s1&student_ids=s2");
+  });
 });

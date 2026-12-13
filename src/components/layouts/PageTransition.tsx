@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ReactNode, CSSProperties } from "react";
+import { ReactNode, CSSProperties, Suspense } from "react";
 
 interface PageTransitionProps {
   children: ReactNode;
@@ -30,6 +30,15 @@ const pageTransition = {
   ease: [0.22, 1, 0.36, 1], // Premium easing
 };
 
+// L'attente d'une page « lazy » doit rester À L'INTÉRIEUR de l'animation. Si elle remonte au
+// Suspense de App.tsx, React masque toute la mise en page pendant l'animation d'entrée, qui
+// ne reprend jamais : la page reste à opacity 0 (écran blanc à l'ouverture directe ou après F5).
+const PageFallback = () => (
+  <div className="flex items-center justify-center min-h-[50vh]" aria-busy="true">
+    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+  </div>
+);
+
 export const PageTransition = ({ children, className = "", style }: PageTransitionProps) => {
   return (
     <motion.div
@@ -41,7 +50,7 @@ export const PageTransition = ({ children, className = "", style }: PageTransiti
       className={className}
       style={style}
     >
-      {children}
+      <Suspense fallback={<PageFallback />}>{children}</Suspense>
     </motion.div>
   );
 };

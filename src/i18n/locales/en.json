@@ -3624,6 +3624,9 @@
       "overdue": "Overdue"
     },
     "childCard": {
+      "presentCount": "{{count}} present",
+      "absentCount": "{{count}} absent",
+      "lateCount": "{{count}} late",
       "primaryContact": "Primary contact",
       "details": "Details & grades",
       "reportCards": "Report cards",
