@@ -211,9 +211,10 @@ def list_users(
         "NOT EXISTS (SELECT 1 FROM user_roles ur_sa WHERE ur_sa.user_id = u.id AND ur_sa.role = 'SUPER_ADMIN')",
     ]
     params: dict = {"tenant_id": tenant_id}
-    from app.core.cycle_scope import family_account_scope_sql, is_cycle_restricted
+    from app.core.cycle_scope import family_account_scope_sql, is_cycle_restricted, is_scoped_department_head
     from app.core.teacher_scope import is_scoped_teacher
-    if is_cycle_restricted(current_user):
+    family_scoped = is_scoped_teacher(current_user) or is_scoped_department_head(current_user)
+    if is_cycle_restricted(current_user) and not family_scoped:
         # Périmètre par cycle : un compte restreint ne liste que les comptes du personnel (au moins un
         # rôle autre qu'élève, parent ou ancien) — jamais les familles, qui relèvent d'autres cycles.
         where_clauses.append(
@@ -222,8 +223,8 @@ def list_users(
         )
 
     scope_binds: list = []
-    if is_scoped_teacher(current_user):
-        # Enseignant : le personnel, plus les élèves de ses classes et leurs parents.
+    if family_scoped:
+        # Enseignant, chef de département : le personnel, plus les élèves de ses classes et leurs parents.
         scope_sql, scope_binds = family_account_scope_sql(db, tenant_id, current_user, "u")
         where_clauses.append(scope_sql)
 
@@ -520,11 +521,11 @@ def list_pending_users(
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
 
     # Students whose email doesn't match any user in the same tenant
-    from app.core.cycle_scope import family_account_scope_sql, student_scope_and
+    from app.core.cycle_scope import family_account_scope_sql, is_scoped_department_head, student_scope_and
     from app.core.teacher_scope import is_scoped_teacher
     student_sql, student_binds = student_scope_and(db, tenant_id, current_user, "s.id", tag="pnd")
     parent_sql, parent_binds = "", []
-    if is_scoped_teacher(current_user):
+    if is_scoped_teacher(current_user) or is_scoped_department_head(current_user):
         parent_sql, parent_binds = family_account_scope_sql(db, tenant_id, current_user, "u")
         parent_sql = f" AND {parent_sql}"
     students_sql = text(f"""
@@ -622,9 +623,9 @@ def get_user(
             GROUP BY u.id, u.email, u.first_name, u.last_name, u.is_active, u.avatar_url, u.created_at
         """
     scope_binds: list = []
-    from app.core.cycle_scope import family_account_scope_sql
+    from app.core.cycle_scope import family_account_scope_sql, is_scoped_department_head
     from app.core.teacher_scope import is_scoped_teacher
-    if is_scoped_teacher(current_user) and str(user_id) != str(current_user.get("id")):
+    if (is_scoped_teacher(current_user) or is_scoped_department_head(current_user)) and str(user_id) != str(current_user.get("id")):
         # Même règle que la liste ; hors de ses classes, réponse identique à un compte inexistant.
         scope_sql, scope_binds = family_account_scope_sql(db, tenant_id, current_user, "u")
         sql_raw = sql_raw.replace("u.tenant_id = :tenant_id\n            GROUP BY",

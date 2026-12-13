@@ -8,7 +8,7 @@ from pydantic import BaseModel
 import datetime
 import html as _html
 
-from app.core.cycle_scope import is_cycle_restricted, scoped_class_ids
+from app.core.cycle_scope import has_cycle_assignment, scoped_class_ids
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.core.tenant_resolution import resolve_current_tenant_id
@@ -92,7 +92,7 @@ def _get_department_classroom_ids(db: Session, department_id: str, tenant_id: st
         WHERE department_id = :dept_id AND tenant_id = :tenant_id
     """), {"dept_id": department_id, "tenant_id": tenant_id}).fetchall()
     class_ids = [str(r.class_id) for r in rows]
-    if is_cycle_restricted(user):
+    if has_cycle_assignment(user):
         allowed = {str(c) for c in scoped_class_ids(db, tenant_id, user)}
         class_ids = [c for c in class_ids if c in allowed]
     return class_ids
@@ -115,7 +115,7 @@ def _department_class_names(db: Session, class_ids: list) -> set:
 def _require_alert_classes_in_scope(db: Session, dept_id: str, tenant_id: str, user: dict, names) -> None:
     """Q-P2 : un compte restreint n'envoie ni n'enregistre d'alerte citant une classe hors de son
     périmètre (les alertes ne portent que le nom de la classe)."""
-    if not is_cycle_restricted(user):
+    if not has_cycle_assignment(user):
         return
     allowed = _department_class_names(db, _get_department_classroom_ids(db, dept_id, tenant_id, user))
     if any(name not in allowed for name in names):
@@ -138,7 +138,7 @@ def _validate_exam_fks(db: Session, *, tenant_id: str, department_id: str, user:
     """
     if class_id and class_id not in _get_department_classroom_ids(db, department_id, tenant_id, user):
         raise HTTPException(status_code=404, detail="Classe introuvable dans ce département")
-    if not class_id and is_cycle_restricted(user):
+    if not class_id and has_cycle_assignment(user):
         # Q-P1 : un examen sans classe engage tout le département, donc d'autres cycles.
         raise HTTPException(status_code=403, detail=(
             "Un examen sans classe concerne tout le département : choisissez une classe de votre périmètre."))
@@ -158,7 +158,7 @@ def _require_exam_writable(db: Session, exam_id: str, dept_id: str, tenant_id: s
     """Compte restreint : l'examen existant doit porter sur une classe de son périmètre (404
     identique à un examen inexistant) ; un examen sans classe (tout le département) n'est
     modifiable que par un compte non restreint (Q-P1)."""
-    if not is_cycle_restricted(user):
+    if not has_cycle_assignment(user):
         return
     row = db.execute(text(
         "SELECT class_id FROM exams WHERE id = :id AND tenant_id = :tid AND department_id = :dept"
@@ -1248,7 +1248,7 @@ def list_department_alerts(
         LIMIT :limit
     """), {"tid": tenant_id, "dept_id": dept["id"], "limit": limit}).fetchall()
 
-    if is_cycle_restricted(current_user):
+    if has_cycle_assignment(current_user):
         # Q-P2 : une alerte n'est visible que si TOUTES ses classes sont dans le périmètre.
         allowed = _department_class_names(db, _get_department_classroom_ids(db, dept["id"], tenant_id, current_user))
         rows = [r for r in rows

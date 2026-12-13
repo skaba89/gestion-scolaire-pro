@@ -8,6 +8,9 @@ Modèle validé le 2026-11-16 (opt-in) :
 - TEACHER garde sa règle « ses classes » (``teacher_scope``) et ne reçoit pas
   d'affectation de cycle ; depuis le 2026-12-13 cette règle vaut aussi pour la
   lecture : ``scoped_class_ids`` renvoie ses classes (voir ``is_student_scope_restricted``) ;
+- DEPARTMENT_HEAD sans rôle de gestion plus large est limité aux classes de son
+  département (décision du 2026-12-13), plus celles qu'il enseigne ; ses cycles
+  éventuels s'appliquent en plus (voir ``is_scoped_department_head``) ;
 - un élève dont la classe n'a pas de niveau, ou dont le niveau n'a pas de
   cycle, n'est visible que des comptes non restreints.
 
@@ -25,7 +28,7 @@ from functools import lru_cache
 from typing import Iterable, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, bindparam, column, exists, false, func, not_, or_, select, table
+from sqlalchemy import and_, bindparam, column, exists, false, func, not_, or_, select, table, text
 from sqlalchemy.orm import Session, aliased
 
 from app.core.teacher_scope import is_scoped_teacher, teacher_class_ids
@@ -119,7 +122,7 @@ def allowed_class_ids(db: Session, tenant_id, cycles) -> list:
 
 
 class _TaughtClasses(list):
-    """Classes d'un enseignant. ``guardian_id`` : son compte s'il est AUSSI parent ; les briques
+    """Classes d'un enseignant ou d'un chef de département. ``guardian_id`` : son compte s'il est AUSSI parent ; les briques
     « élève » ajoutent alors ses propres enfants, jamais le reste de leur classe."""
 
     guardian_id = None
@@ -181,9 +184,49 @@ def _cycles_of(user: dict):
     return user["_cycle_ids"]
 
 
-def is_cycle_restricted(user: dict) -> bool:
-    """Le compte est-il limité à des cycles ? (échec fermé si la clé est absente)"""
+def has_cycle_assignment(user: dict) -> bool:
+    """Des cycles sont-ils attribués au compte ? (échec fermé si la clé est absente)"""
     return _cycles_of(user) is not None
+
+
+# Rôles plus larges : le chef de département qui en porte un n'est pas limité à son département.
+_WIDER_THAN_DEPARTMENT = frozenset({
+    "SUPER_ADMIN", "TENANT_ADMIN", "DIRECTOR", "SECRETARY", "STAFF", "ACCOUNTANT",
+})
+
+
+def is_scoped_department_head(user: dict) -> bool:
+    """Chef de département sans rôle de gestion plus large : limité à son département."""
+    roles = set(user.get("roles") or [])
+    return "DEPARTMENT_HEAD" in roles and not (roles & _WIDER_THAN_DEPARTMENT)
+
+
+def department_class_ids(db: Session, *, tenant_id, user_id) -> list:
+    """Classes des départements dirigés par le compte ; à défaut, de ceux dont il est membre
+    (même ordre que le portail de département). Aucun département : aucune classe."""
+    from app.models.associations import classroom_departments
+    from app.models.base import GUID
+    from app.models.department import Department
+
+    departments = [row[0] for row in db.execute(select(Department.id).where(
+        Department.tenant_id == tenant_id, Department.head_id == user_id))]
+    if not departments:
+        departments = [row[0] for row in db.execute(text(
+            "SELECT department_id FROM department_members WHERE tenant_id = :tid AND user_id = :uid"
+        ).bindparams(bindparam("tid", type_=GUID()), bindparam("uid", type_=GUID())).columns(
+            department_id=GUID()), {"tid": tenant_id, "uid": user_id})]
+    if not departments:
+        return []
+    return [row[0] for row in db.execute(select(classroom_departments.c.class_id).where(
+        classroom_departments.c.tenant_id == tenant_id,
+        classroom_departments.c.department_id.in_(departments)).distinct())]
+
+
+def is_cycle_restricted(user: dict) -> bool:
+    """Le compte du personnel est-il limité à une partie des classes : celles de ses cycles, ou
+    celles de son département ? Règle commune aux lectures ET aux écritures. Pour les seuls
+    cycles attribués, utiliser ``has_cycle_assignment``."""
+    return has_cycle_assignment(user) or is_scoped_department_head(user)
 
 
 def is_student_scope_restricted(user: dict) -> bool:
@@ -198,14 +241,20 @@ def scoped_class_ids(db: Session, tenant_id, user: dict) -> Optional[list]:
     """``None`` = compte non restreint (aucun filtre) ; sinon la liste, éventuellement
     vide, des classes du périmètre, à passer aux paramètres ``scope_class_ids`` du
     CRUD ou aux briques ``*_scope_clause``. Un enseignant est limité aux classes qu'il
-    enseigne ; s'il porte aussi une affectation de cycle résiduelle, les deux s'appliquent."""
+    enseigne, un chef de département à celles de son département ; s'il porte aussi une affectation de cycle résiduelle, les deux s'appliquent."""
     cycles = _cycles_of(user)
     teacher = is_scoped_teacher(user)
-    if cycles is None and not teacher:
+    head = is_scoped_department_head(user)
+    if cycles is None and not teacher and not head:
         return None
-    if not teacher:
+    if not teacher and not head:
         return allowed_class_ids(db, tenant_id, cycles)
-    taught = _TaughtClasses(teacher_class_ids(db, tenant_id=tenant_id, user_id=user["id"]))
+    own: set = set()
+    if head:
+        own.update(department_class_ids(db, tenant_id=tenant_id, user_id=user["id"]))
+    if "TEACHER" in set(user.get("roles") or []):
+        own.update(teacher_class_ids(db, tenant_id=tenant_id, user_id=user["id"]))
+    taught = _TaughtClasses(own)
     if cycles is not None:
         in_cycles = set(allowed_class_ids(db, tenant_id, cycles))
         taught = _TaughtClasses(class_id for class_id in taught if class_id in in_cycles)
@@ -567,11 +616,20 @@ def class_scope_and(db: Session, tenant_id, user: dict, column_sql: str, *, tag:
     return f" AND {sql}", binds
 
 
-def level_scope_and(user: dict, column_sql: str, *, tenant_id, tag: str = "lvl"):
+def level_scope_and(db: Session, user: dict, column_sql: str, *, tenant_id, tag: str = "lvl"):
     """``(" AND <colonne> IN (niveaux des cycles du compte)", binds)`` pour un compte restreint,
     ``("", [])`` sinon (lot B2e-3 : données rattachées à un niveau sans élève ni classe, comme
     une candidature). Une ligne sans niveau, ou dont le niveau n'a pas de cycle, est exclue.
     ``column_sql`` et ``tag`` sont des littéraux du code appelant ; paramètres liés uniquement."""
+    if is_scoped_department_head(user):
+        # Chef de département : les niveaux de ses classes (déjà limitées à ses cycles éventuels).
+        from app.models.base import GUID
+
+        class_sql, class_binds = class_scope_sql(
+            f"{tag}_c.id", scoped_class_ids(db, tenant_id, user), tag=f"{tag}_k")
+        return (f" AND {column_sql} IN (SELECT {tag}_c.level_id FROM classes {tag}_c "
+                f"WHERE {tag}_c.tenant_id = :{tag}_tid AND {class_sql})"), [
+            bindparam(f"{tag}_tid", tenant_id, type_=GUID()), *class_binds]
     cycles = _cycles_of(user)
     if cycles is None:
         return "", []
