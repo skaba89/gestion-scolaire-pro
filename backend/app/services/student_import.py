@@ -145,7 +145,9 @@ def generate_registration(existing: set) -> str:
 def parse_csv_bytes(content: bytes) -> tuple[list[str], list[dict]]:
     """Auto-detect delimiter (;  or ,) and return (headers, rows)."""
     try:
-        decoded = content.decode("utf-8-sig")
+        # Un second BOM peut suivre : les modèles téléchargés avant CSV-BOM-01 en portent deux, et
+        # il resterait collé au premier en-tête.
+        decoded = content.decode("utf-8-sig").lstrip("\ufeff")
     except UnicodeDecodeError:
         # Fallback: try latin-1 (common for Excel exports from Windows)
         try:
