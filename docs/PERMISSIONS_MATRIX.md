@@ -1610,3 +1610,19 @@ dans `app/core/cycle_scope.py` (`is_scoped_department_head`, `department_class_i
   personnel, comptabilité).
 
 Preuve : `backend/tests/test_department_head_reads_only_own_department.py`.
+
+## Relier un parent et lire les annonces (2026-12-14)
+
+- **`parents:link`** (nouvelle) : TENANT_ADMIN, DIRECTOR, SECRETARY. Elle protège
+  `POST /parents/link/` et `POST /student-parents/`, auparavant sous
+  `settings:write` : le secrétariat voyait le bouton « Ajouter parent » et
+  recevait un refus. Le compte relié doit déjà être un parent de
+  l'établissement. Créer une fiche parent et retirer un lien restent sous
+  `settings:write`. Côté interface : `parents:link` et `parents:manage`.
+- **`GET /communication/announcements/`** : toujours sans permission, mais une
+  annonce n'est renvoyée qu'à ses destinataires, à son auteur et aux rôles qui
+  gèrent les annonces (`communications:write`). Tous les rôles cochés, ou aucun :
+  tout le monde. Le chef de département reçoit celles du personnel et des
+  enseignants.
+
+Tests : `backend/tests/test_announcements_audience.py`.

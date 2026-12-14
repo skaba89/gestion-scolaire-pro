@@ -7,9 +7,8 @@ ownership check either. Any authenticated user of any role (STUDENT,
 PARENT, ALUMNI included) could broadcast a school-wide announcement or
 delete any existing one.
 
-GET /announcements/ is deliberately left ungated in the fix (and untested
-here for 403): reading announcements is meant to be broad — that's the
-point of the feature. Only the write actions (create/delete) needed a gate.
+GET /announcements/ needs no permission but only returns what is addressed to
+the reader (2026-12-14): see test_announcements_audience.py.
 """
 import uuid
 

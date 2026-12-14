@@ -53,14 +53,15 @@ const ChildDetail = () => {
   const { getTenantUrl } = useTenantUrl();
 
   // Verify parent has access to this student
-  const { data: relation } = useQuery({
+  const { data: relation, isLoading: isLoadingRelation } = useQuery({
     queryKey: ["parent-student-relation", tenant?.id, user?.id, studentId],
     queryFn: async () => {
       if (!user?.id || !studentId) return null;
       const { data } = await apiClient.get('/parents/children/', {
         params: { parent_id: user.id, student_id: studentId },
       });
-      return Array.isArray(data) ? data[0] ?? null : data;
+      // L'API renvoie tous les enfants du parent : ne garder que celui de l'adresse.
+      return (Array.isArray(data) ? data : []).find((link) => String(link.student_id) === studentId) ?? null;
     },
     enabled: !!user?.id && !!studentId,
   });
@@ -162,6 +163,14 @@ const ChildDetail = () => {
     if (avg >= 8) return "text-warning";
     return "text-destructive";
   };
+
+  if (isLoadingRelation) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   if (!relation) {
     return (

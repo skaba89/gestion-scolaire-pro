@@ -17,7 +17,7 @@ export const RecentAnnouncements = () => {
         queryFn: async () => {
             if (!tenant?.id) return [];
             const response = await apiClient.get("/communication/announcements/", {
-                params: { limit: 3 }
+                params: { page_size: 3 }
             });
             return response.data || [];
         },

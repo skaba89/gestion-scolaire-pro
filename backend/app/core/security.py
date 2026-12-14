@@ -728,7 +728,7 @@ ROLE_PERMISSIONS: dict = {
         "clubs:read", "clubs:write",
         "surveys:read", "surveys:write",
         "incidents:read", "incidents:write",
-        "parents:read", "parents:write",
+        "parents:read", "parents:write", "parents:link",
         "admissions:read", "admissions:write",
         "enrollments:read", "enrollments:write",
         "certificates:read", "certificates:write",
@@ -831,7 +831,7 @@ ROLE_PERMISSIONS: dict = {
         # students via LinkParentDialog/StudentForm (same students:write
         # gated UI) but GET /parents/ had no permission check at all — see
         # the fix in operational/parents.py::list_parents.
-        "parents:read",
+        "parents:read", "parents:link",
     ],
     "DEPARTMENT_HEAD": [
         "users:read",
@@ -987,6 +987,9 @@ ROLE_PERMISSIONS: dict = {
                   "school_life:read", "school_life:write",
                   "communications:read", "communications:write",  # same fix as STAFF above
                   "parents:read",  # same fix as STAFF above
+                  # Relier un parent existant à un élève (2026-12-14). Ni création de
+                  # fiche parent, ni retrait d'un lien : settings:write.
+                  "parents:link",
                   "departments:read",  # same student-form fix as STAFF above
                   # Permissions audit (2026-09): frontend grants SECRETARY
                   # "schedule:read" for /admin/schedule and "dashboard:admin"

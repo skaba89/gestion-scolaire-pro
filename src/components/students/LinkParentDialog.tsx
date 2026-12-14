@@ -36,6 +36,7 @@ import { Plus, Check, UserPlus, Search, User } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Trans, useTranslation } from "react-i18next";
+import { usePermissions } from "@/hooks/usePermissions";
 
 interface LinkParentDialogProps {
   studentId: string;
@@ -45,6 +46,7 @@ interface LinkParentDialogProps {
 
 export function LinkParentDialog({ studentId, tenantId, onSuccess }: LinkParentDialogProps) {
   const { t } = useTranslation();
+  const { can } = usePermissions();
   const [open, setOpen] = useState(false);
   const [selectedParentId, setSelectedParentId] = useState<string>("");
   const [relationship, setRelationship] = useState("parent");
@@ -310,6 +312,7 @@ export function LinkParentDialog({ studentId, tenantId, onSuccess }: LinkParentD
                   </div>
                 )}
 
+                {can("parents:manage") && <>
                 <div className="relative py-2">
                   <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
                   <div className="relative flex justify-center text-xs uppercase"><span className="bg-background px-2 text-muted-foreground">{t("studentsAdmin.ou")}</span></div>
@@ -318,6 +321,7 @@ export function LinkParentDialog({ studentId, tenantId, onSuccess }: LinkParentD
                 <Button type="button" variant="outline" className="w-full" onClick={() => setShowNewParentForm(true)}>
                   <UserPlus className="w-4 h-4 mr-2" /> {t("studentsAdmin.createNewRecord")}
                 </Button>
+                </>}
               </div>
             ) : (
               <div className="space-y-3 bg-muted/20 p-4 rounded-lg border">
