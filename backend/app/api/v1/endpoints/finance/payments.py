@@ -43,7 +43,7 @@ from app.schemas.payment import (
     Payment, PaymentCreate, PaymentUpdate, PaymentList,
     Invoice, InvoiceCreate, InvoiceUpdate, InvoiceList
 )
-from app.models.payment import PaymentStatus, InvoiceStatus
+from app.models.payment import PaymentMethod, PaymentStatus, InvoiceStatus
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -93,6 +93,14 @@ def _next_payment_reference(db: Session, tenant_id: str, *, prefix: str = "REC")
 
 # ─── Schemas inline ───────────────────────────────────────────────────────────
 
+_METHOD_LABELS = {"CASH": "Espèces", "BANK_TRANSFER": "Virement", "MOBILE_MONEY": "Mobile Money",
+                  "CARD": "Carte", "CHECK": "Chèque"}
+
+
+def _method_value(method: Optional[str]) -> str:
+    return (method or "CASH").upper().replace(" ", "_")
+
+
 class RegisterPaymentRequest(BaseModel):
     invoice_id: str
     amount: float = Field(..., gt=0, le=10_000_000)
@@ -103,6 +111,15 @@ class RegisterPaymentRequest(BaseModel):
     # veille). Absente : aujourd'hui. Avant, la date saisie dans l'écran
     # n'était jamais transmise : tout paiement était daté du jour de saisie.
     payment_date: Optional[date] = None
+
+    @field_validator("method")
+    @classmethod
+    def _known_method(cls, value: str) -> str:
+        """Une valeur inconnue de l'énumération PostgreSQL faisait une erreur 500. La saisie est rendue
+        telle quelle : elle entre dans l'empreinte d'idempotence, qui doit rester comparable."""
+        if _method_value(value) not in PaymentMethod.__members__:
+            raise ValueError("Mode de paiement inconnu")
+        return value
 
     @field_validator("payment_date")
     @classmethod
@@ -435,7 +452,7 @@ def get_payment_receipt(
         amount=float(row["amount"] or 0),
         currency=row["currency"] or "GNF",
         payment_date=row["payment_date"].isoformat() if row["payment_date"] else "",
-        method=row["payment_method"] or "",
+        method=_METHOD_LABELS.get(row["payment_method"], row["payment_method"] or ""),
         status_label=row["status"] or "",
         reversed_notes=row["notes"] or "",
     )
@@ -527,8 +544,6 @@ def register_payment(
 
     # Insert payment — colonnes alignées sur le modèle Payment
     # (pas de received_by dans le schéma ; l'auteur est tracé via l'audit log).
-    # payment_method est un Enum PostgreSQL: CASH, BANK_TRANSFER, MOBILE_MONEY...
-    method_value = (body.method or "CASH").upper().replace(" ", "_")
     try:
         payment_id = db.execute(text("""
             INSERT INTO payments (id, tenant_id, student_id, invoice_id, amount, payment_method,
@@ -540,7 +555,7 @@ def register_payment(
             "id": str(_uuid.uuid4()),
             "tenant_id": tenant_id, "student_id": str(updated["student_id"]),
             "invoice_id": body.invoice_id,
-            "amount": body.amount, "method": method_value,
+            "amount": body.amount, "method": _method_value(body.method),
             "reference": reference, "notes": body.notes, "payment_date": body.payment_date,
         }).scalar()
     except IntegrityError:

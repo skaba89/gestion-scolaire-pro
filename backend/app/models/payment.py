@@ -19,6 +19,7 @@ class PaymentMethod(str, enum.Enum):
     BANK_TRANSFER = "BANK_TRANSFER"
     MOBILE_MONEY = "MOBILE_MONEY"
     CARD = "CARD"
+    CHECK = "CHECK"  # chèque
 
 
 class Payment(Base, UUIDMixin, TimestampMixin, TenantMixin):

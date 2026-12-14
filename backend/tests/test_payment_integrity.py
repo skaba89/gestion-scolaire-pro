@@ -296,3 +296,34 @@ class TestRejectedRegistrationsLeaveTheInvoiceUntouched:
         resp = client.post(REGISTER_URL, json={"invoice_id": foreign_invoice, "amount": 10000.0, "method": "CASH", "reference": _ref()}, headers=headers)
         assert resp.status_code == 404, resp.text
         assert float(_invoice(foreign_invoice).paid_amount) == 0.0
+
+
+class TestPaymentMethod:
+    @pytest.mark.parametrize("method, stored", [("check", "CHECK"), ("cash", "CASH"), ("bank_transfer", "BANK_TRANSFER"),
+                                                ("mobile_money", "MOBILE_MONEY"), ("", "CASH")])
+    def test_every_method_offered_by_the_screen_is_recorded(self, method, stored):
+        """Les valeurs exactes envoyées par PaymentDialog : « check » faisait une erreur 500."""
+        _, invoice_id, headers = _setup()
+        r = client.post(REGISTER_URL, json={"invoice_id": invoice_id, "amount": 40000, "method": method,
+                                            "reference": _ref()}, headers=headers)
+        assert r.status_code == 201, r.text
+        assert [p.payment_method.value for p in _payments(invoice_id)] == [stored]
+        assert float(_invoice(invoice_id).paid_amount) == 40000
+
+    def test_unknown_method_is_refused_without_touching_the_invoice(self):
+        _, invoice_id, headers = _setup()
+        r = client.post(REGISTER_URL, json={"invoice_id": invoice_id, "amount": 40000, "method": "troc"}, headers=headers)
+        assert r.status_code == 422
+        assert _payments(invoice_id) == [] and float(_invoice(invoice_id).paid_amount) == 0
+
+    def test_a_cheque_can_be_listed_exported_receipted_and_reversed(self):
+        _, invoice_id, headers = _setup()
+        payment_id = client.post(REGISTER_URL, json={"invoice_id": invoice_id, "amount": 40000, "method": "check"},
+                                 headers=headers).json()["id"]
+        listed = client.get("/api/v1/payments/payments/", headers=headers).json()
+        assert [p["payment_method"] for p in listed.get("items", listed)] == ["CHECK"]
+        receipt = client.get(f"/api/v1/payments/{payment_id}/receipt/", headers=headers)
+        assert receipt.status_code == 200, receipt.text
+        assert client.post(REVERSE_URL.format(payment_id=payment_id), json={"reason": "Chèque sans provision"},
+                           headers=headers).status_code == 200
+        assert float(_invoice(invoice_id).paid_amount) == 0
