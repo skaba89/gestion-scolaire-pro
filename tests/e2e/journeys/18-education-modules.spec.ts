@@ -17,7 +17,7 @@ test.describe('Modules pédagogiques — bureau et mobile', () => {
       const base = `/${credentials().witness.slug}/admin`;
       try {
         await page.goto(`${base}/settings`);
-        await page.getByRole('tab', { name: 'Modules pédagogiques' }).click();
+        await page.getByRole('link', { name: 'Modules pédagogiques', exact: true }).click();
         const library = page.getByRole('switch', { name: 'Bibliothèque', exact: true });
         await expect(library).toBeChecked();
         await expect(page.getByRole('switch', { name: 'Finances', exact: true })).toBeDisabled();

@@ -23,7 +23,7 @@ test.describe('Cycles pédagogiques — établissement mixte et mobile', () => {
 
     try {
       await page.goto(`${base}/settings`);
-      await page.getByRole('tab', { name: 'Cycles pédagogiques' }).click();
+      await page.getByRole('link', { name: 'Cycles pédagogiques', exact: true }).click();
       await page.getByLabel('Code').fill(code);
       await page.getByLabel('Nom').fill(name);
       const created = page.waitForResponse(response => response.url().endsWith('/education/cycles/') && response.request().method() === 'POST');
@@ -56,7 +56,7 @@ test.describe('Cycles pédagogiques — établissement mixte et mobile', () => {
       await page.goto(`${base}/academic-rules`);
       await expect(page.locator(`[id="cycle-${cycle!.id}-passing"]`)).toHaveValue('12');
       await page.goto(`${base}/settings`);
-      await page.getByRole('tab', { name: 'Cycles pédagogiques' }).click();
+      await page.getByRole('link', { name: 'Cycles pédagogiques', exact: true }).click();
 
       const card = page.getByRole('heading', { name }).locator('xpath=ancestor::div[contains(@class, "rounded-xl")][1]');
       await card.getByLabel(levels[0].name, { exact: true }).click();
@@ -75,7 +75,7 @@ test.describe('Cycles pédagogiques — établissement mixte et mobile', () => {
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.getByRole('tab', { name: 'Cycles pédagogiques' }).click();
+      // Le réglage ouvert est dans l'adresse : il reste affiché au rechargement.
       await expect(page.getByRole('heading', { name })).toBeVisible();
       await expect(card.getByText('Archivé', { exact: true })).toBeVisible();
     } finally {

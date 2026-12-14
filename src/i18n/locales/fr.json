@@ -5691,5 +5691,106 @@
             "pay": "Payer",
             "seeAll": "Tout voir"
         }
+    },
+    "settingsHub": {
+        "search": "Chercher un réglage",
+        "noResult": "Aucun réglage ne correspond à « {{query}} ».",
+        "showAll": "Voir tous les réglages",
+        "setupTitle": "Par où commencer ?",
+        "setupHint": "Pour un nouvel établissement, suivez cet ordre.",
+        "groups": {
+            "school": "Établissement",
+            "teaching": "Pédagogie",
+            "finance": "Finances et documents",
+            "communication": "Communication",
+            "access": "Personnes et accès",
+            "system": "Système"
+        },
+        "sections": {
+            "establishment": {
+                "label": "Identité",
+                "hint": "Nom, type, adresse, contacts"
+            },
+            "branding": {
+                "label": "Personnalisation",
+                "hint": "Logo et couleurs"
+            },
+            "language": {
+                "label": "Langue",
+                "hint": "Langue de l'établissement"
+            },
+            "menu": {
+                "label": "Menu",
+                "hint": "Rubriques affichées et leurs noms"
+            },
+            "modules": {
+                "label": "Modules pédagogiques",
+                "hint": "Fonctions activées"
+            },
+            "cycles": {
+                "label": "Cycles pédagogiques",
+                "hint": "Niveaux et personnel par cycle"
+            },
+            "grading": {
+                "label": "Notation",
+                "hint": "Barème, note de passage, rattrapage"
+            },
+            "schedule": {
+                "label": "Emploi du temps",
+                "hint": "Jours de cours, horaires, pauses"
+            },
+            "attendance": {
+                "label": "Présences",
+                "hint": "Pointage, retards, seuil d'alerte"
+            },
+            "finance": {
+                "label": "Finances",
+                "hint": "Devise, factures, relances, pénalités"
+            },
+            "matricule": {
+                "label": "Matricules",
+                "hint": "Format des numéros d'étudiants"
+            },
+            "signatures": {
+                "label": "Signatures",
+                "hint": "Direction et secrétariat général"
+            },
+            "notifications": {
+                "label": "Notifications",
+                "hint": "Alertes automatiques, SMS"
+            },
+            "push": {
+                "label": "Notifications push",
+                "hint": "Alertes sur cet appareil"
+            },
+            "users": {
+                "label": "Utilisateurs",
+                "hint": "Comptes et invitations"
+            },
+            "roles": {
+                "label": "Rôles",
+                "hint": "Droits de chaque utilisateur"
+            },
+            "security": {
+                "label": "Sécurité",
+                "hint": "E-mail vérifié, double authentification"
+            },
+            "privacy": {
+                "label": "Confidentialité et données",
+                "hint": "Export, conformité, suppression"
+            },
+            "system": {
+                "label": "Système",
+                "hint": "Pays, horaires, fonctionnalités, IA"
+            },
+            "accessibility": {
+                "label": "Accessibilité",
+                "hint": "Contraste, taille du texte, animations"
+            },
+            "governance": {
+                "label": "Gouvernance",
+                "hint": "Périodes, arrondis, double validation"
+            }
+        }
     }
 }
