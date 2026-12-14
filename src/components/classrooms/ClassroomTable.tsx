@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Edit, Trash2, Users } from "lucide-react";
 import {
     Table,
@@ -25,6 +26,7 @@ export const ClassroomTable = ({
     onDelete,
     onDetail,
 }: ClassroomTableProps) => {
+    const { t } = useTranslation();
     return (
         <Card className="border-none shadow-sm overflow-hidden rounded-2xl">
             <CardContent className="p-0">
@@ -56,17 +58,17 @@ export const ClassroomTable = ({
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             <Users className="w-4 h-4 text-primary" />
-                                            <span>{classroom.enrollment_count || 0}</span>
+                                            <span>{classroom.enrollment_count ?? "—"}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell>{classroom.capacity ?? '-'}</TableCell>
                                     <TableCell>{classroom.campus?.name || '-'}</TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full" onClick={() => onEdit(classroom)}>
+                                            <Button aria-label={t("common.edit")} variant="ghost" size="icon" className="h-8 w-8 rounded-full" onClick={() => onEdit(classroom)}>
                                                 <Edit className="w-4 h-4 text-muted-foreground" />
                                             </Button>
-                                            <Button
+                                            <Button aria-label={t("common.delete")}
                                                 variant="ghost"
                                                 size="icon"
                                                 className="h-8 w-8 rounded-full text-destructive hover:text-destructive hover:bg-destructive/10"

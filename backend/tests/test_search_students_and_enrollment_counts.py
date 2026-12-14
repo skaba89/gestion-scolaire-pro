@@ -94,7 +94,7 @@ def school():
 # ── Recherche d'élèves ─────────────────────────────────────────────────────────
 
 @needs_postgres
-@pytest.mark.parametrize("role", ["TENANT_ADMIN", "SECRETARY", "TEACHER"])
+@pytest.mark.parametrize("role", ["TENANT_ADMIN", "SECRETARY"])
 def test_staff_finds_students_by_name_and_registration_number(school, role):
     tenant, marker = school["tenant"], school["marker"]
     for query in (f"Mariama{marker}", f"MAT-{marker}-0"):

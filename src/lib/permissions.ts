@@ -97,6 +97,10 @@ export type Permission =
   // Vie scolaire (miroir de backend ROLE_PERMISSIONS)
   | "school_life:read"
 
+  // Parents (miroir du backend : relier = parents:link, créer ou retirer = settings:write)
+  | "parents:link"
+  | "parents:manage"
+
   // Ressources humaines (miroir de backend ROLE_PERMISSIONS, LOT-03)
   | "hr_directory:read"
   | "hr_directory:write"
@@ -144,6 +148,7 @@ export type Permission =
 // Permission matrix by role
 export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   SUPER_ADMIN: [
+    "parents:link", "parents:manage",
     "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write", "hr_contracts:read", "hr_contracts:write", "hr_payroll:read", "hr_payroll:write",
     // Super admin has all permissions
     "users:read", "users:create", "users:update", "users:delete", "users:assign_roles",
@@ -171,6 +176,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
 
   TENANT_ADMIN: [
+    "parents:link", "parents:manage",
     "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write", "hr_contracts:read", "hr_contracts:write", "hr_payroll:read", "hr_payroll:write",
     "users:read", "users:create", "users:update", "users:delete", "users:assign_roles",
     "students:read", "students:create", "students:update", "students:delete", "students:import", "students:export", "students:view_details",
@@ -197,6 +203,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
 
   DIRECTOR: [
+    "parents:link", "parents:manage",
     "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write", "hr_contracts:read", "hr_contracts:write", "hr_payroll:read",
     "users:read", "users:create", "users:update",
     "students:read", "students:create", "students:update", "students:import", "students:export", "students:view_details",
@@ -321,6 +328,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
 
   SECRETARY: [
+    "parents:link",
     "hr_directory:read", "hr_directory:write", "hr_leave:read", "hr_leave:write",
     "users:read",
     "students:read", "students:create", "students:update", "students:view_details",

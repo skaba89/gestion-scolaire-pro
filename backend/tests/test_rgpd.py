@@ -391,3 +391,12 @@ class TestPrivacyActions:
 
         assert exc_info.value.status_code == 409
         db.commit.assert_not_called()
+
+
+def test_school_admin_reads_rgpd_but_does_not_process_requests():
+    """Décision du 2026-12-13 : lecture seule pour l'administrateur d'établissement."""
+    from app.core.security import ROLE_PERMISSIONS
+
+    granted = set(ROLE_PERMISSIONS["TENANT_ADMIN"])
+    assert "rgpd:read" in granted
+    assert not granted & {"rgpd:write", "rgpd:delete"}

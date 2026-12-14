@@ -1,5 +1,25 @@
 {
     "common": {
+        "approve": "Accepter",
+        "copy": "Copier",
+        "decrease": "Diminuer",
+        "email": "Envoyer un e-mail",
+        "gridView": "Affichage en grille",
+        "history": "Historique",
+        "linkedin": "Profil LinkedIn",
+        "listView": "Affichage en liste",
+        "moveDown": "Descendre",
+        "moveUp": "Monter",
+        "openLink": "Ouvrir le lien",
+        "phone": "Appeler",
+        "qrCode": "Afficher le code QR",
+        "refresh": "Actualiser",
+        "reject": "Refuser",
+        "send": "Envoyer",
+        "settings": "Paramètres",
+        "view": "Voir",
+        "emoji": "Ajouter un émoji",
+        "like": "Envoyer un pouce levé",
         "gender": {
             "male": "Masculin",
             "female": "Féminin",
@@ -108,7 +128,15 @@
         "settings": "Paramètres",
         "logout": "Déconnexion"
     },
+    "notificationPrompt": {
+        "title": "Rester informé",
+        "subtitle": "Ne manquez aucune information importante",
+        "body": "Activez les notifications pour recevoir des alertes sur les nouvelles notes, les absences et les messages.",
+        "enable": "Activer",
+        "later": "Plus tard"
+    },
     "nav": {
+        "evaluationPeriods": "Périodes d'évaluation",
         "collapseSidebar": "Réduire le menu",
         "expandSidebar": "Agrandir le menu",
         "overview": "Vue d'ensemble",
@@ -241,7 +269,7 @@
         "createTenantBtn": "Créer mon établissement",
         "statStudents": "{{label}} Inscrits",
         "statPendingAdmissions": "Candidatures en attente",
-        "statPendingInvoices": "Factures en Attente",
+        "statPendingInvoices": "Reste à encaisser",
         "statAcademicYear": "Année Scolaire",
         "quickActions": "Actions Rapides",
         "quickAdmissions": "Admissions",
@@ -2209,6 +2237,10 @@
         "emptyDescription": "Créez votre premier club étudiant"
     },
     "departments": {
+        "head": "Chef de département",
+        "noHead": "Aucun chef",
+        "currentHead": "Chef actuel",
+        "headHelp": "Il ne voit que les élèves des classes rattachées à son département. Sans département, il ne voit aucun élève.",
         "deleteConfirm": "Êtes-vous sûr de vouloir supprimer ce département ?",
         "createSuccess": "Département créé avec succès",
         "updateSuccess": "Département mis à jour avec succès",
@@ -3624,6 +3656,9 @@
             "overdue": "En retard"
         },
         "childCard": {
+            "presentCount": "{{count}} présent(s)",
+            "absentCount": "{{count}} absent(s)",
+            "lateCount": "{{count}} retard(s)",
             "primaryContact": "Contact principal",
             "details": "Détails & Notes",
             "reportCards": "Bulletins",
@@ -3853,6 +3888,7 @@
     },
     "teacherPortal": {
         "slots": {
+            "deleteTitle": "Supprimer ce créneau ?",
             "deleted": "Créneau supprimé",
             "onlinePlaceholder": "https://meet.google.com/...",
             "roomPlaceholder": "Salle 101, Bureau..."
@@ -4282,6 +4318,7 @@
         }
     },
     "adminDashboard": {
+        "noLevel": "Sans niveau",
         "attendanceRate30": "Taux de présence (30j)",
         "overallAverage": "Moyenne générale",
         "headcountByLevel": "Effectifs par Niveau ({{label}})",

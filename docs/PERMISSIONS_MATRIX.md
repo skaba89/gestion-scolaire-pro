@@ -1575,3 +1575,54 @@ cycle demanderait un lien employé → cycle (migration) : non retenu.
 - Miroir : `src/lib/permissions.ts`. Le menu RH suit `hr_directory:read` : il devient visible pour
   ACCOUNTANT, SECRETARY et STAFF, qui n'y accédaient que par l'adresse.
 
+
+## TEACHER : seulement les élèves de ses classes (2026-12-13)
+
+Décision du propriétaire : un enseignant ne voit pas les élèves de tout l'établissement.
+Les permissions (`students:read`, `grades:read`, `attendance:read`, `users:read`) ne changent
+pas ; c'est leur **portée** qui est limitée, dans `app/core/cycle_scope.py`
+(`is_student_scope_restricted`, `scoped_class_ids`).
+
+- **Élève visible** : inscription `ACTIVE` de l'année courante dans une classe où l'enseignant
+  est affecté ou présent à l'emploi du temps. Sans classe, il ne voit aucun élève.
+- **Données** : fiches, notes (toutes matières de ses classes), présences, devoirs, contacts des
+  familles, points, recherche, annuaire. Hors de ses classes : liste vide ou 404.
+- **Devoirs** : créés ou déplacés uniquement vers une de ses classes (classe obligatoire).
+- **Non concernés** : un compte qui porte aussi un rôle de gestion (`PRIVILEGED_SCOPE_ROLES`).
+- **Enseignant et parent** : ses propres enfants restent visibles.
+- **Exceptions voulues** : il voit toujours SES rendez-vous avec des parents et SES séances de
+  pointage en entier, même pour un élève d'une autre classe (`without_teacher_rule`).
+
+Toute nouvelle route lisible par un enseignant et portant une donnée d'élève doit utiliser ces
+briques. Preuve : `backend/tests/test_teacher_reads_only_own_students.py`.
+
+## DEPARTMENT_HEAD : seulement les classes de son département (2026-12-13)
+
+Même principe que pour l'enseignant : les permissions ne changent pas, leur **portée** est limitée
+dans `app/core/cycle_scope.py` (`is_scoped_department_head`, `department_class_ids`).
+
+- **Classes visibles** : celles des départements qu'il dirige (`departments.head_id`) ; à défaut,
+  de ceux dont il est membre. S'il est aussi enseignant, ses classes s'y ajoutent.
+- **Lecture et écriture** : élèves, notes, présences, inscriptions, emploi du temps, incidents,
+  familles. Hors du département : liste vide ou 404. Sans département : aucun élève.
+- **Candidatures** : celles des niveaux de ses classes.
+- **Non concernés** : un compte qui porte aussi un rôle plus large (direction, secrétariat,
+  personnel, comptabilité).
+
+Preuve : `backend/tests/test_department_head_reads_only_own_department.py`.
+
+## Relier un parent et lire les annonces (2026-12-14)
+
+- **`parents:link`** (nouvelle) : TENANT_ADMIN, DIRECTOR, SECRETARY. Elle protège
+  `POST /parents/link/` et `POST /student-parents/`, auparavant sous
+  `settings:write` : le secrétariat voyait le bouton « Ajouter parent » et
+  recevait un refus. Le compte relié doit déjà être un parent de
+  l'établissement. Créer une fiche parent et retirer un lien restent sous
+  `settings:write`. Côté interface : `parents:link` et `parents:manage`.
+- **`GET /communication/announcements/`** : toujours sans permission, mais une
+  annonce n'est renvoyée qu'à ses destinataires, à son auteur et aux rôles qui
+  gèrent les annonces (`communications:write`). Tous les rôles cochés, ou aucun :
+  tout le monde. Le chef de département reçoit celles du personnel et des
+  enseignants.
+
+Tests : `backend/tests/test_announcements_audience.py`.

@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 
 interface AnalyticsMetricsProps {
     overallStats: {
-        overallAverage: number;
-        attendanceRate: number;
-        homeworkCompletionRate: number;
+        overallAverage: number | null;
+        attendanceRate: number | null;
+        homeworkCompletionRate: number | null;
         trend: number;
         totalPoints: number;
         achievementsCount: number;
@@ -34,7 +34,7 @@ export const AnalyticsMetrics = ({ overallStats }: AnalyticsMetricsProps) => {
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-sm text-muted-foreground">{t("parentPortal.metrics.average")}</p>
-                            <p className="text-3xl font-bold">{overallAverage.toFixed(1)}/20</p>
+                            <p className="text-3xl font-bold">{overallAverage === null ? "—" : `${overallAverage.toFixed(1)}/20`}</p>
                         </div>
                         <div className={`p-3 rounded-full ${trend >= 0 ? "bg-success/10" : "bg-destructive/10"}`}>
                             {trend >= 0 ? (
@@ -55,13 +55,13 @@ export const AnalyticsMetrics = ({ overallStats }: AnalyticsMetricsProps) => {
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-sm text-muted-foreground">{t("parentPortal.metrics.attendance")}</p>
-                            <p className="text-3xl font-bold">{attendanceRate}%</p>
+                            <p className="text-3xl font-bold">{attendanceRate === null ? "—" : `${attendanceRate}%`}</p>
                         </div>
-                        <div className={`p-3 rounded-full ${attendanceRate >= 90 ? "bg-success/10" : attendanceRate >= 75 ? "bg-warning/10" : "bg-destructive/10"}`}>
-                            <Calendar className={`h-6 w-6 ${attendanceRate >= 90 ? "text-success" : attendanceRate >= 75 ? "text-warning" : "text-destructive"}`} />
+                        <div className={`p-3 rounded-full ${attendanceRate === null ? "bg-muted" : attendanceRate >= 90 ? "bg-success/10" : attendanceRate >= 75 ? "bg-warning/10" : "bg-destructive/10"}`}>
+                            <Calendar className={`h-6 w-6 ${attendanceRate === null ? "text-muted-foreground" : attendanceRate >= 90 ? "text-success" : attendanceRate >= 75 ? "text-warning" : "text-destructive"}`} />
                         </div>
                     </div>
-                    <Progress value={attendanceRate} className="mt-2" />
+                    <Progress value={attendanceRate ?? 0} className="mt-2" />
                 </CardContent>
             </Card>
 
@@ -70,13 +70,13 @@ export const AnalyticsMetrics = ({ overallStats }: AnalyticsMetricsProps) => {
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-sm text-muted-foreground">{t("parentPortal.metrics.homeworkSubmitted")}</p>
-                            <p className="text-3xl font-bold">{homeworkCompletionRate}%</p>
+                            <p className="text-3xl font-bold">{homeworkCompletionRate === null ? "—" : `${homeworkCompletionRate}%`}</p>
                         </div>
-                        <div className={`p-3 rounded-full ${homeworkCompletionRate >= 90 ? "bg-success/10" : "bg-warning/10"}`}>
-                            <BookOpen className={`h-6 w-6 ${homeworkCompletionRate >= 90 ? "text-success" : "text-warning"}`} />
+                        <div className={`p-3 rounded-full ${homeworkCompletionRate === null ? "bg-muted" : homeworkCompletionRate >= 90 ? "bg-success/10" : "bg-warning/10"}`}>
+                            <BookOpen className={`h-6 w-6 ${homeworkCompletionRate === null ? "text-muted-foreground" : homeworkCompletionRate >= 90 ? "text-success" : "text-warning"}`} />
                         </div>
                     </div>
-                    <Progress value={homeworkCompletionRate} className="mt-2" />
+                    <Progress value={homeworkCompletionRate ?? 0} className="mt-2" />
                 </CardContent>
             </Card>
 

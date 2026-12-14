@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,7 @@ const TYPE_COLORS: Record<string, string> = {
 };
 
 export function LibraryGrid({ resources, onEdit, onDelete }: LibraryGridProps) {
+    const { t } = useTranslation();
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {resources.map((res) => {
@@ -42,7 +44,7 @@ export function LibraryGrid({ resources, onEdit, onDelete }: LibraryGridProps) {
                             </div>
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <Button aria-label={t("common.actions")} variant="ghost" size="icon" className="h-8 w-8">
                                         <MoreVertical className="w-4 h-4" />
                                     </Button>
                                 </DropdownMenuTrigger>

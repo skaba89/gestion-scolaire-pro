@@ -9,6 +9,7 @@ from sqlalchemy import text
 from typing import List, Optional
 from uuid import UUID
 
+from app.core.cycle_scope import require_student_in_scope
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id, resolve_optional_tenant_settings_context
@@ -509,6 +510,8 @@ def send_parent_alert(
     Replaces Supabase Edge Function 'send-parent-alert'.
     """
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    # Un enseignant n'alerte que les familles des élèves de ses classes.
+    require_student_in_scope(db, tenant_id, current_user, body.student_id)
     if body.type == "absence":
         title = f"Absence signalée — {body.student_name}"
         message = f"{body.student_name} a été absent(e) le {body.details.get('date', '?')}."

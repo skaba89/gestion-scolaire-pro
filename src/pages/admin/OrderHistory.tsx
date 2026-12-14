@@ -156,6 +156,7 @@ export const OrderHistory = () => {
                                         <TableCell className="text-right pr-6">
                                             <div className="flex items-center justify-end gap-1">
                                                 <Button
+                                                    aria-label={t("homework.view")}
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-8 w-8 rounded-lg hover:bg-primary/10 text-primary"

@@ -86,3 +86,10 @@ it("affiche l'indisponibilité de l'inscription au lieu de la masquer", async ()
   setup();
   expect(await screen.findByRole("alert")).toHaveTextContent("common.error");
 });
+
+it("refuse la fiche d'un enfant qui n'est pas le sien, sans charger ses données", async () => {
+  get.mockResolvedValue({ data: [{ id: "relation-2", student_id: "autre" }] });
+  setup();
+  expect(await screen.findByText("childDetail.noAccess")).toBeInTheDocument();
+  expect(getStudentEnrollment).not.toHaveBeenCalled();
+});

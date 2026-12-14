@@ -338,10 +338,10 @@ export const InventoryManagement = () => {
                                                         >
                                                             <RefreshCcw className="w-4 h-4 text-emerald-500" />
                                                         </Button>
-                                                        <Button variant="ghost" size="icon" onClick={() => setEditingItem(item)}>
+                                                        <Button variant="ghost" size="icon" aria-label={t("common.edit")} onClick={() => setEditingItem(item)}>
                                                             <Edit2 className="w-4 h-4 text-blue-500" />
                                                         </Button>
-                                                        <Button
+                                                        <Button aria-label={t("common.delete")}
                                                             variant="ghost"
                                                             size="icon"
                                                             onClick={() => {

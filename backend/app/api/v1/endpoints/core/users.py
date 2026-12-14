@@ -211,14 +211,22 @@ def list_users(
         "NOT EXISTS (SELECT 1 FROM user_roles ur_sa WHERE ur_sa.user_id = u.id AND ur_sa.role = 'SUPER_ADMIN')",
     ]
     params: dict = {"tenant_id": tenant_id}
-    from app.core.cycle_scope import is_cycle_restricted
-    if is_cycle_restricted(current_user):
+    from app.core.cycle_scope import family_account_scope_sql, is_cycle_restricted, is_scoped_department_head
+    from app.core.teacher_scope import is_scoped_teacher
+    family_scoped = is_scoped_teacher(current_user) or is_scoped_department_head(current_user)
+    if is_cycle_restricted(current_user) and not family_scoped:
         # Périmètre par cycle : un compte restreint ne liste que les comptes du personnel (au moins un
         # rôle autre qu'élève, parent ou ancien) — jamais les familles, qui relèvent d'autres cycles.
         where_clauses.append(
             "EXISTS (SELECT 1 FROM user_roles ur_st WHERE ur_st.user_id = u.id AND ur_st.tenant_id = u.tenant_id "
             "AND ur_st.role NOT IN ('STUDENT', 'PARENT', 'ALUMNI'))"
         )
+
+    scope_binds: list = []
+    if family_scoped:
+        # Enseignant, chef de département : le personnel, plus les élèves de ses classes et leurs parents.
+        scope_sql, scope_binds = family_account_scope_sql(db, tenant_id, current_user, "u")
+        where_clauses.append(scope_sql)
 
     if search:
         # Use LOWER() + LIKE for SQLite compatibility (ILIKE is PostgreSQL-only)
@@ -243,7 +251,7 @@ def list_users(
         FROM users u
         {role_join}
         WHERE {where_sql}
-    """)
+    """).bindparams(*scope_binds)
     total = db.execute(count_sql, params).scalar() or 0
 
     offset = (page - 1) * page_size
@@ -288,7 +296,7 @@ def list_users(
             ORDER BY u.last_name ASC, u.first_name ASC
             LIMIT :limit OFFSET :offset
         """
-    users_sql = text(users_sql_raw)
+    users_sql = text(users_sql_raw).bindparams(*scope_binds)
     rows = db.execute(users_sql, params).fetchall()
 
     users = [
@@ -513,7 +521,14 @@ def list_pending_users(
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
 
     # Students whose email doesn't match any user in the same tenant
-    students_sql = text("""
+    from app.core.cycle_scope import family_account_scope_sql, is_scoped_department_head, student_scope_and
+    from app.core.teacher_scope import is_scoped_teacher
+    student_sql, student_binds = student_scope_and(db, tenant_id, current_user, "s.id", tag="pnd")
+    parent_sql, parent_binds = "", []
+    if is_scoped_teacher(current_user) or is_scoped_department_head(current_user):
+        parent_sql, parent_binds = family_account_scope_sql(db, tenant_id, current_user, "u")
+        parent_sql = f" AND {parent_sql}"
+    students_sql = text(f"""
         SELECT s.id, s.first_name, s.last_name, s.email, s.phone,
                s.registration_number, 'student' as type
         FROM students s
@@ -525,14 +540,14 @@ def list_pending_users(
                   SELECT u.email FROM users u
                   WHERE u.tenant_id = :tenant_id AND u.email IS NOT NULL
               )
-          )
+          ){student_sql}
         ORDER BY s.last_name, s.first_name
-    """)
+    """).bindparams(*student_binds)
     students = db.execute(students_sql, {"tenant_id": tenant_id}).fetchall()
 
     # Pending parent identities are inactive users with the PARENT role. Their
     # stable user ID can already be linked to children before portal activation.
-    parents_sql = text("""
+    parents_sql = text(f"""
         SELECT u.id, u.first_name, u.last_name, u.email, u.phone,
                NULL AS registration_number, 'parent' AS type
         FROM users u
@@ -540,9 +555,9 @@ def list_pending_users(
           ON ur.user_id = u.id AND ur.tenant_id = u.tenant_id
         WHERE u.tenant_id = :tenant_id
           AND ur.role = 'PARENT'
-          AND u.is_active = false
+          AND u.is_active = false{parent_sql}
         ORDER BY u.last_name, u.first_name
-    """)
+    """).bindparams(*parent_binds)
     parents = db.execute(parents_sql, {"tenant_id": tenant_id}).fetchall()
 
     combined = [
@@ -607,7 +622,15 @@ def get_user(
             WHERE u.id = :user_id AND u.tenant_id = :tenant_id
             GROUP BY u.id, u.email, u.first_name, u.last_name, u.is_active, u.avatar_url, u.created_at
         """
-    sql = text(sql_raw)
+    scope_binds: list = []
+    from app.core.cycle_scope import family_account_scope_sql, is_scoped_department_head
+    from app.core.teacher_scope import is_scoped_teacher
+    if (is_scoped_teacher(current_user) or is_scoped_department_head(current_user)) and str(user_id) != str(current_user.get("id")):
+        # Même règle que la liste ; hors de ses classes, réponse identique à un compte inexistant.
+        scope_sql, scope_binds = family_account_scope_sql(db, tenant_id, current_user, "u")
+        sql_raw = sql_raw.replace("u.tenant_id = :tenant_id\n            GROUP BY",
+                                  f"u.tenant_id = :tenant_id AND {scope_sql}\n            GROUP BY")
+    sql = text(sql_raw).bindparams(*scope_binds)
     row = db.execute(sql, {"user_id": user_id, "tenant_id": tenant_id}).fetchone()
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")

@@ -10,6 +10,7 @@ import { DashboardCharts } from "@/components/dashboard/DashboardCharts";
 import { dashboardQueries } from "@/queries/dashboard";
 import { academicYearQueries } from "@/queries/academic-years";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
+import { useCurrency } from "@/hooks/useCurrency";
 import { useTenantUrl } from "@/hooks/useTenantUrl";
 import {
   Users,
@@ -33,6 +34,7 @@ const Dashboard = () => {
   const { tenant, isLoading: tenantLoading } = useTenant();
   const { StudentsLabel } = useStudentLabel();
   const { getTenantUrl } = useTenantUrl();
+  const { formatCurrencyCompact } = useCurrency();
 
   // Use React Query for dashboard stats with automatic caching
   const { data: stats, isLoading, isError: statsUnavailable, refetch: refetchStats } = useQuery({
@@ -49,8 +51,8 @@ const Dashboard = () => {
 
   const statsCards = [
     { label: t("dashboard.statStudents", { label: StudentsLabel }), value: stats?.totalStudents || 0, icon: Users, color: "bg-primary" },
-    { label: t("dashboard.statPendingAdmissions"), value: stats?.pendingAdmissions || 0, icon: ClipboardList, color: "bg-info" },
-    { label: t("dashboard.statPendingInvoices"), value: stats?.pendingInvoices || 0, icon: CreditCard, color: "bg-warning" },
+    { label: t("dashboard.statPendingAdmissions"), value: stats?.pendingAdmissions ?? "—", icon: ClipboardList, color: "bg-info" },
+    { label: t("dashboard.statPendingInvoices"), value: formatCurrencyCompact(stats?.pendingInvoices || 0), icon: CreditCard, color: "bg-warning" },
     { label: t("dashboard.statAcademicYear"), value: currentAcademicYear || "—", icon: Calendar, color: "bg-success" },
   ];
 
@@ -140,9 +142,9 @@ const Dashboard = () => {
             <div className="flex items-start justify-between relative z-10">
               <div>
                 <p className="text-sm text-muted-foreground font-medium mb-1">{stat.label}</p>
-                <p className="text-3xl font-display font-bold tracking-tight">{stat.value}</p>
+                <p className="text-2xl font-display font-bold tracking-tight whitespace-nowrap">{stat.value}</p>
               </div>
-              <div className={`w-12 h-12 rounded-2xl ${stat.color} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300`}>
+              <div className={`w-12 h-12 shrink-0 rounded-2xl ${stat.color} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300`}>
                 <stat.icon className="w-6 h-6 text-primary-foreground" />
               </div>
             </div>

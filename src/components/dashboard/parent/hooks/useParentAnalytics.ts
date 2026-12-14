@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
+import { attendanceSummary, averageOn20 } from "@/lib/student-metrics";
+import { parentsService } from "@/features/parents/services/parentsService";
 import { useTranslation } from "react-i18next";
-import { format, subMonths, differenceInDays } from "date-fns";
+import { format, differenceInDays } from "date-fns";
 import {
     TrendingUp,
     TrendingDown,
@@ -19,9 +21,9 @@ export interface ParentAnalyticsData {
     assessmentTypeDistribution: any[];
     pointsByCategory: any[];
     overallStats: {
-        overallAverage: number;
-        attendanceRate: number;
-        homeworkCompletionRate: number;
+        overallAverage: number | null;
+        attendanceRate: number | null;
+        homeworkCompletionRate: number | null;
         trend: number;
         totalPoints: number;
         achievementsCount: number;
@@ -39,10 +41,9 @@ export const useParentAnalytics = (studentId: string, tenantId: string) => {
     const { data: gradesData = [] } = useQuery({
         queryKey: ["student_grades_analytics", studentId],
         queryFn: async () => {
-            const { data } = await apiClient.get<any>("/grades/", {
-                params: { student_id: studentId, ordering: "created_at" },
-            });
-            return Array.isArray(data) ? data : (data?.items ?? []);
+            // Triées de la plus récente à la plus ancienne par l'API : ordre chronologique ici.
+            const grades = await parentsService.getStudentAllGradesDetailed(studentId);
+            return [...grades].reverse();
         }
     });
 
@@ -50,11 +51,7 @@ export const useParentAnalytics = (studentId: string, tenantId: string) => {
     const { data: attendanceData = [] } = useQuery({
         queryKey: ["student_attendance_analytics", studentId],
         queryFn: async () => {
-            const sixMonthsAgo = subMonths(new Date(), 6);
-            const { data } = await apiClient.get<any>("/attendance/", {
-                params: { student_id: studentId, date_from: sixMonthsAgo.toISOString().slice(0, 10) },
-            });
-            return Array.isArray(data) ? data : (data?.items ?? []);
+            return [...await parentsService.getStudentAllAttendance(studentId)].reverse();
         }
     });
 
@@ -102,7 +99,7 @@ export const useParentAnalytics = (studentId: string, tenantId: string) => {
     const gradesByMonth = gradesData.reduce((acc: any[], grade: any) => {
         if (!grade.created_at || grade.score === null) return acc;
         const month = format(new Date(grade.created_at), "MMM yyyy", { locale: dateFnsLocale() });
-        const maxScore = grade.assessment?.max_score || 20;
+        const maxScore = grade.assessments?.max_score || 20;
         const normalizedScore = (grade.score / maxScore) * 20;
 
         const existing = acc.find(m => m.month === month);
@@ -117,9 +114,9 @@ export const useParentAnalytics = (studentId: string, tenantId: string) => {
     }, []);
 
     const subjectPerformance = gradesData.reduce((acc: any[], grade: any) => {
-        if (!grade.assessment?.subject?.name || grade.score === null) return acc;
-        const subject = grade.assessment.subject.name;
-        const maxScore = grade.assessment?.max_score || 20;
+        if (!grade.assessments?.subjects?.name || grade.score === null) return acc;
+        const subject = grade.assessments.subjects.name;
+        const maxScore = grade.assessments?.max_score || 20;
         const normalizedScore = (grade.score / maxScore) * 20;
 
         const existing = acc.find(s => s.subject === subject);
@@ -153,7 +150,7 @@ export const useParentAnalytics = (studentId: string, tenantId: string) => {
     }, []);
 
     const assessmentTypeDistribution = gradesData.reduce((acc: any[], grade: any) => {
-        const type = grade.assessment?.type || t("parentPortal.analyticsHook.other");
+        const type = grade.assessments?.type || t("parentPortal.analyticsHook.other");
         const existing = acc.find(t => t.name === type);
         if (existing) {
             existing.value++;
@@ -174,17 +171,13 @@ export const useParentAnalytics = (studentId: string, tenantId: string) => {
         return acc;
     }, []);
 
-    const overallAverage = gradesByMonth.length > 0
-        ? gradesByMonth.reduce((sum, m) => sum + m.average, 0) / gradesByMonth.length
-        : 0;
-
-    const attendanceRate = attendanceData.length > 0
-        ? Math.round((attendanceData.filter(a => a.status?.toUpperCase() === "PRESENT").length / attendanceData.length) * 100)
-        : 0;
+    const overallAverage = averageOn20(gradesData);
+    const attendance = attendanceSummary(attendanceData);
+    const attendanceRate = attendance.rate === null ? null : Math.round(attendance.rate);
 
     const homeworkCompletionRate = homeworkDataRaw.length > 0
         ? Math.round((homeworkDataRaw.filter(h => h.submitted_at).length / homeworkDataRaw.length) * 100)
-        : 0;
+        : null;
 
     const trend = gradesByMonth.length >= 2
         ? gradesByMonth[gradesByMonth.length - 1].average - gradesByMonth[gradesByMonth.length - 2].average
@@ -211,7 +204,7 @@ export const useParentAnalytics = (studentId: string, tenantId: string) => {
             message: t("parentPortal.analyticsHook.strongMessage", { subjects: strongSubjects.map(s => s.subject).join(", ") }),
         });
     }
-    if (attendanceRate < 90) {
+    if (attendanceRate !== null && attendanceRate < 90) {
         recommendations.push({
             type: "warning",
             icon: Calendar,
@@ -219,7 +212,7 @@ export const useParentAnalytics = (studentId: string, tenantId: string) => {
             message: t("parentPortal.analyticsHook.attendanceMessage", { rate: attendanceRate }),
         });
     }
-    if (homeworkCompletionRate < 80) {
+    if (homeworkCompletionRate !== null && homeworkCompletionRate < 80) {
         recommendations.push({
             type: "warning",
             icon: BookOpen,

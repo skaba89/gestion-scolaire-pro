@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Search, LayoutGrid, List } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,6 +30,7 @@ export const ClassroomFilters = ({
     viewMode,
     onViewModeChange,
 }: ClassroomFiltersProps) => {
+    const { t } = useTranslation();
     return (
         <Card className="border-none shadow-sm bg-background/50 backdrop-blur-sm">
             <CardContent className="p-4 flex flex-wrap gap-4 items-center">
@@ -53,7 +55,7 @@ export const ClassroomFilters = ({
                     </SelectContent>
                 </Select>
                 <div className="flex bg-muted/50 p-1 rounded-xl">
-                    <Button
+                    <Button aria-label={t("common.gridView")}
                         variant={viewMode === "grid" ? "default" : "ghost"}
                         size="icon"
                         onClick={() => onViewModeChange("grid")}
@@ -61,7 +63,7 @@ export const ClassroomFilters = ({
                     >
                         <LayoutGrid className="w-5 h-5" />
                     </Button>
-                    <Button
+                    <Button aria-label={t("common.listView")}
                         variant={viewMode === "list" ? "default" : "ghost"}
                         size="icon"
                         onClick={() => onViewModeChange("list")}

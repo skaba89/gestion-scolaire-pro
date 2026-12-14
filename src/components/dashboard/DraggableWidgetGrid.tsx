@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useState, useCallback, memo, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -73,6 +74,7 @@ export const DraggableWidgetGrid: React.FC<DraggableWidgetGridProps> = memo(({
   storageKey = 'dashboard-layout',
   cols = 12
 }) => {
+  const { t } = useTranslation();
   const [layout, setLayout] = useState<LayoutItem[]>(() => {
     const saved = localStorage.getItem(storageKey);
     if (saved) {
@@ -283,7 +285,7 @@ export const DraggableWidgetGrid: React.FC<DraggableWidgetGridProps> = memo(({
                   </div>
                   
                   {isEditMode && (
-                    <Button
+                    <Button aria-label={t("common.close")}
                       variant="ghost"
                       size="icon"
                       className="h-6 w-6 text-muted-foreground hover:text-destructive"

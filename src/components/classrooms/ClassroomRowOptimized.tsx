@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { memo, useCallback } from "react";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,7 @@ export const ClassroomRowOptimized = memo(function ClassroomRowOptimized({
   onDelete,
   onArchive,
 }: ClassroomRowProps) {
+  const { t } = useTranslation();
   // Callbacks locaux pour éviter créations multiples
   const handleEdit = useCallback(() => {
     onEdit(classroom);
@@ -71,7 +73,7 @@ export const ClassroomRowOptimized = memo(function ClassroomRowOptimized({
       <TableCell className="text-right">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0">
+            <Button aria-label={t("common.actions")} size="sm" variant="ghost" className="h-8 w-8 p-0">
               <MoreHorizontal className="w-4 h-4" />
             </Button>
           </DropdownMenuTrigger>

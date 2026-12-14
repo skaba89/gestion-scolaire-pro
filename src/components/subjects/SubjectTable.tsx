@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
     Table,
     TableBody,
@@ -48,6 +49,7 @@ export const SubjectTable = ({
     hasFilters,
     canEdit = false
 }: SubjectTableProps) => {
+    const { t } = useTranslation();
     const totalItems = subjects.length;
     const totalPages = Math.ceil(totalItems / pageSize);
     const paginatedSubjects = subjects.slice(
@@ -133,7 +135,7 @@ export const SubjectTable = ({
                                             >
                                                 <MapPin className="w-4 h-4" />
                                             </Button>
-                                            <Button variant="ghost" size="sm" onClick={() => onEdit(subject)}>
+                                            <Button aria-label={t("common.edit")} variant="ghost" size="sm" onClick={() => onEdit(subject)}>
                                                 <Edit className="w-4 h-4" />
                                             </Button>
                                             <Button

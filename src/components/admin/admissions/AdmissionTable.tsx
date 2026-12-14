@@ -183,6 +183,7 @@ export const AdmissionTable = ({
                                         </Button>
                                         {app.status === "SUBMITTED" && (
                                             <Button
+                                                aria-label={t("homework.view")}
                                                 size="sm"
                                                 variant="outline"
                                                 onClick={() => onUpdateStatus(app.id, "UNDER_REVIEW", app)}
@@ -192,14 +193,14 @@ export const AdmissionTable = ({
                                         )}
                                         {app.status === "UNDER_REVIEW" && (
                                             <>
-                                                <Button
+                                                <Button aria-label={t("common.approve")}
                                                     size="sm"
                                                     variant="default"
                                                     onClick={() => onUpdateStatus(app.id, "ACCEPTED", app)}
                                                 >
                                                     <CheckCircle className="w-4 h-4" />
                                                 </Button>
-                                                <Button
+                                                <Button aria-label={t("common.reject")}
                                                     size="sm"
                                                     variant="destructive"
                                                     onClick={() => onUpdateStatus(app.id, "REJECTED", app)}

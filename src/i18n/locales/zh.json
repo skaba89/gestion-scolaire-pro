@@ -1,5 +1,22 @@
 {
   "common": {
+    "approve": "通过",
+    "copy": "复制",
+    "decrease": "减少",
+    "gridView": "网格视图",
+    "history": "历史记录",
+    "linkedin": "LinkedIn 资料",
+    "listView": "列表视图",
+    "moveDown": "下移",
+    "moveUp": "上移",
+    "openLink": "打开链接",
+    "qrCode": "显示二维码",
+    "reject": "拒绝",
+    "send": "发送",
+    "settings": "设置",
+    "view": "查看",
+    "emoji": "添加表情",
+    "like": "发送点赞",
     "gender": {
       "male": "男",
       "female": "女",
@@ -100,7 +117,15 @@
       "setupStartFailed": "无法开始启用多重身份验证"
     }
   },
+  "notificationPrompt": {
+    "title": "随时了解动态",
+    "subtitle": "不错过任何重要信息",
+    "body": "开启通知，及时获取新成绩、缺勤和消息提醒。",
+    "enable": "开启",
+    "later": "稍后"
+  },
   "nav": {
+    "evaluationPeriods": "评估周期",
     "dashboard": "仪表板",
     "students": "学生",
     "teachers": "教师",
@@ -225,7 +250,7 @@
     "createTenantBtn": "创建我的机构",
     "statStudents": "已注册{{label}}",
     "statPendingAdmissions": "待处理申请",
-    "statPendingInvoices": "待处理发票",
+    "statPendingInvoices": "待收金额",
     "statAcademicYear": "学年",
     "quickActions": "快捷操作",
     "quickAdmissions": "招生",
@@ -2162,6 +2187,10 @@
     "emptyDescription": "创建您的第一个学生社团"
   },
   "departments": {
+    "head": "系主任",
+    "noHead": "无系主任",
+    "currentHead": "现任系主任",
+    "headHelp": "只能查看其所在系关联班级的学生。未分配系时看不到任何学生。",
     "deleteConfirm": "您确定要删除此部门吗？",
     "createSuccess": "部门创建成功",
     "updateSuccess": "部门更新成功",
@@ -3703,6 +3732,9 @@
       "overdue": "逾期"
     },
     "childCard": {
+      "presentCount": "出勤 {{count}} 次",
+      "absentCount": "缺勤 {{count}} 次",
+      "lateCount": "迟到 {{count}} 次",
       "primaryContact": "主要联系人",
       "details": "详情与成绩",
       "reportCards": "成绩报告",
@@ -3932,6 +3964,7 @@
   },
   "teacherPortal": {
     "slots": {
+      "deleteTitle": "删除此时段？",
       "deleted": "时段已删除",
       "onlinePlaceholder": "https://meet.google.com/...",
       "roomPlaceholder": "101 教室、办公室…"
@@ -4361,6 +4394,7 @@
     }
   },
   "adminDashboard": {
+    "noLevel": "未设年级",
     "attendanceRate30": "出勤率（30 天）",
     "overallAverage": "总平均分",
     "headcountByLevel": "各年级人数（{{label}}）",

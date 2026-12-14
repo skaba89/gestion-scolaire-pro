@@ -223,7 +223,7 @@ const TeacherAssignmentsDialog = ({
                       </div>
                       <Button
                         variant="ghost"
-                        size="icon"
+                        size="icon" aria-label={t("common.delete")}
                         onClick={() => removeAssignmentMutation.mutate(assignment.id)}
                         disabled={removeAssignmentMutation.isPending}
                       >

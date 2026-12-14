@@ -158,7 +158,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
             {/* Close button */}
             <Button
               variant="ghost"
-              size="icon"
+              size="icon" aria-label={t("common.close")}
               className="absolute top-3 right-3 z-10"
               onClick={handleSkip}
             >

@@ -37,10 +37,6 @@ import {
   Check,
   ArrowLeft,
   Settings,
-  Phone,
-  Video,
-  Info,
-  Image,
   Smile,
   ThumbsUp,
   MoreHorizontal
@@ -290,14 +286,12 @@ export function MessengerInterface({
                 variant="ghost" 
                 size="icon" 
                 className="rounded-full"
+                aria-label={t("messenger.newConversation")}
                 onClick={() => setIsNewConversationOpen(true)}
               >
                 <Plus className="h-5 w-5" />
               </Button>
             )}
-            <Button variant="ghost" size="icon" className="rounded-full">
-              <Settings className="h-5 w-5" />
-            </Button>
           </div>
         </div>
         
@@ -410,7 +404,7 @@ export function MessengerInterface({
           <div className="flex items-center justify-between p-3 border-b bg-card/50 backdrop-blur-sm">
             <div className="flex items-center gap-3">
               {isMobile && (
-                <Button variant="ghost" size="icon" onClick={handleBackToList} className="rounded-full">
+                <Button variant="ghost" size="icon" aria-label={t("common.back")} onClick={handleBackToList} className="rounded-full">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
               )}
@@ -436,18 +430,6 @@ export function MessengerInterface({
                   )}
                 </div>
               </div>
-            </div>
-            
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="rounded-full text-primary">
-                <Phone className="h-5 w-5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="rounded-full text-primary">
-                <Video className="h-5 w-5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="rounded-full">
-                <Info className="h-5 w-5" />
-              </Button>
             </div>
           </div>
 
@@ -489,15 +471,6 @@ export function MessengerInterface({
           {/* Message Input */}
           <div className="p-3 border-t bg-card/50">
             <div className="flex items-end gap-2 max-w-3xl mx-auto">
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="rounded-full h-9 w-9 text-primary">
-                  <Plus className="h-5 w-5" />
-                </Button>
-                <Button variant="ghost" size="icon" className="rounded-full h-9 w-9 text-primary">
-                  <Image className="h-5 w-5" />
-                </Button>
-              </div>
-              
               <div className="flex-1 relative">
                 <Textarea
                   ref={inputRef}
@@ -522,7 +495,7 @@ export function MessengerInterface({
               </div>
               
               {newMessage.trim() ? (
-                <Button 
+                <Button aria-label={t("common.send")} 
                   onClick={handleSendMessage}
                   disabled={sendMessageMutation.isPending}
                   size="icon"
@@ -531,7 +504,7 @@ export function MessengerInterface({
                   <Send className="h-5 w-5" />
                 </Button>
               ) : (
-                <Button 
+                <Button aria-label={t("common.like")} 
                   onClick={handleSendLike}
                   variant="ghost"
                   size="icon"

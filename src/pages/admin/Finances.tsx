@@ -127,21 +127,21 @@ const Finances = () => {
       {overviewQuery.isLoading && <p role="status">Calcul des statistiques financières globales…</p>}
       <Tabs defaultValue="dashboard" className="space-y-4">
         <TabsList className="flex w-full overflow-x-auto overflow-y-hidden md:grid md:grid-cols-4 h-auto p-1 bg-muted/50">
-          <TabsTrigger value="dashboard" className="gap-2">
+          <TabsTrigger value="dashboard" className="gap-2" aria-label={t("nav.overview")}>
             <BarChart3 className="h-4 w-4" />
-            <span className="hidden sm:inline">Dashboard</span>
+            <span className="text-xs sm:text-sm">{t("nav.overview")}</span>
           </TabsTrigger>
-          <TabsTrigger value="invoices" className="gap-2">
+          <TabsTrigger value="invoices" className="gap-2" aria-label={t("finances.tabInvoices")}>
             <Receipt className="h-4 w-4" />
-            <span className="hidden sm:inline">{t("finances.tabInvoices")}</span>
+            <span className="text-xs sm:text-sm">{t("finances.tabInvoices")}</span>
           </TabsTrigger>
-          <TabsTrigger value="fees" className="gap-2">
+          <TabsTrigger value="fees" className="gap-2" aria-label={t("finances.tabFees")}>
             <FileText className="h-4 w-4" />
-            <span className="hidden sm:inline">{t("finances.tabFees")}</span>
+            <span className="text-xs sm:text-sm">{t("finances.tabFees")}</span>
           </TabsTrigger>
-          <TabsTrigger value="payments" className="gap-2">
+          <TabsTrigger value="payments" className="gap-2" aria-label={t("finances.tabPayments")}>
             <CreditCard className="h-4 w-4" />
-            <span className="hidden sm:inline">{t("finances.tabPayments")}</span>
+            <span className="text-xs sm:text-sm">{t("finances.tabPayments")}</span>
           </TabsTrigger>
         </TabsList>
 

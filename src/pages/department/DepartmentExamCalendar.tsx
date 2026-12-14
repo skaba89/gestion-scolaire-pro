@@ -117,6 +117,7 @@ export default function DepartmentExamCalendar() {
               </CardTitle>
               <div className="flex gap-2">
                 <Button
+                  aria-label={t("common.previous")}
                   variant="outline"
                   size="icon"
                   onClick={() => setCurrentDate(subMonths(currentDate, 1))}
@@ -124,6 +125,7 @@ export default function DepartmentExamCalendar() {
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
                 <Button
+                  aria-label={t("common.next")}
                   variant="outline"
                   size="icon"
                   onClick={() => setCurrentDate(addMonths(currentDate, 1))}

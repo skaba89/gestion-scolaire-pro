@@ -23,9 +23,9 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_permission
 from app.core.parent_scope import parent_student_filter
 from app.core.cycle_scope import (
-    class_scope_and, class_scope_sql, is_cycle_restricted, require_class_in_scope, require_classes_in_scope,
+    class_scope_and, class_scope_sql, is_cycle_restricted, is_student_scope_restricted, require_class_in_scope, require_classes_in_scope,
     require_enrollment_in_scope, require_student_in_scope, require_students_in_scope,
-    require_invoice_in_scope, require_submission_in_scope, scoped_class_ids, student_scope_and,
+    require_invoice_in_scope, require_submission_in_scope, scoped_class_ids, student_account_scope_and, student_scope_and,
     student_scope_clause, student_scope_sql,
 )
 from app.core.teacher_scope import require_teacher_submission_class
@@ -455,7 +455,7 @@ class_sessions_router = APIRouter()
 def _class_sessions_scope(db: Session, tenant_id: str, current_user: dict):
     """Périmètre par cycle (B2c-1) : fragment SQL « séance d'une classe du compte » et ses
     paramètres liés ; vide pour un compte non restreint."""
-    if not is_cycle_restricted(current_user):
+    if not is_student_scope_restricted(current_user):
         return "", []
     sql, binds = class_scope_sql("cs.classroom_id", scoped_class_ids(db, tenant_id, current_user), tag="cs")
     return f" AND {sql}", binds
@@ -635,7 +635,7 @@ def create_student_parent_link(
     request: Request,
     link: StudentParentLinkRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("settings:write")),
+    current_user: dict = Depends(require_permission("parents:link")),
 ):
     """POST /student-parents/ — mirrors POST /parents/link/"""
     from app.schemas.parents import ParentStudentCreate
@@ -1637,6 +1637,7 @@ def list_student_achievements(
     student_id: Optional[str] = Query(None),
 ):
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    scope_sql, scope_binds = student_account_scope_and(db, tenant_id, current_user, "sa.student_id", tag="sca")
     extra = ""
     params: dict = {"tid": tenant_id}
     if student_id:
@@ -1647,9 +1648,9 @@ def list_student_achievements(
                ad.name as achievement_name, ad.icon, ad.points_value
         FROM student_achievements sa
         JOIN achievement_definitions ad ON ad.id = sa.achievement_id
-        WHERE sa.tenant_id = :tid {extra}
+        WHERE sa.tenant_id = :tid {extra}{scope_sql}
         ORDER BY sa.earned_at DESC LIMIT 500
-    """), params).mappings().all()
+    """).bindparams(*scope_binds), params).mappings().all()
     return [dict(r) for r in rows]
 
 
@@ -1890,15 +1891,16 @@ def list_gamification_event_logs(
 ):
     """GET /gamification/event-logs/ — list recent gamification events."""
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    scope_sql, scope_binds = student_account_scope_and(db, tenant_id, current_user, "student_id", tag="sge")
     try:
-        rows = db.execute(text("""
+        rows = db.execute(text(f"""
             SELECT id, tenant_id, event_type, event_id, student_id,
                    rules_applied, created_at
             FROM gamification_event_logs
-            WHERE tenant_id = :tid
+            WHERE tenant_id = :tid{scope_sql}
             ORDER BY created_at DESC
             LIMIT :limit
-        """), {"tid": tenant_id, "limit": limit}).mappings().all()
+        """).bindparams(*scope_binds), {"tid": tenant_id, "limit": limit}).mappings().all()
         return [dict(r) for r in rows]
     except Exception:
         return []
@@ -1922,7 +1924,7 @@ def list_homework_submissions(
     where = ["hs.tenant_id = :tenant_id"]
     params: dict = {"tenant_id": tenant_id}
     scope_binds = []
-    if is_cycle_restricted(current_user):
+    if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-1) : les rendus des seuls élèves du périmètre, avant LIMIT.
         scope_sql, scope_binds = student_scope_sql(
             "hs.student_id", scoped_class_ids(db, tenant_id, current_user), tenant_id=tenant_id, tag="hws",
@@ -2814,6 +2816,7 @@ def list_point_transactions(
 ):
     """GET /point-transactions/ — list gamification point transactions."""
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    scope_sql, scope_binds = student_account_scope_and(db, tenant_id, current_user, "pt.student_id", tag="spt")
     where = ["pt.tenant_id = :tid"]
     params: dict = {"tid": tenant_id, "limit": limit}
 
@@ -2828,10 +2831,10 @@ def list_point_transactions(
                    u.first_name, u.last_name
             FROM point_transactions pt
             LEFT JOIN users u ON u.id = pt.student_id
-            WHERE {' AND '.join(where)}
+            WHERE {' AND '.join(where)}{scope_sql}
             ORDER BY pt.created_at DESC
             LIMIT :limit
-        """), params).mappings().all()
+        """).bindparams(*scope_binds), params).mappings().all()
         return [dict(r) for r in rows]
     except Exception:
         return []

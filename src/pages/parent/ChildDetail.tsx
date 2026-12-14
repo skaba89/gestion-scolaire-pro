@@ -42,6 +42,7 @@ import { useTenantUrl } from "@/hooks/useTenantUrl";
 import { StudentDigitalBadge } from "@/components/student/StudentDigitalBadge";
 import { CheckInHistoryList } from "@/components/attendance/CheckInHistoryList";
 import { parentsService } from "@/features/parents/services/parentsService";
+import { attendanceSummary, averageOn20 } from "@/lib/student-metrics";
 import { dateFnsLocale } from "@/lib/locale";
 
 const ChildDetail = () => {
@@ -52,14 +53,15 @@ const ChildDetail = () => {
   const { getTenantUrl } = useTenantUrl();
 
   // Verify parent has access to this student
-  const { data: relation } = useQuery({
+  const { data: relation, isLoading: isLoadingRelation } = useQuery({
     queryKey: ["parent-student-relation", tenant?.id, user?.id, studentId],
     queryFn: async () => {
       if (!user?.id || !studentId) return null;
       const { data } = await apiClient.get('/parents/children/', {
         params: { parent_id: user.id, student_id: studentId },
       });
-      return Array.isArray(data) ? data[0] ?? null : data;
+      // L'API renvoie tous les enfants du parent : ne garder que celui de l'adresse.
+      return (Array.isArray(data) ? data : []).find((link) => String(link.student_id) === studentId) ?? null;
     },
     enabled: !!user?.id && !!studentId,
   });
@@ -151,24 +153,9 @@ const ChildDetail = () => {
     grades: data.grades,
   })).sort((a: any, b: any) => b.average - a.average);
 
-  const overallAverage = subjectAverages.length > 0
-    ? subjectAverages.reduce((sum, s) => sum + s.average, 0) / subjectAverages.length
-    : 0;
+  const overallAverage = averageOn20(grades ?? []);
 
-  const attendanceStats = (() => {
-    const stats = {
-      present: attendance?.filter(a => a.status === "PRESENT").length || 0,
-      absent: attendance?.filter(a => a.status === "ABSENT").length || 0,
-      late: attendance?.filter(a => a.status === "LATE").length || 0,
-      excused: attendance?.filter(a => a.status === "EXCUSED").length || 0,
-      total: attendance?.length || 0,
-      rate: 100,
-    };
-    stats.rate = stats.total > 0
-      ? ((stats.present + stats.excused) / stats.total) * 100
-      : 100;
-    return stats;
-  })();
+  const attendanceStats = attendanceSummary(attendance ?? []);
 
   const getAverageColor = (avg: number) => {
     if (avg >= 14) return "text-success";
@@ -176,6 +163,14 @@ const ChildDetail = () => {
     if (avg >= 8) return "text-warning";
     return "text-destructive";
   };
+
+  if (isLoadingRelation) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   if (!relation) {
     return (
@@ -234,13 +229,13 @@ const ChildDetail = () => {
                 )}
               </div>
             </div>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-4">
               <div className="text-center">
-                <div className={`text-2xl font-bold ${getAverageColor(overallAverage)}`}>{overallAverage > 0 ? overallAverage.toFixed(1) : "--"}</div>
+                <div className={`text-2xl font-bold ${overallAverage !== null ? getAverageColor(overallAverage) : "text-muted-foreground"}`}>{overallAverage !== null ? overallAverage.toFixed(1) : "—"}</div>
                 <p className="text-xs text-muted-foreground">{t("childDetail.average")}</p>
               </div>
               <div className="text-center">
-                <div className={`text-2xl font-bold ${attendanceStats.rate >= 90 ? 'text-success' : attendanceStats.rate >= 75 ? 'text-warning' : 'text-destructive'}`}>{attendanceStats.rate.toFixed(0)}%</div>
+                <div className={`text-2xl font-bold ${attendanceStats.rate === null ? 'text-muted-foreground' : attendanceStats.rate >= 90 ? 'text-success' : attendanceStats.rate >= 75 ? 'text-warning' : 'text-destructive'}`}>{attendanceStats.rate !== null ? `${attendanceStats.rate.toFixed(0)}%` : "—"}</div>
                 <p className="text-xs text-muted-foreground">{t("childDetail.attendance")}</p>
               </div>
               <div className="flex flex-col justify-center">
@@ -320,7 +315,7 @@ const ChildDetail = () => {
                     <div key={grade.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
                       <div className="flex-1">
                         <p className="font-medium">{grade.assessments?.name}</p>
-                        <p className="text-sm text-muted-foreground">{grade.assessments?.subjects?.name} • {grade.assessments?.type}</p>
+                        <p className="text-sm text-muted-foreground">{[grade.assessments?.subjects?.name, grade.assessments?.type].filter(Boolean).join(" • ")}</p>
                         {grade.assessments?.date && <p className="text-xs text-muted-foreground">{format(new Date(grade.assessments.date), "dd MMM yyyy", { locale: dateFnsLocale() })}</p>}
                       </div>
                       <div className="text-right"><span className={`text-lg font-bold ${getAverageColor((grade.score / (grade.assessments?.max_score || 20)) * 20)}`}>{grade.score}/{grade.assessments?.max_score || 20}</span></div>

@@ -230,7 +230,7 @@ def get_academic_kpis(
             SELECT
                 COUNT(*) AS total,
                 COALESCE(SUM(CASE WHEN score >= (max_score / 2.0) THEN 1 ELSE 0 END), 0) AS passing,
-                COALESCE(AVG(score), 0) AS avg_grade
+                COALESCE(AVG(score * 20.0 / NULLIF(max_score, 0)), 0) AS avg_grade
             FROM grades
             WHERE tenant_id = :tenant_id {ay_filter}{grade_scope}
         """).bindparams(*grade_binds)
@@ -278,9 +278,10 @@ def get_academic_stats(
     subj_scope, subj_binds = student_scope_and(db, tenant_id, current_user, "g.student_id", tag="aass")
     cls_g_scope, cls_g_binds = student_scope_and(db, tenant_id, current_user, "g.student_id", tag="aacg")
     cls_scope, cls_binds = class_scope_and(db, tenant_id, current_user, "c.id", tag="aacc")
+    enr_scope, enr_binds = student_scope_and(db, tenant_id, current_user, "enrollments.student_id", tag="aahl")
     try:
         ay_id = _resolve_academic_year(db, tenant_id, academic_year_id)
-        
+
         params: dict = {"tenant_id": tenant_id}
         ay_filter = " AND g.academic_year_id = :academic_year_id" if ay_id else ""
         if ay_id:
@@ -292,7 +293,7 @@ def get_academic_stats(
                 s.name AS subject_name,
                 COUNT(g.id) AS total,
                 SUM(CASE WHEN g.score >= (g.max_score / 2.0) THEN 1 ELSE 0 END) AS passing,
-                AVG(g.score) AS avg_grade
+                AVG(g.score * 20.0 / NULLIF(g.max_score, 0)) AS avg_grade
             FROM grades g
             JOIN subjects s ON s.id = g.subject_id
             WHERE g.tenant_id = :tenant_id {ay_filter}{subj_scope}
@@ -305,7 +306,8 @@ def get_academic_stats(
                 c.id   AS class_id,
                 c.name AS class_name,
                 COUNT(g.id) AS total,
-                SUM(CASE WHEN g.score >= (g.max_score / 2.0) THEN 1 ELSE 0 END) AS passing
+                SUM(CASE WHEN g.score >= (g.max_score / 2.0) THEN 1 ELSE 0 END) AS passing,
+                AVG(g.score * 20.0 / NULLIF(g.max_score, 0)) AS avg_grade
             FROM grades g
             -- ACADEMIC-STATS-01 : une note compte dans UNE classe, celle où l'élève était inscrit
             -- l'année de la note (inscription non transférée) ; note sans année : inscription
@@ -326,6 +328,20 @@ def get_academic_stats(
             GROUP BY c.id, c.name
             ORDER BY class_name
         """).bindparams(*cls_g_binds, *cls_binds)
+
+        # Effectif réel par niveau : inscriptions actives, même définition que « totalStudents »
+        # de /academic-kpis/ (``total_students`` de byClass compte des notes, pas des élèves).
+        headcount_sql = text(f"""
+            SELECT l.name AS level_name, COUNT(DISTINCT enrollments.student_id) AS students
+            FROM enrollments
+            LEFT JOIN classes c ON c.id = enrollments.class_id
+            LEFT JOIN levels l ON l.id = c.level_id
+            WHERE enrollments.tenant_id = :tenant_id AND LOWER(enrollments.status) = 'active'
+                {" AND enrollments.academic_year_id = :academic_year_id" if ay_id else ""}{enr_scope}
+            GROUP BY l.name
+            ORDER BY l.name
+        """).bindparams(*enr_binds)
+        headcount_rows = db.execute(headcount_sql, params).fetchall()
 
         subject_rows = db.execute(by_subject_sql, params).fetchall()
         class_rows = db.execute(by_class_sql, params).fetchall()
@@ -353,8 +369,12 @@ def get_academic_stats(
                     "success_rate": round((r.passing / r.total * 100) if r.total else 0.0, 2),
                     "rate": round((r.passing / r.total * 100) if r.total else 0.0, 2), # Alias for DecisionDashboard
                     "total_students": int(r.total),
+                    "average_grade": round(float(r.avg_grade), 2) if r.avg_grade is not None else None,
                 }
                 for r in class_rows
+            ],
+            "headcountByLevel": [
+                {"level_name": r.level_name, "students": int(r.students)} for r in headcount_rows
             ],
         }
     except HTTPException:
@@ -1051,12 +1071,11 @@ def export_ministry_csv(
 
     # Stream the response
     output.seek(0)
-    # Add BOM for Excel UTF-8 compatibility
-    content = "\ufeff" + output.getvalue()
+    content = output.getvalue()
     date_str = datetime.now().strftime("%Y%m%d")
     filename = f"rapport_ministere_{date_str}.csv"
     return StreamingResponse(
-        iter([content.encode("utf-8-sig")]),
+        iter([content.encode("utf-8-sig")]),  # ajoute le BOM attendu par Excel
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
@@ -1261,7 +1280,8 @@ def list_course_enrollments(
     `completed_at` = dernière leçon terminée quand le cours est fini.
     `student_id` est l'identifiant de la fiche élève (students.id)."""
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
-    rows = db.execute(text("""
+    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "d.student_id", tag="elc")
+    rows = db.execute(text(f"""
         WITH published AS (
             SELECT course_id, COUNT(*) AS total
               FROM elearning_lessons WHERE tenant_id = :tid AND is_published
@@ -1281,8 +1301,9 @@ def list_course_enrollments(
           FROM done d
           JOIN published pub ON pub.course_id = d.course_id
           JOIN elearning_courses c ON c.id = d.course_id AND c.tenant_id = :tid
+         WHERE TRUE{scope_sql}
          ORDER BY d.first_done DESC
-    """), {"tid": tenant_id}).mappings().all()
+    """).bindparams(*scope_binds), {"tid": tenant_id}).mappings().all()
     return [{"id": f"{r['course_id']}:{r['student_id']}", **dict(r)} for r in rows]
 
 

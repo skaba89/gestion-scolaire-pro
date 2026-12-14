@@ -157,14 +157,18 @@ class TestCheckInIdor:
         assert resp.status_code == 200, resp.text
         assert _check_in_count(tenant_id) == 1
 
-    def test_teacher_can_check_in_any_student(self):
+    @pytest.mark.skipif(
+        engine.dialect.name != "postgresql",
+        reason="teacher_assignments est créée par migration (PostgreSQL).",
+    )
+    def test_teacher_cannot_check_in_a_student_outside_their_classes(self):
         tenant_id = _make_tenant()
         student_id = _make_student(tenant_id)
 
         resp = client.post(CHECKINS_URL, headers=_as({
             "id": str(uuid.uuid4()), "roles": ["TEACHER"], "tenant_id": tenant_id,
         }), json={"student_id": student_id, "direction": "IN"})
-        assert resp.status_code == 200, resp.text
+        assert resp.status_code == 404, resp.text
 
     def test_student_cannot_read_another_students_check_ins(self):
         tenant_id = _make_tenant()

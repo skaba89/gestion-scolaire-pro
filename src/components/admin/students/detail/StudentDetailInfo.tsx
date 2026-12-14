@@ -8,6 +8,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { isStudentMinor } from "@/lib/studentAge";
 import { intlLocale } from "@/lib/locale";
 import { useTranslation } from "react-i18next";
+import { usePermissions } from "@/hooks/usePermissions";
 
 interface StudentDetailInfoProps {
     student: any;
@@ -27,6 +28,7 @@ export function StudentDetailInfo({
     onRemoveParent
 }: StudentDetailInfoProps) {
     const { t } = useTranslation();
+    const { can } = usePermissions();
     const isMinor = isStudentMinor(student.date_of_birth);
     const hasNoParents = linkedParents.length === 0;
 
@@ -41,11 +43,11 @@ export function StudentDetailInfo({
                         <span>
                             {t("studentsAdmin.cetStudentlabelEstMineurEt", { studentLabel: studentLabel.toLowerCase() })}
                         </span>
-                        <LinkParentDialog
+                        {can("parents:link") && <LinkParentDialog
                             studentId={student.id}
                             tenantId={tenantId}
                             onSuccess={onRefresh}
-                        />
+                        />}
                     </AlertDescription>
                 </Alert>
             )}
@@ -112,11 +114,11 @@ export function StudentDetailInfo({
                                         <Users className="h-4 w-4" />
                                         {t("studentsAdmin.responsables")}
                                     </h3>
-                                    <LinkParentDialog
+                                    {can("parents:link") && <LinkParentDialog
                                         studentId={student.id}
                                         tenantId={tenantId}
                                         onSuccess={onRefresh}
-                                    />
+                                    />}
                                 </div>
                                 <div className="space-y-3">
                                     {linkedParents.length === 0 ? (
@@ -138,14 +140,15 @@ export function StudentDetailInfo({
                                                             <p className="text-xs text-muted-foreground mt-1">Relation: {link.relationship}</p>
                                                         )}
                                                     </div>
-                                                    <Button
+                                                    {can("parents:manage") && <Button
+                                                        aria-label={t("common.delete")}
                                                         variant="ghost"
                                                         size="sm"
                                                         onClick={() => onRemoveParent(link.id, link.type)}
                                                         className="text-destructive hover:text-destructive h-8 w-8 p-0"
                                                     >
                                                         <Trash2 className="h-4 w-4" />
-                                                    </Button>
+                                                    </Button>}
                                                 </div>
                                             </div>
                                         ))

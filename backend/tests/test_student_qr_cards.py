@@ -72,7 +72,7 @@ class TestIssueAndScan:
         assert resp.status_code == 200, resp.text
         code = resp.json()["cards"][0]["card_uid"]
         assert code and code == _card_of(sid)
-        found = client.get(SCAN, params={"qr_code_data": code}, headers=_as(tid, "TEACHER"))
+        found = client.get(SCAN, params={"qr_code_data": code}, headers=_as(tid, "TENANT_ADMIN"))
         assert found.status_code == 200, found.text
         assert found.json()["student_id"] == sid
 
@@ -125,7 +125,7 @@ class TestIsolationAndPermissions:
         tid, other = _tenant(), _tenant()
         foreign = _student(other)
         code = client.post(f"{CARDS}issue/", json={"student_ids": [foreign]}, headers=_as(other, "TENANT_ADMIN")).json()["cards"][0]["card_uid"]
-        assert client.get(SCAN, params={"qr_code_data": code}, headers=_as(tid, "TEACHER")).json() is None
+        assert client.get(SCAN, params={"qr_code_data": code}, headers=_as(tid, "TENANT_ADMIN")).json() is None
 
     @pytest.mark.parametrize("role", ["TEACHER", "STUDENT", "PARENT"])
     def test_roles_without_students_write_cannot_manage_cards(self, role):

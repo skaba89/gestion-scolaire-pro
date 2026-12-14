@@ -68,7 +68,7 @@ export const GradeRowOptimized = memo(function GradeRowOptimized({
       <TableCell className="text-right">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0">
+            <Button aria-label={t("common.actions")} size="sm" variant="ghost" className="h-8 w-8 p-0">
               <MoreHorizontal className="w-4 h-4" />
             </Button>
           </DropdownMenuTrigger>

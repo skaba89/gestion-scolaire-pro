@@ -446,7 +446,7 @@ export const AchievementsList = () => {
                       </Button>
                       <Button
                         variant="destructive"
-                        size="icon"
+                        size="icon" aria-label={t("common.delete")}
                         onClick={() => deleteMutation.mutate(achievement.id)}
                         className="h-8 w-8 rounded-full shadow-sm"
                       >

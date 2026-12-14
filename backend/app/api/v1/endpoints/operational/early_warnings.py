@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.cycle_scope import (
-    is_cycle_restricted, require_students_in_scope, scoped_class_ids, student_scope_sql,
+    is_cycle_restricted, is_student_scope_restricted, require_students_in_scope, scoped_class_ids, student_scope_sql,
 )
 from app.core.database import get_db
 from app.core.security import require_permission
@@ -95,7 +95,7 @@ _SELECT = """
 def _early_warning_scope(db: Session, tenant_id: str, user: dict, column_sql: str):
     """Périmètre par cycle (B2c-2) : ``(" AND <fragment>", binds)`` pour un compte restreint (une
     alerte suit son élève), ``("", [])`` sinon. ``column_sql`` est un littéral du code."""
-    if not is_cycle_restricted(user):
+    if not is_student_scope_restricted(user):
         return "", []
     sql, binds = student_scope_sql(column_sql, scoped_class_ids(db, tenant_id, user), tenant_id=tenant_id, tag="ew")
     return f" AND {sql}", binds

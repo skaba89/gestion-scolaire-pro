@@ -299,8 +299,8 @@ const Invoices = () => {
                                 {payingInvoiceId === invoice.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CreditCard className="w-3.5 h-3.5" /><span className="hidden sm:inline">{t("finance.pay")}</span></>}
                               </Button>
                             )}
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10 rounded-full" onClick={() => setDetailInvoice(invoice)}><Eye className="w-4 h-4" /></Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-muted rounded-full" onClick={() => handleDownloadPDF(invoice)} disabled={downloadingId === invoice.id}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10 rounded-full" aria-label={t("homework.view")} onClick={() => setDetailInvoice(invoice)}><Eye className="w-4 h-4" /></Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-muted rounded-full" aria-label={t("reports.download")} onClick={() => handleDownloadPDF(invoice)} disabled={downloadingId === invoice.id}>
                               {downloadingId === invoice.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                             </Button>
                           </div>

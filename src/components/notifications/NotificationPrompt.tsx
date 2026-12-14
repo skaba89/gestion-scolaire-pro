@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "react-i18next";
 import { Bell, X } from "lucide-react";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 
@@ -9,6 +10,7 @@ interface NotificationPromptProps {
 }
 
 export const NotificationPrompt = ({ onDismiss }: NotificationPromptProps) => {
+  const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
   const { isSupported, permission, isSubscribed, subscribe, isLoading } = usePushNotifications();
@@ -62,7 +64,7 @@ export const NotificationPrompt = ({ onDismiss }: NotificationPromptProps) => {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300">
+    <div className="fixed right-4 left-4 sm:left-auto bottom-[calc(9.5rem+env(safe-area-inset-bottom))] lg:bottom-24 z-50 max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300">
       <Card className="border-primary/20 shadow-lg">
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between">
@@ -71,27 +73,27 @@ export const NotificationPrompt = ({ onDismiss }: NotificationPromptProps) => {
                 <Bell className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <CardTitle className="text-base">Rester informé</CardTitle>
+                <CardTitle className="text-base">{t("notificationPrompt.title")}</CardTitle>
                 <CardDescription className="text-xs">
-                  Ne manquez aucune information importante
+                  {t("notificationPrompt.subtitle")}
                 </CardDescription>
               </div>
             </div>
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={handleDismiss}>
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("common.close")} onClick={handleDismiss}>
               <X className="h-4 w-4" />
             </Button>
           </div>
         </CardHeader>
         <CardContent className="pt-0">
           <p className="text-sm text-muted-foreground mb-4">
-            Activez les notifications pour recevoir des alertes instantanées sur les nouvelles notes, absences et messages.
+            {t("notificationPrompt.body")}
           </p>
           <div className="flex gap-2">
             <Button type="button" onClick={handleEnable} disabled={isLoading} className="flex-1">
-              Activer
+              {t("notificationPrompt.enable")}
             </Button>
             <Button type="button" variant="outline" onClick={handleLater} className="flex-1">
-              Plus tard
+              {t("notificationPrompt.later")}
             </Button>
           </div>
         </CardContent>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ interface TeamStepProps {
 }
 
 export const TeamStep = ({ data, onUpdate }: TeamStepProps) => {
+    const { t } = useTranslation();
     const [admins, setAdmins] = useState(data.admins || []);
     const [newAdmin, setNewAdmin] = useState({ email: '', role: 'ADMIN' });
 
@@ -100,7 +102,7 @@ export const TeamStep = ({ data, onUpdate }: TeamStepProps) => {
                                         </p>
                                     </div>
                                 </div>
-                                <Button
+                                <Button aria-label={t("common.delete")}
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => handleRemoveAdmin(index)}

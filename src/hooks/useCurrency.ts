@@ -89,17 +89,15 @@ export const useCurrency = () => {
   };
   
   const formatCurrencyCompact = (value: number): string => {
-    if (value >= 1000000) {
-      const formatted = (value / 1000000).toFixed(1);
-      return currencyConfig.position === "before" 
-        ? `${currencyConfig.symbol}${formatted}M`
-        : `${formatted}M ${currencyConfig.symbol}`;
-    }
-    if (value >= 1000) {
-      const formatted = (value / 1000).toFixed(1);
+    if (Math.abs(value) >= 1000) {
+      // « 1,8 Md FG » plutôt que « 1800.0M FG ».
+      const formatted = new Intl.NumberFormat(currencyConfig.locale, {
+        notation: "compact",
+        maximumFractionDigits: 1,
+      }).format(value);
       return currencyConfig.position === "before"
-        ? `${currencyConfig.symbol}${formatted}K`
-        : `${formatted}K ${currencyConfig.symbol}`;
+        ? `${currencyConfig.symbol}${formatted}`
+        : `${formatted} ${currencyConfig.symbol}`;
     }
     return formatCurrency(value);
   };

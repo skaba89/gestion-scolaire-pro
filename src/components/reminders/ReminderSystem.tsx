@@ -317,7 +317,7 @@ export const ReminderSystem = () => {
             <Badge variant="secondary">{activeReminders.length}</Badge>
           )}
         </CardTitle>
-        <Button variant="ghost" size="icon" onClick={() => setShowSettings(!showSettings)}>
+        <Button aria-label={t("common.settings")} variant="ghost" size="icon" onClick={() => setShowSettings(!showSettings)}>
           <Settings className="w-4 h-4" />
         </Button>
       </CardHeader>
@@ -435,6 +435,7 @@ interface ReminderItemProps {
 }
 
 const ReminderItem = ({ reminder, getIcon, getTypeColor, onDismiss }: ReminderItemProps) => {
+  const { t } = useTranslation();
   const handleClick = () => {
     if (reminder.link) {
       if (isSafeRedirect(reminder.link)) {
@@ -454,6 +455,7 @@ const ReminderItem = ({ reminder, getIcon, getTypeColor, onDismiss }: ReminderIt
       onClick={handleClick}
     >
       <Button
+        aria-label={t("common.close")}
         variant="ghost"
         size="icon"
         className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"

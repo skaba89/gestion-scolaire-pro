@@ -75,6 +75,7 @@ export const TeacherRow = ({ teacher, onView, onAssign, onDelete, style, classNa
                         <span className="hidden sm:inline">{t("teachingAdmin.details")}</span>
                     </Button>
                     <Button
+                        aria-label={t("common.delete")}
                         variant="ghost"
                         size="sm"
                         className="h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"

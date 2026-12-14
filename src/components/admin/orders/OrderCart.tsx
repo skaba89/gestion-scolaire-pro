@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Trash2, Plus, Minus, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,6 +20,7 @@ interface OrderCartProps {
 }
 
 export const OrderCart = ({ items, onUpdateQuantity, onRemove }: OrderCartProps) => {
+    const { t } = useTranslation();
     const { formatCurrency } = useCurrency();
 
     return (
@@ -56,7 +58,7 @@ export const OrderCart = ({ items, onUpdateQuantity, onRemove }: OrderCartProps)
                                     <TableCell className="text-center font-medium text-muted-foreground">{formatCurrency(item.unit_price)}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center justify-center gap-3">
-                                            <Button
+                                            <Button aria-label={t("common.decrease")}
                                                 variant="outline"
                                                 size="icon"
                                                 className="h-8 w-8 rounded-lg border-primary/10 hover:bg-primary/5 active:scale-95 transition-all"
@@ -66,7 +68,7 @@ export const OrderCart = ({ items, onUpdateQuantity, onRemove }: OrderCartProps)
                                                 <Minus className="h-3 w-3" />
                                             </Button>
                                             <span className="w-8 text-center font-bold text-sm">{item.quantity}</span>
-                                            <Button
+                                            <Button aria-label={t("common.add")}
                                                 variant="outline"
                                                 size="icon"
                                                 className="h-8 w-8 rounded-lg border-primary/10 hover:bg-primary/5 active:scale-95 transition-all"
@@ -78,7 +80,7 @@ export const OrderCart = ({ items, onUpdateQuantity, onRemove }: OrderCartProps)
                                     </TableCell>
                                     <TableCell className="text-right font-bold text-primary pr-6">{formatCurrency(item.total_price)}</TableCell>
                                     <TableCell className="pr-6">
-                                        <Button
+                                        <Button aria-label={t("common.delete")}
                                             variant="ghost"
                                             size="icon"
                                             className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-all rounded-lg"

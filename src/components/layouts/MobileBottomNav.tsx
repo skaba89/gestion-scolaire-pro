@@ -1,6 +1,7 @@
 import { useEducationModules } from "@/hooks/useEducationModules";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { activeHref } from "@/lib/nav-active";
 import { useTenant } from "@/contexts/TenantContext";
 
 interface NavItemProps {
@@ -14,12 +15,12 @@ const NavItem = ({ href, label, icon: Icon, isActive }: NavItemProps) => (
   <Link
     to={href}
     className={cn(
-      "flex flex-col items-center justify-center flex-1 h-full gap-1 transition-colors relative",
+      "flex flex-col items-center justify-center flex-1 min-w-0 h-full gap-1 transition-colors relative",
       isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
     )}
   >
     <Icon className={cn("h-5 w-5", isActive && "animate-in zoom-in-75 duration-300")} />
-    <span className="text-[10px] font-medium leading-none">{label}</span>
+    <span className="text-[10px] font-medium leading-none max-w-full truncate px-0.5">{label}</span>
     {isActive && (
       <span className="absolute top-1 w-1 h-1 bg-primary rounded-full" />
     )}
@@ -41,10 +42,13 @@ export const MobileBottomNav = ({ items }: MobileBottomNavProps) => {
 
   if (!tenant) return null;
 
+  const visibleItems = items.filter(item => isPathEnabled(item.href));
+  const currentHref = activeHref(location.pathname, visibleItems.map(item => item.href));
+
   return (
     <nav className="fixed bottom-0 left-0 right-0 h-16 bg-background/80 backdrop-blur-lg border-t z-50 flex items-center justify-around px-2 lg:hidden safe-area-bottom shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
-      {items.filter(item => isPathEnabled(item.href)).map((item) => {
-        const isActive = location.pathname === item.href || (item.href !== `/${tenant.slug}/admin` && location.pathname.startsWith(item.href));
+      {visibleItems.map((item) => {
+        const isActive = item.href === currentHref;
         return (
           <NavItem
             key={item.href}

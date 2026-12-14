@@ -272,7 +272,7 @@ def test_school_life_assessment_list_is_limited_to_classes_of_the_cycle(school, 
     mine = {str(schooling["a_cp"]), str(schooling["a_cp_empty"])}
     assert ids(call(school, "director", "GET", "/school-life/assessments/")) == mine
     everything = mine | {str(schooling["a_6e"]), str(schooling["a_nocls"])}
-    for who in ("secretary_free", "admin_residual", "teacher"):
+    for who in ("secretary_free", "admin_residual"):
         assert ids(call(school, who, "GET", "/school-life/assessments/")) == everything, who
 
 
@@ -303,7 +303,7 @@ def test_school_life_grade_list_follows_the_student(school, schooling):
     assert ids(call(school, "director", "GET", "/school-life/grades/")) == sid(schooling, "g_cp", "g_cp_old")
     assert ids(call(school, "director", "GET", "/school-life/grades/", params={"student_id": str(schooling["s_6e"])})) == set()
     everything = sid(schooling, "g_cp", "g_cp_old", "g_6e", "g_none")
-    for who in ("secretary_free", "admin_residual", "teacher"):
+    for who in ("secretary_free", "admin_residual"):
         assert ids(call(school, who, "GET", "/school-life/grades/")) == everything, who
 
 
@@ -387,7 +387,7 @@ def test_school_life_attendance_list_follows_the_student(school, schooling):
     hidden = call(school, "secretary", "GET", "/school-life/attendance/", params={"student_ids": str(schooling["s_6e"])})
     assert ids(hidden) == set()
     everything = sid(schooling, "att_cp", "att_cp_old", "att_6e", "att_none")
-    for who in ("secretary_free", "admin_residual", "teacher"):
+    for who in ("secretary_free", "admin_residual"):
         assert ids(call(school, who, "GET", "/school-life/attendance/")) == everything, who
 
 
@@ -486,7 +486,7 @@ def test_check_in_sessions_are_limited_to_classes_of_the_cycle_with_exact_total(
     assert ids(listed) == sid(life, "ses_cp") and listed.json()["total"] == 1
     hidden = call(school, "secretary", "GET", "/school-life/check-ins/sessions/", params={"class_id": str(life["cls_6e"])})
     assert hidden.json()["total"] == 0 and hidden.json()["items"] == []
-    for who in ("secretary_free", "admin_residual", "teacher"):
+    for who in ("secretary_free", "admin_residual"):
         free = call(school, who, "GET", "/school-life/check-ins/sessions/")
         assert ids(free) == sid(life, "ses_cp", "ses_6e", "ses_nocls") and free.json()["total"] == 3, who
 
@@ -1197,7 +1197,7 @@ def test_gamification_stats_stay_denied(school, who):
 # --- Comptes non restreints, parents, enseignants -------------------------------------------------
 
 @needs_postgres
-@pytest.mark.parametrize("who", ["secretary_free", "admin_residual", "teacher"])
+@pytest.mark.parametrize("who", ["secretary_free", "admin_residual"])
 def test_unrestricted_accounts_keep_their_reads(school, life, who):
     for url in ("/school-life/check-ins/", "/school-life/check-ins/sessions/", "/school-life/check-ins/assignments/",
                 "/school-life/event-registrations/", "/school-life/appointment-slots/appointments/"):

@@ -19,7 +19,7 @@ import { useCurrency } from "@/hooks/useCurrency";
 
 export const RevenueTrendChart = () => {
     const { tenant } = useTenant();
-    const { formatCurrency } = useCurrency();
+    const { formatCurrency, formatCurrencyCompact } = useCurrency();
     const { data: trendData, isLoading, isError, refetch } = useQuery(
         analyticsQueries.revenueTrend(tenant?.id || "")
     );
@@ -59,7 +59,7 @@ export const RevenueTrendChart = () => {
             <CardContent>
                 <div className="h-[250px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={trendData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                        <LineChart data={trendData} margin={{ top: 5, right: 30, left: 12, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" vertical={false} />
                             <XAxis
                                 dataKey="period"
@@ -77,7 +77,7 @@ export const RevenueTrendChart = () => {
                                 fontSize={10}
                                 tickLine={false}
                                 axisLine={false}
-                                tickFormatter={(val) => `${val / 1000}k`}
+                                tickFormatter={(val) => formatCurrencyCompact(val)}
                             />
                             <Tooltip
                                 contentStyle={{

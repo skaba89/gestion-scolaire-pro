@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ export const ForumList = ({
     onDelete,
     onNewForum,
 }: ForumListProps) => {
+    const { t } = useTranslation();
     if (!forums || forums.length === 0) {
         return (
             <Card className="p-8 text-center">
@@ -68,10 +70,10 @@ export const ForumList = ({
                                     Créé le {format(new Date(forum.created_at), "dd MMMM yyyy", { locale: fr })}
                                 </div>
                                 <div className="flex justify-end gap-2">
-                                    <Button variant="ghost" size="sm" onClick={() => onEdit(forum)}>
+                                    <Button aria-label={t("common.edit")} variant="ghost" size="sm" onClick={() => onEdit(forum)}>
                                         <Edit className="h-4 w-4" />
                                     </Button>
-                                    <Button
+                                    <Button aria-label={t("common.delete")}
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => {

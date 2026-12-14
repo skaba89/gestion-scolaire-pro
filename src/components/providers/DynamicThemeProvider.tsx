@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { useSettings } from "@/hooks/useSettings";
+import { readableForeground } from "@/lib/contrast";
 
 /**
  * Helper to convert hex to HSL values (space separated) for Tailwind/Shadcn
@@ -62,6 +63,12 @@ export function DynamicThemeProvider({ children }: { children: React.ReactNode }
                 const hslValues = hexToHSLValues(hexValue);
                 if (hslValues) {
                     root.style.setProperty(variable, hslValues);
+                    // Le texte posé sur la couleur de l'école doit rester lisible (ex. : texte
+                    // noir sur une couleur secondaire ardoise).
+                    const foreground = readableForeground(hslValues);
+                    if (foreground && ["--primary", "--secondary", "--accent"].includes(variable)) {
+                        root.style.setProperty(`${variable}-foreground`, foreground);
+                    }
                     // Also set the ring color to primary for better UI focus states
                     if (variable === "--primary") {
                         root.style.setProperty("--ring", hslValues);

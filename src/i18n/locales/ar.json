@@ -1,5 +1,22 @@
 {
   "common": {
+    "approve": "قبول",
+    "copy": "نسخ",
+    "decrease": "تقليل",
+    "gridView": "عرض شبكي",
+    "history": "السجل",
+    "linkedin": "ملف LinkedIn",
+    "listView": "عرض قائمة",
+    "moveDown": "تحريك لأسفل",
+    "moveUp": "تحريك لأعلى",
+    "openLink": "فتح الرابط",
+    "qrCode": "عرض رمز QR",
+    "reject": "رفض",
+    "send": "إرسال",
+    "settings": "الإعدادات",
+    "view": "عرض",
+    "emoji": "إضافة رمز تعبيري",
+    "like": "إرسال إعجاب",
     "gender": {
       "male": "ذكر",
       "female": "أنثى",
@@ -100,7 +117,15 @@
       "setupStartFailed": "تعذّر بدء تفعيل المصادقة متعددة العوامل"
     }
   },
+  "notificationPrompt": {
+    "title": "ابقَ على اطلاع",
+    "subtitle": "لا تفوّت أي معلومة مهمة",
+    "body": "فعّل الإشعارات لتلقي تنبيهات حول الدرجات الجديدة والغيابات والرسائل.",
+    "enable": "تفعيل",
+    "later": "لاحقًا"
+  },
   "nav": {
+    "evaluationPeriods": "فترات التقييم",
     "dashboard": "لوحة التحكم",
     "students": "الطلاب",
     "teachers": "المعلمون",
@@ -225,7 +250,7 @@
     "createTenantBtn": "إنشاء مؤسستي",
     "statStudents": "{{label}} المسجلون",
     "statPendingAdmissions": "الطلبات المعلقة",
-    "statPendingInvoices": "الفواتير المعلقة",
+    "statPendingInvoices": "المبلغ المتبقي للتحصيل",
     "statAcademicYear": "السنة الدراسية",
     "quickActions": "الإجراءات السريعة",
     "quickAdmissions": "القبول",
@@ -2128,6 +2153,10 @@
     "emptyDescription": "أنشئ أول نادٍ طلابي"
   },
   "departments": {
+    "head": "رئيس القسم",
+    "noHead": "بدون رئيس",
+    "currentHead": "الرئيس الحالي",
+    "headHelp": "لا يرى سوى طلاب الفصول المرتبطة بقسمه. وبدون قسم لا يرى أي طالب.",
     "deleteConfirm": "هل أنت متأكد من أنك تريد حذف هذا القسم؟",
     "createSuccess": "تم إنشاء القسم بنجاح",
     "updateSuccess": "تم تحديث القسم بنجاح",
@@ -3669,6 +3698,9 @@
       "overdue": "متأخرة"
     },
     "childCard": {
+      "presentCount": "{{count}} حضور",
+      "absentCount": "{{count}} غياب",
+      "lateCount": "{{count}} تأخر",
       "primaryContact": "جهة الاتصال الرئيسية",
       "details": "التفاصيل والدرجات",
       "reportCards": "كشوف النقاط",
@@ -3898,6 +3930,7 @@
   },
   "teacherPortal": {
     "slots": {
+      "deleteTitle": "هل تريد حذف هذا الموعد؟",
       "deleted": "تم حذف الموعد",
       "onlinePlaceholder": "https://meet.google.com/...",
       "roomPlaceholder": "القاعة 101، المكتب..."
@@ -4327,6 +4360,7 @@
     }
   },
   "adminDashboard": {
+    "noLevel": "بدون مستوى",
     "attendanceRate30": "نسبة الحضور (30 يومًا)",
     "overallAverage": "المعدل العام",
     "headcountByLevel": "الأعداد حسب المستوى ({{label}})",
