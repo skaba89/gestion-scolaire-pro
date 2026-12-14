@@ -635,7 +635,7 @@ def create_student_parent_link(
     request: Request,
     link: StudentParentLinkRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("settings:write")),
+    current_user: dict = Depends(require_permission("parents:link")),
 ):
     """POST /student-parents/ — mirrors POST /parents/link/"""
     from app.schemas.parents import ParentStudentCreate

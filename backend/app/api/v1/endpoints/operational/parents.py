@@ -411,12 +411,13 @@ def create_parent_student_link(
     request: Request,
     link: LinkRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission("settings:write")),
+    current_user: dict = Depends(require_permission("parents:link")),
 ):
     """Create a parent-student link."""
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     if not tenant_id:
         raise HTTPException(status_code=403, detail="No tenant context")
+    require_student_in_scope(db, tenant_id, current_user, link.student_id)
     try:
         obj_in = ParentStudentCreate(
             parent_id=link.parent_id,

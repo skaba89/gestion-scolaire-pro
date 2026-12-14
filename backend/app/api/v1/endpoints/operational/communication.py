@@ -10,7 +10,7 @@ import datetime, json
 from app.core.cycle_scope import family_account_scope_sql, is_student_scope_restricted, scoped_class_ids, student_scope_clause
 from app.core.database import get_db
 from app.core.idempotency import get_idempotent_response_or_lock, store_idempotent_response
-from app.core.security import get_current_user, require_permission
+from app.core.security import get_current_user, require_permission, user_has_permission
 from app.core.tenant_refs import ensure_in_tenant
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.utils.audit import log_audit
@@ -44,6 +44,33 @@ class WhatsAppReplyCreate(BaseModel):
 
 # ─── Announcements ────────────────────────────────────────────────────────────
 
+# Rôles proposés par le formulaire d'annonce : tous cochés = annonce pour tout le monde,
+# y compris les rôles que le formulaire ne propose pas (ancien élève, par exemple).
+ANNOUNCEMENT_ROLES = {"TENANT_ADMIN", "DIRECTOR", "TEACHER", "STUDENT", "PARENT", "STAFF"}
+
+
+def _announcement_audience_sql(user: dict) -> tuple[str, dict]:
+    """Une annonce n'est lue que par ses destinataires, son auteur et ceux qui gèrent les
+    annonces (communications:write). Sans destinataire précisé, elle est pour tout le monde.
+    ``to_jsonb`` : la colonne est JSONB ou text[] selon l'ancienneté de la base ; une
+    liste vide y est enregistrée « {} » (littéral de tableau PostgreSQL lu comme du JSON)."""
+    if user_has_permission(user, "communications:write"):
+        return "", {}
+    roles = set(user.get("roles") or [])
+    if "DEPARTMENT_HEAD" in roles:
+        roles |= {"STAFF", "TEACHER"}  # non proposé par le formulaire : il reçoit celles de l'équipe
+    targets = "COALESCE(to_jsonb(target_roles), '[]'::jsonb)"
+    return f""" AND (author_id = CAST(:reader_id AS uuid)
+              OR {targets} IN ('[]'::jsonb, '{{}}'::jsonb, 'null'::jsonb)
+              OR {targets} @> CAST(:everyone AS jsonb)
+              OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(
+                         CASE WHEN jsonb_typeof({targets}) = 'array' THEN {targets} ELSE '[]'::jsonb END) AS r(role)
+                         WHERE r.role = ANY(:reader_roles)))""", {
+        "reader_id": str(user.get("id")), "everyone": json.dumps(sorted(ANNOUNCEMENT_ROLES)),
+        "reader_roles": sorted(roles),
+    }
+
+
 @router.get("/announcements/")
 def get_announcements(
     request: Request,
@@ -54,15 +81,16 @@ def get_announcements(
 ):
     try:
         tenant_id = str(resolve_current_tenant_id(request, current_user, db))
-        query = text("""
+        audience, binds = _announcement_audience_sql(current_user)
+        query = text(f"""
             SELECT id, tenant_id, author_id, title, content, target_roles, pinned, published_at, created_at, deleted_at
             FROM announcements
-            WHERE tenant_id = :tenant_id AND deleted_at IS NULL
+            WHERE tenant_id = :tenant_id AND deleted_at IS NULL{audience}
             ORDER BY pinned DESC, created_at DESC
             LIMIT :limit OFFSET :offset
         """)
         result = db.execute(query, {
-            "tenant_id": tenant_id, "limit": page_size, "offset": (page - 1) * page_size,
+            "tenant_id": tenant_id, "limit": page_size, "offset": (page - 1) * page_size, **binds,
         }).mappings().all()
         return result
     except Exception as e:
@@ -79,8 +107,8 @@ def create_announcement(
     # SECURITY (institutional-readiness audit, 2026-09): previously
     # get_current_user() only — any authenticated user of any role
     # (STUDENT, PARENT, ALUMNI included) could broadcast a school-wide
-    # announcement. GET /announcements/ intentionally stays ungated: reading
-    # announcements is meant to be broad (that's the point of the feature).
+    # announcement. GET /announcements/ needs no permission, but only returns
+    # what is addressed to the reader (_announcement_audience_sql).
     current_user: dict = Depends(require_permission("communications:write")),
 ):
     try:
