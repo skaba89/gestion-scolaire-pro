@@ -1,7 +1,9 @@
 from typing import Optional, List, Literal
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from uuid import UUID
 from datetime import date, datetime
+
+from app.schemas.date_order import check_date_order
 
 # --- Academic Year ---
 class AcademicYearBase(BaseModel):
@@ -12,7 +14,7 @@ class AcademicYearBase(BaseModel):
     is_current: bool = False
 
 class AcademicYearCreate(AcademicYearBase):
-    pass
+    _dates = model_validator(mode="after")(check_date_order)
 
 class AcademicYearUpdate(BaseModel):
     name: Optional[str] = None
@@ -20,6 +22,8 @@ class AcademicYearUpdate(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     is_current: Optional[bool] = None
+
+    _dates = model_validator(mode="after")(check_date_order)
 
 class AcademicYear(AcademicYearBase):
     id: UUID
@@ -42,7 +46,7 @@ class TermBase(BaseModel):
     is_active: bool = False
 
 class TermCreate(TermBase):
-    pass
+    _dates = model_validator(mode="after")(check_date_order)
 
 class TermUpdate(BaseModel):
     name: Optional[str] = None
@@ -50,6 +54,8 @@ class TermUpdate(BaseModel):
     end_date: Optional[date] = None
     sequence_number: Optional[int] = None
     is_active: Optional[bool] = None
+
+    _dates = model_validator(mode="after")(check_date_order)
 
 class Term(TermBase):
     id: UUID
@@ -211,7 +217,7 @@ class SemesterBase(BaseModel):
     credits_required_to_advance: Optional[float] = None
 
 class SemesterCreate(SemesterBase):
-    pass
+    _dates = model_validator(mode="after")(check_date_order)
 
 class SemesterUpdate(BaseModel):
     name: Optional[str] = None
@@ -220,6 +226,8 @@ class SemesterUpdate(BaseModel):
     end_date: Optional[date] = None
     is_active: Optional[bool] = None
     credits_required_to_advance: Optional[float] = None
+
+    _dates = model_validator(mode="after")(check_date_order)
 
 class Semester(SemesterBase):
     id: UUID
