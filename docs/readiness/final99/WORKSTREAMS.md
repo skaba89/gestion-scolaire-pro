@@ -8,7 +8,7 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 |---|---|---|---|
 | P01 CI/CD | en cours | correctif du parcours 23 (#765, fusionnée) | surveiller la stabilité |
 | P02 Audit et utilisateurs | fusionné | #765 | — |
-| P03 RLS | développé | #759 | relecture humaine obligatoire |
+| P03 RLS | fusionné | #759 | déploiement sur accord |
 | P04 Requêtes | en cours | #759, #771 | notes, statistiques de présence |
 | P05 Exports | audité en partie | — | génération asynchrone des gros volumes |
 | P06 Charge | outil prêt | — | hôte calme ou dédié |
@@ -28,7 +28,7 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 | Ordre | PR | Fichiers principaux | Dépend de |
 |---:|---|---|---|
 | — | #765 | fusionnée le 14 décembre | — |
-| 2 | #759 | migration RLS | relecture humaine |
+| — | #759 | fusionnée le 14 décembre | — |
 | 3 | #769 | `payments.py`, `models/payment.py` | #759 |
 | 4 | #770 | `analytics.py` | — |
 | 5 | #771 | `attendance.py` | — |
@@ -44,7 +44,7 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 
 ## Migrations
 
-Une seule chaîne : `20261213_0001` (`main`) → `20261213_0002` (#759) → `20261214_0002` (#769) → `20261214_0003` (#768) → `20261214_0004` (#774).
+Une seule chaîne : `20261213_0002` (`main`, #759) → `20261214_0002` (#769) → `20261214_0003` (#768) → `20261214_0004` (#774).
 Montée, descente et remontée vérifiées sur base neuve pour les trois dernières. Celle de #774 demande une courte interruption :
 l'ancienne version de l'application refuse le nouveau schéma. Toute nouvelle migration se place à la suite.
 

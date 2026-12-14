@@ -1,6 +1,6 @@
 # FINAL99 — index des livrables
 
-Référence : `main` `3f5a0c98`, 14 décembre 2026. Un livrable déjà couvert par un document existant n'est pas recopié : la
+Référence : `main` `29f23875`, 14 décembre 2026. Un livrable déjà couvert par un document existant n'est pas recopié : la
 colonne « Où » y renvoie. **« À faire » veut dire qu'aucune preuve n'existe encore.**
 
 | # | Livrable | Où | État |
