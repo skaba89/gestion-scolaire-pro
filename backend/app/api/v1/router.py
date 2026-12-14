@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request
 from app.api.v1.endpoints.core import users, storage, realtime, auth, rgpd, analytics, mfa, tenants, notifications, audit, health, ai, public_pages, webhooks, search, imports as data_imports, billing, platform, saas_enterprise, ministry, whatsapp_webhook
 from app.api.v1.endpoints.academic import students, grades, academic_years, campuses, levels, subjects, departments, terms, assessments, teachers, attendance, homework, transcripts, faculties, semesters, teaching_units, exam_sessions
 from app.api.v1.endpoints.academic import elearning
-from app.api.v1.endpoints.finance import payments, payment_schedules, reminder_automation
+from app.api.v1.endpoints.finance import family_account, payments, payment_schedules, reminder_automation
 from app.api.v1.endpoints.operational import infrastructure, hr, school_life, parents, admissions, schedule, communication, surveys, kiosk, early_warnings
 from app.api.v1.endpoints.operational import departments as dept_portal
 from app.api.v1.endpoints.operational import alumni as alumni_portal
@@ -107,6 +107,7 @@ api_router.include_router(homework.router, prefix="/homework", tags=["Homework"]
 
 # Finance routes
 api_router.include_router(reminder_automation.router, prefix="/payments/reminders/automation", tags=["Payments"])
+api_router.include_router(family_account.router, prefix="/payments/families", tags=["Payments"])
 api_router.include_router(payments.router, prefix="/payments", tags=["Payments"])
 api_router.include_router(payment_schedules.router, prefix="/payment-schedules", tags=["Payment Schedules"])
 

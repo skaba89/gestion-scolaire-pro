@@ -3653,6 +3653,12 @@
             "none": "Aucun enfant associé",
             "noneHint": "Contactez l'administration pour associer vos enfants à votre compte."
         },
+        "familyAccount": {
+            "title": "Compte famille",
+            "upToDate": "À jour",
+            "total": "Total à payer",
+            "overdue": "dont {{amount}} en retard"
+        },
         "invoiceStats": {
             "toPay": "À payer",
             "paid": "Payé",
