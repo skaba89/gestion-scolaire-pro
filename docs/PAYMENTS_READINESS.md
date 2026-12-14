@@ -17,6 +17,7 @@ au fichier/endpoint qui l'implémente.
 | Audit log systématique | ✅ | `log_audit()` appelé avant chaque `commit()` sur `register_payment`, `reverse_payment`, `create_invoice`, `update_invoice`, `create_fee`, `update_fee` |
 | Historique de paiement | ✅ | `GET /payments/` avec filtre `student_id`, pagination |
 | Relance impayés | ✅ | `POST /payments/send-reminders/` — un message par parent, toutes ses factures en retard (y compris payées en partie et tranches échues), sans plafond ni doublon le même jour ; aperçu avant envoi : `GET /payments/reminders/preview/`. Retard calculé, jamais stocké (`app/services/debt_reminders.py`). Pas encore de relance planifiée |
+| Compte famille | ✅ | `GET /payments/families/` et `/{parent_id}/` : solde de tous les enfants d'un parent ; `POST /payments/families/{parent_id}/register/` : un encaissement réparti par facture, tout ou rien, clé d'idempotence obligatoire, reçu commun (`N`, lignes `N-1`, `N-2`…). Parent : `GET /parents/family-account/`. Mobile Money groupé et chèque non couverts |
 | Tableau des impayés | ✅ (données) | `GET /analytics/debt-aging/` — répartition par ancienneté de créance |
 | Dashboard financier | ✅ | `GET /analytics/financial-kpis/`, `/revenue-trend/`, `/revenue-by-category/` |
 | Export brut des paiements | ✅ **ajouté cette phase** | `GET /payments/export/` (CSV, filtrable par élève/statut, audité) |
