@@ -26,6 +26,7 @@ import { Search, Plus, CreditCard, Receipt, Pencil, Trash2, CalendarDays, Downlo
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Invoice, PaymentStatus } from "../types";
+import { displayInvoiceStatus } from "../utils/invoiceStatus";
 import { InvoiceActions } from "@/components/invoices/InvoiceActions";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { DataTablePagination } from "@/components/ui/DataTablePagination";
@@ -235,8 +236,8 @@ export const InvoiceList = ({
                                                     }
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Badge variant={statusConfig[invoice.status as PaymentStatus]?.variant || "outline"}>
-                                                        {statusConfig[invoice.status as PaymentStatus]?.label || invoice.status}
+                                                    <Badge variant={statusConfig[displayInvoiceStatus(invoice) as PaymentStatus]?.variant || "outline"}>
+                                                        {statusConfig[displayInvoiceStatus(invoice) as PaymentStatus]?.label || invoice.status}
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell className="text-right">
