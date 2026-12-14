@@ -4091,6 +4091,7 @@
     "sync": "Sincronizar"
   },
   "qrScanner": {
+    "switchCamera": "Cambiar de cámara",
     "noCamera": "No se detectó ninguna cámara",
     "denied": "Acceso a la cámara denegado.",
     "startFailed": "No se pudo iniciar el escáner.",

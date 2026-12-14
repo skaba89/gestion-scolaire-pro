@@ -4049,6 +4049,7 @@
         "sync": "Synchroniser"
     },
     "qrScanner": {
+        "switchCamera": "Changer de caméra",
         "noCamera": "Aucune caméra détectée",
         "denied": "Accès à la caméra refusé.",
         "startFailed": "Impossible de démarrer le scanner.",

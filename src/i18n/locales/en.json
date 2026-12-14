@@ -4049,6 +4049,7 @@
     "sync": "Sync"
   },
   "qrScanner": {
+    "switchCamera": "Switch camera",
     "noCamera": "No camera detected",
     "denied": "Camera access denied.",
     "startFailed": "Could not start the scanner.",

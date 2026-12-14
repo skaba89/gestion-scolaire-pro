@@ -4125,6 +4125,7 @@
     "sync": "同步"
   },
   "qrScanner": {
+    "switchCamera": "切换摄像头",
     "noCamera": "未检测到摄像头",
     "denied": "摄像头访问被拒绝。",
     "startFailed": "无法启动扫描器。",
