@@ -15,11 +15,14 @@ export interface UserWithRoles {
     created_at: string | null;
 }
 
+/** Comptes par rôle dans tout l'établissement, quels que soient la page et les filtres. */
+export type RoleCounts = Partial<Record<AppRole, number>>;
+
 export const userQueries = {
     all: (tenantId: string, options?: { page?: number; pageSize?: number; role?: string; search?: string }) => ({
         queryKey: ["users", tenantId, options] as const,
         queryFn: async () => {
-            if (!tenantId) return { users: [], totalCount: 0 };
+            if (!tenantId) return { users: [], totalCount: 0, roleCounts: {} as RoleCounts };
 
             const response = await apiClient.get("/users/", {
                 params: {
@@ -33,7 +36,8 @@ export const userQueries = {
             // The backend returns a paginated object: { items: [], total: ... }
             return {
                 users: (response.data?.items || []) as UserWithRoles[],
-                totalCount: response.data.total || 0
+                totalCount: response.data.total || 0,
+                roleCounts: (response.data?.role_counts || {}) as RoleCounts
             };
         },
         enabled: !!tenantId,

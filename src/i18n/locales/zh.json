@@ -662,11 +662,26 @@
     "colUser": "用户",
     "colEmail": "电子邮件",
     "colAction": "操作",
-    "colTable": "表格",
+    "colTable": "类型",
     "colLevel": "级别",
     "colDetails": "详情",
     "csvDownloaded": "CSV已下载",
-    "generatedOn": "生成于"
+    "generatedOn": "生成于",
+    "actionLoginFailed": "登录失败",
+    "actionSessionEvicted": "会话已关闭",
+    "actionPayment": "已登记付款",
+    "actionExport": "导出",
+    "actionImport": "导入",
+    "tableAuth": "登录",
+    "tableUsers": "用户",
+    "tableParents": "家长",
+    "tableSchedule": "课程表",
+    "tableAdmissions": "入学申请",
+    "tableTenant": "学校",
+    "tablePublicPages": "公开页面",
+    "unknownAuthor": "已删除或外部账户",
+    "entries_one": "{{count}} 条记录",
+    "entries_other": "{{count}} 条记录"
   },
   "badges": {
     "noClass": "无班级",
@@ -3023,7 +3038,8 @@
     "deleteConfirm": "您确定要删除此用户吗？",
     "configuration": "配置",
     "teacherEditInfo": "可从教师档案中修改",
-    "badgeNew": "新"
+    "badgeNew": "新",
+    "byRole": "按角色统计账户"
   },
   "planRequired": {
     "aiAssistant": "AI 助手包含在贵机构的订阅中。订阅激活前无法使用。",

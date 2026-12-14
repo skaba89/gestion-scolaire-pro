@@ -1,3 +1,4 @@
+import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/hooks/use-toast";
@@ -12,6 +13,7 @@ import {
   Trash2,
   RefreshCw,
 } from "lucide-react";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useAuditLogs } from "@/hooks/queries/useAuditLogs";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { csvCell, escapeHTML } from '@/lib/security';
@@ -43,23 +45,32 @@ const AuditLogs = () => {
     UPDATE: { label: t("auditLogs.actionUpdate"), icon: Edit, color: "bg-amber-500" },
     DELETE: { label: t("auditLogs.actionDelete"), icon: Trash2, color: "bg-red-500" },
     SOFT_DELETE: { label: t("auditLogs.actionSoftDelete"), icon: Trash2, color: "bg-orange-500" },
+    LOGIN_SUCCESS: { label: t("auditLogs.actionLogin"), icon: LogIn, color: "bg-green-600" },
+    LOGIN_FAILED: { label: t("auditLogs.actionLoginFailed"), icon: LogIn, color: "bg-red-500" },
+    SESSION_EVICTED: { label: t("auditLogs.actionSessionEvicted"), icon: LogOut, color: "bg-gray-500" },
+    REGISTER_PAYMENT: { label: t("auditLogs.actionPayment"), icon: UserPlus, color: "bg-blue-500" },
+    EXPORT: { label: t("auditLogs.actionExport"), icon: Activity, color: "bg-gray-500" },
+    IMPORT: { label: t("auditLogs.actionImport"), icon: UserPlus, color: "bg-blue-500" },
+    RESET_PASSWORD: { label: t("auditLogs.actionResetPassword"), icon: RefreshCw, color: "bg-purple-500" },
     PASSWORD_RESET: { label: t("auditLogs.actionResetPassword"), icon: RefreshCw, color: "bg-purple-500" },
   };
 
+  // Types enregistrés par le serveur (`resource_type`).
   const TABLE_LABELS: Record<string, string> = {
-    profiles: t("auditLogs.tableProfiles"),
-    user_roles: t("auditLogs.tableRoles"),
-    students: StudentsLabel,
-    teachers: t("auditLogs.tableTeachers"),
-    classrooms: t("auditLogs.tableClasses"),
-    grades: t("auditLogs.tableGrades"),
-    attendance: t("auditLogs.tableAttendance"),
-    invoices: t("auditLogs.tableInvoices"),
-    payments: t("auditLogs.tablePayments"),
-    homework: t("auditLogs.tableHomework"),
-    messages: t("auditLogs.tableMessages"),
-    enrollments: t("auditLogs.tableEnrollments"),
-    assessments: t("auditLogs.tableAssessments"),
+    AUTH: t("auditLogs.tableAuth"),
+    USER: t("auditLogs.tableUsers"),
+    STUDENT: StudentsLabel,
+    PARENT: t("auditLogs.tableParents"),
+    TEACHER: t("auditLogs.tableTeachers"),
+    GRADE: t("auditLogs.tableGrades"),
+    ATTENDANCE: t("auditLogs.tableAttendance"),
+    HOMEWORK: t("auditLogs.tableHomework"),
+    SCHEDULE: t("auditLogs.tableSchedule"),
+    INVOICE: t("auditLogs.tableInvoices"),
+    PAYMENT: t("auditLogs.tablePayments"),
+    ADMISSION: t("auditLogs.tableAdmissions"),
+    TENANT: t("auditLogs.tableTenant"),
+    PUBLIC_PAGE: t("auditLogs.tablePublicPages"),
   };
 
   // Filters
@@ -79,12 +90,14 @@ const AuditLogs = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
-  const { data, isLoading, refetch } = useAuditLogs({
+  const debouncedSearch = useDebounce(searchQuery, 400);
+
+  const { data, isLoading, isError, refetch } = useAuditLogs({
     action: actionFilter,
     table: tableFilter,
     startDate,
     endDate,
-    searchQuery,
+    searchQuery: debouncedSearch,
     page: currentPage,
     pageSize
   });
@@ -97,12 +110,13 @@ const AuditLogs = () => {
   const totalCount = data?.totalCount || 0;
   const totalPages = Math.ceil(totalCount / pageSize);
 
-  const uniqueActions = ["LOGIN", "LOGOUT", "CREATE", "UPDATE", "DELETE"];
+  const uniqueActions = ["LOGIN", "LOGOUT", "CREATE", "UPDATE", "DELETE", "IMPORT", "EXPORT"];
   // Since uniqueTables depends on data, let's derive it or use a fixed list
   const uniqueTables = Object.keys(TABLE_LABELS);
 
   const getActionInfo = (action: string) => {
-    return ACTION_LABELS[action] || { label: action, icon: Activity, color: "bg-gray-500" };
+    // « CREATE_PARENT » : la colonne Type dit déjà de quoi il s'agit.
+    return ACTION_LABELS[action] || ACTION_LABELS[action.split("_")[0]] || { label: action, icon: Activity, color: "bg-gray-500" };
   };
 
   const exportToCSV = () => {
@@ -110,7 +124,7 @@ const AuditLogs = () => {
     const rows = logs.map(log => [
       log.created_at ? format(new Date(log.created_at), "dd/MM/yyyy HH:mm", { locale: fr }) : "",
       log.user_name || "",
-      log.user_email || "Système",
+      log.user_email || t("auditLogs.unknownAuthor"),
       getActionInfo(log.action_type || log.action).label,
       TABLE_LABELS[log.entity_type || ""] || log.entity_type || "",
       log.severity || "INFO",
@@ -162,7 +176,7 @@ const AuditLogs = () => {
                 ${logs.map(log => `
                   <tr>
                     <td>${log.created_at ? escapeHTML(format(new Date(log.created_at), "dd/MM/yyyy HH:mm")) : "-"}</td>
-                    <td>${escapeHTML(log.user_name || log.user_email || "Système")}</td>
+                    <td>${escapeHTML(log.user_name || log.user_email || t("auditLogs.unknownAuthor"))}</td>
                     <td>${escapeHTML(getActionInfo(log.action_type || log.action).label)}</td>
                     <td>${escapeHTML(TABLE_LABELS[log.entity_type || ""] || log.entity_type || "-")}</td>
                     <td>${escapeHTML(JSON.stringify(log.new_values || {}).slice(0, 50))}...</td>
@@ -206,13 +220,13 @@ const AuditLogs = () => {
         totalEntries={totalCount}
       />
 
-      <AuditLogTable
+      {isError ? <AnalyticsUnavailable onRetry={() => refetch()} /> : <AuditLogTable
         logs={logs}
         isLoading={isLoading}
         getActionInfo={getActionInfo}
         tableLabels={TABLE_LABELS}
         severityColors={SEVERITY_COLORS}
-      />
+      />}
 
       <DataTablePagination
         currentPage={currentPage}
