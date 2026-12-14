@@ -280,13 +280,11 @@ def test_a_failed_notification_is_counted_and_does_not_cancel_the_others():
         invoices.append(_invoice(tenant_a, student, status=InvoiceStatus.OVERDUE))
 
     real_execute = Session.execute
-    calls = {"n": 0}
 
     def flaky_execute(self, statement, *args, **kwargs):
-        if "INSERT INTO notifications" in str(statement):
-            calls["n"] += 1
-            if calls["n"] == 1:
-                raise RuntimeError("panne simulée de l'insertion")
+        # Panne durable pour un seul parent : le lot échoue, puis sa reprise une par une.
+        if "INSERT INTO notifications" in str(statement) and any(r["uid"] == parents[0] for r in args[0]):
+            raise RuntimeError("panne simulée de l'insertion")
         return real_execute(self, statement, *args, **kwargs)
 
     with patch("app.core.jobs.enqueue_job", new=AsyncMock(return_value="job")), \
@@ -295,7 +293,7 @@ def test_a_failed_notification_is_counted_and_does_not_cancel_the_others():
 
     assert resp.status_code == 200, resp.text
     assert resp.json()["channels"] == {"in_app": 1, "in_app_failed": 1}
-    assert sum(_notifications(tenant_a, p) for p in parents) == 1
+    assert [_notifications(tenant_a, p) for p in parents] == [0, 1]
     # La transaction n'a pas été invalidée : la trace d'audit de l'envoi est bien écrite.
     assert _scalar("SELECT COUNT(*) FROM audit_logs WHERE tenant_id = :t AND action = 'SEND_REMINDERS'",
                    t=tenant_a) == 1

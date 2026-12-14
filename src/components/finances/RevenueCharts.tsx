@@ -4,6 +4,7 @@ import { TrendingUp, DollarSign, AlertCircle, CheckCircle } from "lucide-react";
 import { format, parseISO, startOfMonth, endOfMonth, eachMonthOfInterval, subMonths } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useCurrency } from "@/hooks/useCurrency";
+import { displayInvoiceStatus } from "@/features/finance/utils/invoiceStatus";
 
 interface Payment {
   id: string;
@@ -16,6 +17,7 @@ interface Invoice {
   total_amount: number;
   paid_amount: number | null;
   status: string | null;
+  due_date?: string | null;
   created_at: string | null;
 }
 
@@ -57,11 +59,12 @@ export function RevenueCharts({ payments, invoices }: RevenueChartsProps) {
   const totalPending = totalInvoiced - totalPaid;
 
   // Répartition par statut
+  const statuses = invoices.map((i) => displayInvoiceStatus(i));
   const statusData = [
-    { name: "Payé", value: invoices.filter((i) => i.status === "PAID").length, color: "hsl(var(--success))" },
-    { name: "Partiel", value: invoices.filter((i) => i.status === "PARTIAL").length, color: "hsl(var(--warning))" },
-    { name: "En attente", value: invoices.filter((i) => i.status === "PENDING").length, color: "hsl(var(--muted-foreground))" },
-    { name: "En retard", value: invoices.filter((i) => i.status === "OVERDUE").length, color: "hsl(var(--destructive))" },
+    { name: "Payé", value: statuses.filter((s) => s === "PAID").length, color: "hsl(var(--success))" },
+    { name: "Partiel", value: statuses.filter((s) => s === "PARTIAL").length, color: "hsl(var(--warning))" },
+    { name: "En attente", value: statuses.filter((s) => s === "PENDING").length, color: "hsl(var(--muted-foreground))" },
+    { name: "En retard", value: statuses.filter((s) => s === "OVERDUE").length, color: "hsl(var(--destructive))" },
   ].filter((d) => d.value > 0);
 
   return (

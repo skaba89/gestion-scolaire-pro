@@ -1,7 +1,8 @@
 # Plan soumis à approbation — évaluer le contexte RLS une fois par requête
 
-**Statut : PROPOSÉ le 13 décembre 2026. Rien n'est implémenté. Approbation explicite du
-mainteneur requise** (règle du programme : aucune politique RLS modifiée sans analyse d'impact
+**Statut au 14 décembre 2026 : développé en PR brouillon (#759) et essayé sur la REC ; non fusionné, non
+déployé. Résultats : `WAVE-2026-12-14-RLS-EVIDENCE.md`. Relecture et approbation du mainteneur requises
+avant fusion** (règle du programme : aucune politique RLS modifiée sans analyse d'impact
 et validation).
 
 ## Constat

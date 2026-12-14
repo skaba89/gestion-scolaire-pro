@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from html import escape
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from typing import Optional
+from typing import List, Optional
 
 import httpx
 
@@ -612,7 +612,11 @@ class Templates:
         amount: str,
         due_date: str,
         school_name: str,
+        details: Optional[List[str]] = None,
     ) -> dict:
+        # Détail par enfant (relance de plusieurs factures) : e-mail seulement, les autres messages restent courts.
+        detail_html = "".join(f"<li>{escape(line)}</li>" for line in details or [])
+        detail_html = f"<ul>{detail_html}</ul>" if detail_html else ""
         wa_text = (
             f"🏫 *{school_name}*\n\n"
             f"Bonjour {parent_name},\n\n"
@@ -635,7 +639,7 @@ class Templates:
               <td style="padding:8px;border:1px solid #dee2e6"><strong>{amount}</strong></td></tr>
             <tr style="background:#f8f9fa"><td style="padding:8px;border:1px solid #dee2e6">Échéance</td>
               <td style="padding:8px;border:1px solid #dee2e6">{due_date}</td></tr>
-          </table>
+          </table>{detail_html}
           <p style="color:#6c757d;font-size:13px">Merci de régulariser votre situation.</p>
         </div>"""
         return {
@@ -957,9 +961,10 @@ class NotificationService:
         invoice_number: str,
         amount: str,
         due_date: str,
+        details: Optional[List[str]] = None,
     ) -> NotifResult:
         msg = Templates.payment_reminder(
-            parent_name, student_name, invoice_number, amount, due_date, self.school_name
+            parent_name, student_name, invoice_number, amount, due_date, self.school_name, details
         )
         return self._dispatch(to_phone, to_email, onesignal_user_id, msg, "payment_reminder")
 
