@@ -1,6 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { TrendingUp, DollarSign, AlertCircle, CheckCircle } from "lucide-react";
 import { format, parseISO, startOfMonth, endOfMonth, eachMonthOfInterval, subMonths } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -52,12 +51,6 @@ export function RevenueCharts({ payments, invoices }: RevenueChartsProps) {
     };
   });
 
-  // Statistiques globales
-  const totalRevenue = payments.reduce((sum, p) => sum + Number(p.amount), 0);
-  const totalInvoiced = invoices.reduce((sum, i) => sum + Number(i.total_amount), 0);
-  const totalPaid = invoices.reduce((sum, i) => sum + Number(i.paid_amount || 0), 0);
-  const totalPending = totalInvoiced - totalPaid;
-
   // Répartition par statut
   const statuses = invoices.map((i) => displayInvoiceStatus(i));
   const statusData = [
@@ -69,67 +62,6 @@ export function RevenueCharts({ payments, invoices }: RevenueChartsProps) {
 
   return (
     <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card className="stat-card">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total encaissé</p>
-                <p className="text-2xl font-bold text-foreground">{formatCurrency(totalRevenue)}</p>
-              </div>
-              <div className="h-12 w-12 rounded-full bg-success/10 flex items-center justify-center">
-                <TrendingUp className="h-6 w-6 text-success" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="stat-card">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total facturé</p>
-                <p className="text-2xl font-bold text-foreground">{formatCurrency(totalInvoiced)}</p>
-              </div>
-              <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-                <DollarSign className="h-6 w-6 text-primary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="stat-card">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">En attente</p>
-                <p className="text-2xl font-bold text-foreground">{formatCurrency(totalPending)}</p>
-              </div>
-              <div className="h-12 w-12 rounded-full bg-warning/10 flex items-center justify-center">
-                <AlertCircle className="h-6 w-6 text-warning" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="stat-card">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Taux de recouvrement</p>
-                <p className="text-2xl font-bold text-foreground">
-                  {totalInvoiced > 0 ? Math.round((totalPaid / totalInvoiced) * 100) : 0}%
-                </p>
-              </div>
-              <div className="h-12 w-12 rounded-full bg-success/10 flex items-center justify-center">
-                <CheckCircle className="h-6 w-6 text-success" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Charts */}
       <div className="grid gap-6 md:grid-cols-2">
         {/* Revenus mensuels */}
