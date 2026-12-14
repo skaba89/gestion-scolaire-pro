@@ -612,7 +612,9 @@ def get_parent_dashboard(
     formatted_scans = []
     for s in scans:
         formatted_scans.append({
-            "id": s["id"], "check_in_type": s["check_in_type"], "checked_at": s["checked_at"].isoformat() if s["checked_at"] else None,
+            # La table porte « direction » (IN/OUT) ; le contrat de l'API reste ENTRY/EXIT.
+            "id": s["id"], "check_in_type": "EXIT" if (s["direction"] or "").upper() in ("OUT", "EXIT") else "ENTRY",
+            "checked_at": s["checked_at"].isoformat() if s["checked_at"] else None,
             "students": {"first_name": s["first_name"], "last_name": s["last_name"]}
         })
 
