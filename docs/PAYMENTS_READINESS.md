@@ -16,7 +16,7 @@ au fichier/endpoint qui l'implémente.
 | Reçu annulé visible comme tel | ✅ | le reçu HTML affiche explicitement "Paiement annulé" quand `status == REVERSED` |
 | Audit log systématique | ✅ | `log_audit()` appelé avant chaque `commit()` sur `register_payment`, `reverse_payment`, `create_invoice`, `update_invoice`, `create_fee`, `update_fee` |
 | Historique de paiement | ✅ | `GET /payments/` avec filtre `student_id`, pagination |
-| Relance impayés | ✅ | `POST /payments/send-reminders/` — récupère les factures en retard avec contact parent |
+| Relance impayés | ✅ | `POST /payments/send-reminders/` — un message par parent, toutes ses factures en retard (y compris payées en partie et tranches échues), sans plafond ni doublon le même jour ; aperçu avant envoi : `GET /payments/reminders/preview/`. Retard calculé, jamais stocké (`app/services/debt_reminders.py`). Pas encore de relance planifiée |
 | Tableau des impayés | ✅ (données) | `GET /analytics/debt-aging/` — répartition par ancienneté de créance |
 | Dashboard financier | ✅ | `GET /analytics/financial-kpis/`, `/revenue-trend/`, `/revenue-by-category/` |
 | Export brut des paiements | ✅ **ajouté cette phase** | `GET /payments/export/` (CSV, filtrable par élève/statut, audité) |
@@ -65,7 +65,8 @@ GET    /payments/invoices/           liste factures, scope PARENT->enfants
 POST   /payments/invoices/           créer facture
 PUT    /payments/invoices/{id}/      modifier facture
 DELETE /payments/invoices/{id}/      supprimer facture (brouillon uniquement — à vérifier)
-POST   /payments/send-reminders/     relance impayés
+GET    /payments/reminders/preview/  aperçu des relances (droit payments:write)
+POST   /payments/send-reminders/     relance impayés, un message par famille
 GET    /payments/fees/               liste frais scolaires
 POST   /payments/fees/               créer frais scolaire
 PUT    /payments/fees/{id}/          modifier frais scolaire

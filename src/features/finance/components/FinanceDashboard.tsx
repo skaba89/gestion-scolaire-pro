@@ -1,6 +1,4 @@
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "sonner";
 import { RevenueCharts } from "@/components/finances/RevenueCharts";
 import { useCurrency } from "@/hooks/useCurrency";
 import { DollarSign, Clock, CheckCircle, AlertCircle } from "lucide-react";
@@ -93,28 +91,6 @@ export const FinanceDashboard = ({ invoices, payments, overview }: FinanceDashbo
                 des constantes inventées (+2 % de croissance par mois, dépenses = 60 % des recettes alors
                 qu'aucun module de dépenses n'existe, indice de confiance arbitraire) — ANALYTICS-MOCK-01.
                 Les graphiques ci-dessus ne montrent que des données réelles. */}
-            <div className="flex justify-end gap-2">
-                <Button
-                    variant="destructive"
-                    className="bg-red-600 hover:bg-red-700"
-                    onClick={async () => {
-                        const { apiClient } = await import("@/api/client");
-                        toast.promise(
-                            apiClient.post("/payments/send-reminders/", {}),
-                            {
-                                loading: "Envoi des relances en cours...",
-                                success: (res) => `${res.data?.sent ?? 0} relance(s) envoyée(s) avec succès`,
-                                error: "Erreur lors de l'envoi des relances"
-                            }
-                        );
-                    }}
-                    disabled={invoices.filter(i => i.status === "OVERDUE").length === 0}
-                >
-                    <AlertCircle className="w-4 h-4 mr-2" />
-                    Envoyer les relances (Dettes exigibles)
-                </Button>
-            </div>
-
             <div className="grid lg:grid-cols-3 gap-6">
                 <RevenueTrendChart />
                 <DebtAgingChart />
