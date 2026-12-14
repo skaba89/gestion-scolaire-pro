@@ -3745,6 +3745,12 @@
       "none": "没有关联的孩子",
       "noneHint": "请联系管理部门将孩子关联到您的账户。"
     },
+    "familyAccount": {
+        "title": "家庭账户",
+        "upToDate": "无欠款",
+        "total": "应付总额",
+        "overdue": "其中逾期 {{amount}}"
+    },
     "invoiceStats": {
       "toPay": "待支付",
       "paid": "已支付",

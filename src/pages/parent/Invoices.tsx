@@ -47,7 +47,9 @@ import { useSearchParams } from "react-router-dom";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 
+import { ParentFamilyAccount } from "@/components/parent/ParentFamilyAccount";
 import { ParentInvoiceStats } from "@/components/parent/ParentInvoiceStats";
+import { displayInvoiceStatus } from "@/features/finance/utils/invoiceStatus";
 
 type PaymentStatus = "PENDING" | "PARTIAL" | "PAID" | "OVERDUE" | "CANCELLED";
 
@@ -229,7 +231,9 @@ const Invoices = () => {
         )}
       </div>
 
-      <ParentInvoiceStats totalDue={formatCurrency(totalDue)} totalPaid={formatCurrency(totalPaid)} count={invoices?.length || 0} overdueCount={invoices?.filter(i => i.status === "OVERDUE").length || 0} />
+      <ParentInvoiceStats totalDue={formatCurrency(totalDue)} totalPaid={formatCurrency(totalPaid)} count={invoices?.length || 0} overdueCount={invoices?.filter(i => displayInvoiceStatus(i) === "OVERDUE").length || 0} />
+
+      <ParentFamilyAccount userId={user?.id} />
 
       {children && children.length > 1 && (
         <Card className="border-primary/5 bg-muted/20">
@@ -278,7 +282,7 @@ const Invoices = () => {
                     const student = invoice.students as any;
                     const remaining = Number(invoice.total_amount) - Number(invoice.paid_amount || 0);
                     const canPay = remaining > 0 && invoice.status !== "CANCELLED" && invoice.status !== "PAID";
-                    const status = statusConfig[invoice.status as PaymentStatus];
+                    const status = statusConfig[displayInvoiceStatus(invoice) as PaymentStatus];
                     return (
                       <TableRow key={invoice.id} className="hover:bg-muted/30 transition-colors">
                         <TableCell>

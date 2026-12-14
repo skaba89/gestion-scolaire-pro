@@ -18,6 +18,7 @@ au fichier/endpoint qui l'implémente.
 | Historique de paiement | ✅ | `GET /payments/` avec filtre `student_id`, pagination |
 | Relance impayés | ✅ | `POST /payments/send-reminders/` — un message par parent, toutes ses factures en retard (y compris payées en partie et tranches échues), sans plafond ni doublon le même jour ; aperçu avant envoi : `GET /payments/reminders/preview/`. Retard calculé, jamais stocké (`app/services/debt_reminders.py`). |
 | Relances automatiques | ✅ (éteintes par défaut) | Étapes autour de l'échéance, tâche quotidienne à 9 h UTC sauf dimanche, un message au plus par famille et par jour ; WhatsApp, puis SMS si autorisé et sous plafond mensuel. Réglage : `GET/PUT /payments/reminders/automation/` (`settings:write`). Journal `payment_reminder_log`. Arrêt immédiat : `enabled=false`, les messages en file ne partent pas |
+| Compte famille | ✅ | `GET /payments/families/` et `/{parent_id}/` : solde de tous les enfants d'un parent ; `POST /payments/families/{parent_id}/register/` : un encaissement réparti par facture, tout ou rien, clé d'idempotence obligatoire, reçu commun (`N`, lignes `N-1`, `N-2`…). Parent : `GET /parents/family-account/`. Mobile Money groupé et chèque non couverts |
 | Tableau des impayés | ✅ (données) | `GET /analytics/debt-aging/` — répartition par ancienneté de créance |
 | Dashboard financier | ✅ | `GET /analytics/financial-kpis/`, `/revenue-trend/`, `/revenue-by-category/` |
 | Export brut des paiements | ✅ **ajouté cette phase** | `GET /payments/export/` (CSV, filtrable par élève/statut, audité) |

@@ -64,7 +64,8 @@ FILTERED = [
     ("GET", "/invoices/"), ("POST", "/invoices/"),
     ("PUT", "/invoices/{invoice_id}/"), ("DELETE", "/invoices/{invoice_id}/"),
     ("GET", "/payments/payments/"), ("GET", "/payments/export/"), ("GET", "/payments/overview/"),
-    ("GET", "/payments/reminders/preview/"),
+    ("GET", "/payments/reminders/preview/"), ("GET", "/payments/families/"), ("GET", "/payments/families/{parent_id}/"),
+    ("POST", "/payments/families/{parent_id}/register/"),
     ("GET", "/payments/{payment_id}/receipt/"),
     ("POST", "/payments/register/"), ("POST", "/payments/{payment_id}/reverse/"), ("POST", "/payments/intent/"),
     ("POST", "/payments/send-invoice-email/"), ("POST", "/payments/send-reminders/"),
@@ -81,13 +82,13 @@ DENIED = [
     ("POST", "/billing/requests/{subscription_id}/confirm/"), ("POST", "/billing/requests/{subscription_id}/reject/"),
     ("POST", "/billing/maintenance/expire/"),
     ("POST", "/parents/invoices/pdf/"), ("GET", "/parents/payment-schedules/"),
-    ("POST", "/parents/payments/create/"),
+    ("POST", "/parents/payments/create/"), ("GET", "/parents/family-account/"),
 ]
 # GET /parents/payments/return/ et les webhooks n'utilisent pas get_current_user (publics) : hors registre.
 
 
 def test_the_routes_of_the_lot_are_classified_as_decided():
-    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (28, 3, 12)
+    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (31, 3, 13)
     for routes, expected in ((FILTERED, Policy.FILTERED), (INDEPENDENT, Policy.INDEPENDENT), (DENIED, Policy.DENY)):
         for method, path in routes:
             assert policy_for(method, f"/api/v1{path}") is expected, (method, path)
@@ -688,6 +689,27 @@ def test_reminder_preview_only_covers_the_scope(school, reminders):
     assert notification_count(t) == before  # aperçu : aucune écriture
 
 
+@needs_postgres
+def test_family_account_only_shows_and_collects_within_the_scope(school, finance):
+    from app.api.v1.endpoints.finance import family_account
+
+    parent, t = str(school["people"]["parent"]), school["tenant"]
+    url = f"/payments/families/{parent}/"
+    for who, children, remaining in (("accountant", 1, 130000.0), ("accountant_free", 3, 220000.0)):
+        body = call(school, who, "GET", url).json()
+        assert (len(body["children"]), body["totals"][0]["remaining"]) == (children, remaining)
+        (found,) = [f for f in call(school, who, "GET", "/payments/families/?q=REG").json()["items"]
+                    if f["parent_id"] == parent] or [{"children": []}]
+        assert len(found["children"]) in (0, children)
+    payments = raw_count("payments", t)
+    family_account.limiter.reset()
+    lines = [{"invoice_id": str(finance["inv_cp1"]), "amount": 10}, {"invoice_id": str(finance["inv_6e"]), "amount": 10}]
+    response = call(school, "accountant", "POST", url + "register/", extra_headers={"X-Idempotency-Key": uuid4().hex},
+                    json={"amount": 20, "method": "CASH", "allocations": lines})
+    assert response.status_code == 404, response.text  # une facture hors périmètre : rien n'est encaissé
+    assert raw_count("payments", t) == payments
+
+
 # --- Échéanciers ----------------------------------------------------------------------------
 
 SCHEDULES = "/payment-schedules/"
@@ -870,7 +892,7 @@ def test_other_finance_routes_stay_denied_to_a_restricted_account(school, financ
         ("POST", f"/billing/requests/{uuid4()}/confirm/", {"json": {}}),
         ("POST", f"/billing/requests/{uuid4()}/reject/", {"json": {}}),
         ("POST", "/parents/invoices/pdf/", {"json": {}}), ("GET", "/parents/payment-schedules/", {}),
-        ("POST", "/parents/payments/create/", {"json": {}}),
+        ("POST", "/parents/payments/create/", {"json": {}}), ("GET", "/parents/family-account/", {}),
     )
     for method, url, kwargs in calls:
         _assert_denied(call(school, "accountant", method, url, **kwargs))
@@ -895,6 +917,9 @@ FINANCE_ROUTE_TESTS = {
     ("GET", "/payments/export/"): "test_export_has_no_line_outside_the_scope",
     ("GET", "/payments/overview/"): "test_overview_totals_cover_only_the_scope",
     ("GET", "/payments/reminders/preview/"): "test_reminder_preview_only_covers_the_scope",
+    ("GET", "/payments/families/"): "test_family_account_only_shows_and_collects_within_the_scope",
+    ("GET", "/payments/families/{parent_id}/"): "test_family_account_only_shows_and_collects_within_the_scope",
+    ("POST", "/payments/families/{parent_id}/register/"): "test_family_account_only_shows_and_collects_within_the_scope",
     ("GET", "/payments/{payment_id}/receipt/"): "test_payment_receipt_needs_the_student_in_scope",
     ("POST", "/payments/register/"): "test_register_payment_needs_the_invoice_in_scope_without_effect",
     ("POST", "/payments/{payment_id}/reverse/"): "test_reverse_payment_needs_payment_and_invoice_in_scope_without_effect",
