@@ -6,6 +6,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -41,6 +42,7 @@ export const AuditLogTable = ({
     tableLabels,
     severityColors
 }: AuditLogTableProps) => {
+    const { t } = useTranslation();
     if (isLoading) {
         return <TableSkeleton columns={6} rows={10} />;
     }
@@ -64,7 +66,7 @@ export const AuditLogTable = ({
                         <TableHead className="w-[200px] bg-background">Utilisateur</TableHead>
                         <TableHead className="w-[120px] bg-background">Action</TableHead>
                         <TableHead className="w-[100px] bg-background">Niveau</TableHead>
-                        <TableHead className="w-[150px] bg-background">Table</TableHead>
+                        <TableHead className="w-[150px] bg-background">{t("auditLogs.colTable")}</TableHead>
                         <TableHead className="bg-background">Détails</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -86,10 +88,10 @@ export const AuditLogTable = ({
                                 <TableCell>
                                     <div>
                                         <p className="font-medium text-sm">
-                                            {log.user_name || "—"}
+                                            {log.user_name || log.user_email || t("auditLogs.unknownAuthor")}
                                         </p>
                                         <p className="text-xs text-muted-foreground">
-                                            {log.user_email || "Système"}
+                                            {log.user_name ? log.user_email : null}
                                         </p>
                                     </div>
                                 </TableCell>
@@ -118,8 +120,10 @@ export const AuditLogTable = ({
                                 </TableCell>
                                 <TableCell className="max-w-xs">
                                     {log.new_values ? (
-                                        <p className="text-xs text-muted-foreground truncate italic">
-                                            {JSON.stringify(log.new_values).slice(0, 80)}...
+                                        <p className="text-xs text-muted-foreground truncate">
+                                            {Object.entries(log.new_values)
+                                                .map(([key, value]) => `${key} : ${typeof value === "object" ? JSON.stringify(value) : value}`)
+                                                .join(" · ")}
                                         </p>
                                     ) : (
                                         "—"
