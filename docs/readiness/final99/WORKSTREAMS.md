@@ -38,6 +38,10 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 | 9 | #768 | `automatic_reminders.py`, `tasks.py` | #759, #769, #766 |
 | 10 | #774 | migration des montants, `payments.py`, `parents.py`, `inventory.py` | #767, #768 et leurs dépendances |
 
+#769, #766, #767, #768 et #774 s'appuient l'une sur l'autre : les fusionner dans cet ordre avec « Create a merge commit ».
+Avec « Squash and merge », la suivante entre en conflit et doit d'abord être remise à jour. Vérifié par une simulation
+complète, sans conflit, sur `main` `29f23875`.
+
 #775 (démonstration) et #776 (sauvegarde) sont indépendantes : elles peuvent être fusionnées à tout moment.
 
 #764 est le plan des PR #766 à #768.
