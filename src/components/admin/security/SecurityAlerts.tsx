@@ -1,6 +1,7 @@
 import React from 'react';
 import { isAxiosError } from "axios";
 import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAuditLogs } from "@/hooks/queries/useAuditLogs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +10,15 @@ import { format } from "date-fns";
 import { dateFnsLocale } from "@/lib/locale";
 import { useTranslation } from "react-i18next";
 
+/** Rôles ayant `audit:read` côté serveur : les autres ne demandent pas le journal (403 à chaque accueil). */
+const AUDIT_ROLES = new Set<string>(["SUPER_ADMIN", "TENANT_ADMIN", "DIRECTOR"]);
+
 export const SecurityAlerts = () => {
+    const { roles } = useAuth();
+    return roles.some((role) => AUDIT_ROLES.has(role)) ? <AuditAlerts /> : null;
+};
+
+const AuditAlerts = () => {
     const { t } = useTranslation();
     // Fetch only WARNING and CRITICAL alerts from the last 7 days
     const { data, isLoading, isError, error, refetch } = useAuditLogs({
