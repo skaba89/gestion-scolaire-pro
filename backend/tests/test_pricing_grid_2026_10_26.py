@@ -11,6 +11,7 @@ fonctionnalités dans toutes les offres. Régressions couvertes :
 - une offre trop petite pour l'effectif pouvait être souscrite ;
 - l'offre sur devis pouvait être « souscrite » à 0 €.
 """
+from decimal import Decimal
 import asyncio
 import importlib.util
 import json
@@ -422,6 +423,6 @@ def test_migrated_database_offers_only_the_new_grid():
             for r in conn.execute(sa.text("SELECT slug, currency, price_monthly, is_active FROM subscription_plans"))
         }
     assert [(rows[s].currency, rows[s].price_monthly, rows[s].is_active) for s in ("standard", "medium", "premium", "enterprise")] == [
-        ("EUR", 49.99, True), ("EUR", 99.99, True), ("EUR", 499.99, True), ("EUR", 0.0, True),
+        ("EUR", Decimal("49.99"), True), ("EUR", Decimal("99.99"), True), ("EUR", Decimal("499.99"), True), ("EUR", Decimal(0), True),
     ]
     assert not any(rows[s].is_active for s in ("free", "starter", "pro", "institution") if s in rows)
