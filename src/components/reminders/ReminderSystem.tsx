@@ -317,7 +317,7 @@ export const ReminderSystem = () => {
             <Badge variant="secondary">{activeReminders.length}</Badge>
           )}
         </CardTitle>
-        <Button variant="ghost" size="icon" onClick={() => setShowSettings(!showSettings)}>
+        <Button aria-label={t("common.settings")} variant="ghost" size="icon" onClick={() => setShowSettings(!showSettings)}>
           <Settings className="w-4 h-4" />
         </Button>
       </CardHeader>

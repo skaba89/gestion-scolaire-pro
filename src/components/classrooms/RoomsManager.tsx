@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
@@ -45,6 +46,7 @@ import {
 import { List } from "lucide-react";
 
 export const RoomsManager = () => {
+    const { t } = useTranslation();
     const { tenant } = useTenant();
     const { toast } = useToast();
     const queryClient = useQueryClient();
@@ -373,7 +375,7 @@ export const RoomsManager = () => {
                                         <TableCell className="text-right pr-6 py-3">
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-muted">
+                                                    <Button aria-label={t("common.actions")} variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-muted">
                                                         <MoreVertical className="w-4 h-4" />
                                                     </Button>
                                                 </DropdownMenuTrigger>
@@ -480,7 +482,7 @@ export const RoomsManager = () => {
                                         </div>
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-muted">
+                                                <Button aria-label={t("common.actions")} variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-muted">
                                                     <MoreVertical className="w-4 h-4" />
                                                 </Button>
                                             </DropdownMenuTrigger>

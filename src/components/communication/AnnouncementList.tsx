@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
@@ -24,6 +25,7 @@ export const AnnouncementList = ({
     onDelete,
     roleLabels,
 }: AnnouncementListProps) => {
+    const { t } = useTranslation();
     if (announcements.length === 0) {
         return (
             <Card className="border-dashed">
@@ -52,7 +54,7 @@ export const AnnouncementList = ({
                                     Publié le {format(new Date(announcement.created_at), "PPP à HH:mm", { locale: fr })}
                                 </CardDescription>
                             </div>
-                            <Button
+                            <Button aria-label={t("common.delete")}
                                 variant="ghost"
                                 size="icon"
                                 className="text-destructive hover:bg-destructive/10"

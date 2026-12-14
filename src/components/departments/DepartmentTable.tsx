@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
     Building2,
     Search,
@@ -67,6 +68,7 @@ export const DepartmentTable = ({
     pageSize,
     onPageSizeChange,
 }: DepartmentTableProps) => {
+    const { t } = useTranslation();
     const totalItems = departments.length;
     const totalPages = Math.ceil(totalItems / pageSize);
     const paginatedDepartments = departments.slice(
@@ -153,14 +155,14 @@ export const DepartmentTable = ({
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-2">
-                                                <Button
+                                                <Button aria-label={t("common.edit")}
                                                     variant="ghost"
                                                     size="icon"
                                                     onClick={() => onEdit(dept)}
                                                 >
                                                     <Pencil className="w-4 h-4 text-muted-foreground hover:text-primary" />
                                                 </Button>
-                                                <Button
+                                                <Button aria-label={t("common.delete")}
                                                     variant="ghost"
                                                     size="icon"
                                                     onClick={() => onDelete(dept.id)}

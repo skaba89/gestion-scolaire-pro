@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -67,6 +68,7 @@ export const InvoiceList = ({
     onDeleteInvoice,
     onRegisterPayment,
 }: InvoiceListProps) => {
+    const { t } = useTranslation();
     const { formatCurrency } = useCurrency();
     const { studentLabel } = useStudentLabel();
     const [searchTerm, setSearchTerm] = useState("");
@@ -250,14 +252,14 @@ export const InvoiceList = ({
                                                             </Button>
                                                         )}
                                                         <InvoiceActions invoice={invoice} compact />
-                                                        <Button
+                                                        <Button aria-label={t("common.edit")}
                                                             variant="ghost"
                                                             size="icon"
                                                             onClick={() => onEditInvoice(invoice)}
                                                         >
                                                             <Pencil className="w-4 h-4" />
                                                         </Button>
-                                                        <Button
+                                                        <Button aria-label={t("common.delete")}
                                                             variant="ghost"
                                                             size="icon"
                                                             onClick={() => onDeleteInvoice(invoice)}

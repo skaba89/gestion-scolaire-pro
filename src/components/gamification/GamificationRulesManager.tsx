@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
@@ -34,6 +35,7 @@ const EVENT_TYPES = [
 ];
 
 export const GamificationRulesManager = () => {
+    const { t } = useTranslation();
     const { tenant } = useTenant();
     const queryClient = useQueryClient();
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -348,7 +350,7 @@ export const GamificationRulesManager = () => {
                                                 />
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Button
+                                                <Button aria-label={t("common.delete")}
                                                     variant="ghost"
                                                     size="sm"
                                                     onClick={() => deleteMutation.mutate(rule.id)}

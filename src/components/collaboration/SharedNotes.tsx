@@ -449,7 +449,7 @@ export const SharedNotes = () => {
                       }
                     }}
                   />
-                  <Button
+                  <Button aria-label={t("common.send")}
                     size="icon"
                     disabled={!newComment.trim() || addCommentMutation.isPending}
                     onClick={() => {

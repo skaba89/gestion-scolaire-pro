@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -107,6 +108,7 @@ const COLOR_PRESETS = [
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function TenantSettings() {
+  const { t } = useTranslation();
   const { tenantId } = useParams<{ tenantId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -310,7 +312,7 @@ export default function TenantSettings() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/super-admin")}>
+          <Button aria-label={t("common.back")} variant="ghost" size="icon" onClick={() => navigate("/super-admin")}>
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div>

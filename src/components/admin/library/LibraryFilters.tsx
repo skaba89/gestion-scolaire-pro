@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -29,6 +30,7 @@ export function LibraryFilters({
     categories,
     resourceTypes,
 }: LibraryFiltersProps) {
+    const { t } = useTranslation();
     return (
         <Card>
             <CardContent className="pt-6">
@@ -65,14 +67,14 @@ export function LibraryFilters({
                         </SelectContent>
                     </Select>
                     <div className="flex gap-1">
-                        <Button
+                        <Button aria-label={t("common.gridView")}
                             variant={viewMode === "grid" ? "secondary" : "ghost"}
                             size="icon"
                             onClick={() => onViewModeChange("grid")}
                         >
                             <Grid className="w-4 h-4" />
                         </Button>
-                        <Button
+                        <Button aria-label={t("common.listView")}
                             variant={viewMode === "list" ? "secondary" : "ghost"}
                             size="icon"
                             onClick={() => onViewModeChange("list")}

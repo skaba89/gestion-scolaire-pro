@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ const TYPE_ICONS: Record<string, any> = {
 };
 
 export function LibraryList({ resources, onEdit, onDelete }: LibraryListProps) {
+    const { t } = useTranslation();
     return (
         <div className="border rounded-md">
             <Table>
@@ -72,15 +74,15 @@ export function LibraryList({ resources, onEdit, onDelete }: LibraryListProps) {
                                     <div className="flex justify-end gap-1">
                                         {res.external_url && (
                                             <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                                <a href={res.external_url} target="_blank" rel="noopener noreferrer">
+                                                <a aria-label={t("common.openLink")} href={res.external_url} target="_blank" rel="noopener noreferrer">
                                                     <ExternalLink className="w-4 h-4" />
                                                 </a>
                                             </Button>
                                         )}
-                                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onEdit(res)}>
+                                        <Button aria-label={t("common.edit")} variant="ghost" size="icon" className="h-8 w-8" onClick={() => onEdit(res)}>
                                             <Edit className="w-4 h-4" />
                                         </Button>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => onDelete(res.id)}>
+                                        <Button aria-label={t("common.delete")} variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => onDelete(res.id)}>
                                             <Trash2 className="w-4 h-4" />
                                         </Button>
                                     </div>

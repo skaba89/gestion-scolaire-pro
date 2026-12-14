@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export const SurveyList = ({
     onViewResults,
     onNewSurvey,
 }: SurveyListProps) => {
+    const { t } = useTranslation();
     if (!surveys || surveys.length === 0) {
         return (
             <Card className="p-8 text-center">
@@ -79,17 +81,17 @@ export const SurveyList = ({
                                     </div>
                                 )}
                                 <div className="flex justify-end gap-2 pt-2">
-                                    <Button
+                                    <Button aria-label={t("common.view")}
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => onViewResults(survey.id)}
                                     >
                                         <Eye className="h-4 w-4" />
                                     </Button>
-                                    <Button variant="ghost" size="sm" onClick={() => onEdit(survey)}>
+                                    <Button aria-label={t("common.edit")} variant="ghost" size="sm" onClick={() => onEdit(survey)}>
                                         <Edit className="h-4 w-4" />
                                     </Button>
-                                    <Button
+                                    <Button aria-label={t("common.delete")}
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => {

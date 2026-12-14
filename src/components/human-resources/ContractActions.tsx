@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,7 @@ interface ContractActionsProps {
 }
 
 export function ContractActions({ contract, onEdit, onDelete }: ContractActionsProps) {
+    const { t } = useTranslation();
     const { tenant } = useTenant();
     const [downloading, setDownloading] = useState(false);
     const { currencyCode } = useCurrency();
@@ -98,7 +100,7 @@ export function ContractActions({ contract, onEdit, onDelete }: ContractActionsP
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
+                <Button aria-label={t("common.actions")} variant="ghost" size="icon">
                     <MoreVertical className="w-4 h-4" />
                 </Button>
             </DropdownMenuTrigger>

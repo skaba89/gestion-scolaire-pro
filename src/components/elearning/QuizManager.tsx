@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
@@ -20,6 +21,7 @@ interface QuizManagerProps {
 }
 
 export function QuizManager({ quizId, quizTitle }: QuizManagerProps) {
+  const { t } = useTranslation();
   const { tenant } = useTenant();
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -288,7 +290,7 @@ export function QuizManager({ quizId, quizTitle }: QuizManagerProps) {
                     </p>
                   )}
                 </div>
-                <Button
+                <Button aria-label={t("common.delete")}
                   variant="ghost"
                   size="icon"
                   className="text-destructive"

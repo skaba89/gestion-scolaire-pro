@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { apiClient } from "@/api/client";
 import { useTenant } from "@/contexts/TenantContext";
@@ -25,6 +26,7 @@ interface InvoiceActionsProps {
 }
 
 export function InvoiceActions({ invoice, compact = false }: InvoiceActionsProps) {
+  const { t } = useTranslation();
   const { tenant } = useTenant();
   const [downloading, setDownloading] = useState(false);
 
@@ -116,7 +118,7 @@ export function InvoiceActions({ invoice, compact = false }: InvoiceActionsProps
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon">
+          <Button aria-label={t("common.actions")} variant="ghost" size="icon">
             <MoreVertical className="w-4 h-4" />
           </Button>
         </DropdownMenuTrigger>

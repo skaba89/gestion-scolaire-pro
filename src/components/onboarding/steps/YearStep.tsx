@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ interface YearStepProps {
 }
 
 export const YearStep = ({ data, onUpdate }: YearStepProps) => {
+    const { t } = useTranslation();
     const [terms, setTerms] = useState(data.terms || []);
 
     const handleAddTerm = () => {
@@ -111,7 +113,7 @@ export const YearStep = ({ data, onUpdate }: YearStepProps) => {
                                 placeholder="Nom de la période"
                                 className="max-w-xs"
                             />
-                            <Button
+                            <Button aria-label={t("common.delete")}
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleRemoveTerm(index)}
