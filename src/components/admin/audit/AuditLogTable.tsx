@@ -1,5 +1,3 @@
-import { useRef } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import {
     Table,
     TableBody,
@@ -8,6 +6,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -43,15 +42,7 @@ export const AuditLogTable = ({
     tableLabels,
     severityColors
 }: AuditLogTableProps) => {
-    const parentRef = useRef<HTMLDivElement>(null);
-
-    const rowVirtualizer = useVirtualizer({
-        count: logs.length,
-        getScrollElement: () => parentRef.current,
-        estimateSize: () => 64, // Hauteur moyenne d'une ligne
-        overscan: 5,
-    });
-
+    const { t } = useTranslation();
     if (isLoading) {
         return <TableSkeleton columns={6} rows={10} />;
     }
@@ -66,39 +57,28 @@ export const AuditLogTable = ({
         );
     }
 
-
-    const { getVirtualItems, getTotalSize } = rowVirtualizer;
-
     return (
-        <div
-            ref={parentRef}
-            className="rounded-md border h-[600px] overflow-auto relative"
-        >
+        <div className="rounded-md border">
             <Table>
-                <TableHeader className="sticky top-0 bg-background z-20 shadow-sm">
+                <TableHeader className="bg-background">
                     <TableRow>
                         <TableHead className="w-[150px] bg-background">Date</TableHead>
                         <TableHead className="w-[200px] bg-background">Utilisateur</TableHead>
                         <TableHead className="w-[120px] bg-background">Action</TableHead>
                         <TableHead className="w-[100px] bg-background">Niveau</TableHead>
-                        <TableHead className="w-[150px] bg-background">Table</TableHead>
+                        <TableHead className="w-[150px] bg-background">{t("auditLogs.colTable")}</TableHead>
                         <TableHead className="bg-background">Détails</TableHead>
                     </TableRow>
                 </TableHeader>
-                <TableBody style={{ height: `${getTotalSize()}px`, position: 'relative' }}>
-                    {getVirtualItems().map((virtualRow) => {
-                        const log = logs[virtualRow.index];
+                <TableBody>
+                    {logs.map((log) => {
                         const actionInfo = getActionInfo(log.action);
                         const ActionIcon = actionInfo.icon;
 
                         return (
                             <TableRow
                                 key={log.id}
-                                className="hover:bg-muted/30 transition-colors absolute w-full left-0"
-                                style={{
-                                    height: `${virtualRow.size}px`,
-                                    transform: `translateY(${virtualRow.start}px)`,
-                                }}
+                                className="hover:bg-muted/30"
                             >
                                 <TableCell className="text-sm whitespace-nowrap">
                                     {log.created_at
@@ -108,10 +88,10 @@ export const AuditLogTable = ({
                                 <TableCell>
                                     <div>
                                         <p className="font-medium text-sm">
-                                            {log.user_name || "—"}
+                                            {log.user_name || log.user_email || t("auditLogs.unknownAuthor")}
                                         </p>
                                         <p className="text-xs text-muted-foreground">
-                                            {log.user_email || "Système"}
+                                            {log.user_name ? log.user_email : null}
                                         </p>
                                     </div>
                                 </TableCell>
@@ -140,8 +120,10 @@ export const AuditLogTable = ({
                                 </TableCell>
                                 <TableCell className="max-w-xs">
                                     {log.new_values ? (
-                                        <p className="text-xs text-muted-foreground truncate italic">
-                                            {JSON.stringify(log.new_values).slice(0, 80)}...
+                                        <p className="text-xs text-muted-foreground truncate">
+                                            {Object.entries(log.new_values)
+                                                .map(([key, value]) => `${key} : ${typeof value === "object" ? JSON.stringify(value) : value}`)
+                                                .join(" · ")}
                                         </p>
                                     ) : (
                                         "—"

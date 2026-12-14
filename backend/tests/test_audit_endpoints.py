@@ -83,6 +83,37 @@ class TestRead:
         assert len(client.get(URL, headers=headers, params={"page_size": 1}).json()) == 1
         assert client.get(URL, headers=headers, params={"page_size": 101}).status_code == 422
 
+    def test_author_is_named_only_when_he_belongs_to_the_tenant(self):
+        tenant_id, other = _tenant(), _tenant()
+        admin, headers = _user(tenant_id)
+        stranger, _ = _user(other)
+        _log(tenant_id, admin, "BY_ADMIN")
+        _log(tenant_id, stranger, "BY_STRANGER")
+        rows = {row["action"]: row for row in client.get(URL, headers=headers).json()}
+        assert rows["BY_ADMIN"]["user_name"] == "Kadiatou Diallo"
+        assert rows["BY_ADMIN"]["user_email"] == f"au.{admin[:8]}@ecole.gn"
+        assert rows["BY_STRANGER"]["user_id"] == stranger
+        assert rows["BY_STRANGER"]["user_name"] is None and rows["BY_STRANGER"]["user_email"] is None
+
+    def test_total_counts_filtered_rows_beyond_the_page(self):
+        tenant_id = _tenant()
+        admin, headers = _user(tenant_id)
+        for action in ("CREATE", "CREATE_PARENT", "CREATED", "UPDATE"):
+            _log(tenant_id, admin, action)
+
+        def get(**params):
+            resp = client.get(URL, headers=headers, params=params)
+            assert resp.status_code == 200, resp.text
+            return int(resp.headers["X-Total-Count"]), {row["action"] for row in resp.json()}
+
+        assert get(page_size=1)[0] == 4
+        assert get(action_prefix="CREATE") == (2, {"CREATE", "CREATE_PARENT"})
+        assert get(search="kadiatou dia")[0] == 4
+        assert get(search="create_")[0] == 1  # « _ » cherché tel quel, pas comme joker
+        assert get(search="%")[0] == 0
+        assert get(end_date="2020-01-01T00:00:00Z")[0] == 0
+        assert get(start_date="2020-01-01T02:00:00+02:00")[0] == 4
+
     @pytest.mark.parametrize("role", ["TEACHER", "STUDENT", "PARENT"])
     def test_non_admin_roles_cannot_read(self, role):
         _, headers = _user(_tenant(), role)
