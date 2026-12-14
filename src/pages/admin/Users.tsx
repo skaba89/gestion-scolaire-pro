@@ -133,7 +133,7 @@ const UsersPage = () => {
           <TabsTrigger value="users">{t("users.tabActive")}</TabsTrigger>
           <TabsTrigger value="pending" className="relative">
             {t("users.tabPending")}
-            <Badge className="ml-2 bg-primary text-[10px] h-4 px-1">{t("users.badgeNew")}</Badge>
+            <Badge className="ms-2 h-4 px-1.5 text-[10px]">{t("users.badgeNew")}</Badge>
           </TabsTrigger>
           <TabsTrigger value="roles">{t("users.tabRoles")}</TabsTrigger>
           {hasPermission(roles, "users:assign_roles") && <TabsTrigger value="security">{t("users.tabSecurity")}</TabsTrigger>}
