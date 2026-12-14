@@ -175,4 +175,4 @@ def test_amounts_are_checked_after_rounding(given):
 
 
 def test_to_cents_accepts_what_the_database_returns():
-    assert to_cents(None) == to_cents(0) == Decimal("0.00") and to_cents(Decimal("5")) == to_cents(5.0)
+    assert to_cents(None) == to_cents(0) == Decimal("0.00") and to_cents(Decimal(5)) == to_cents(5.0)

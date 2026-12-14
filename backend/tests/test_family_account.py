@@ -88,6 +88,15 @@ def test_one_collection_settles_several_invoices_under_one_receipt(family):
 
 
 @postgres_only
+def test_a_cheque_settles_the_family_account(family):
+    school, parent, first, second = family
+    response = register(school, parent, [(first, 60000), (second, 15000)], method="CHECK")
+    assert response.status_code == 201, response.text
+    methods = rows("SELECT DISTINCT payment_method::text AS method FROM payments WHERE tenant_id = :t", t=school.id)
+    assert [m["method"] for m in methods] == ["CHECK"]
+
+
+@postgres_only
 def test_each_line_can_be_reversed_alone(family):
     school, parent, first, second = family
     lines = register(school, parent, [(first, 60000), (second, 15000)]).json()["lines"]
@@ -99,7 +108,7 @@ def test_each_line_can_be_reversed_alone(family):
 @postgres_only
 @pytest.mark.parametrize("case, expected", [("trop", 409), ("inconnue", 404), ("autre famille", 404), ("autre école", 404),
                                              ("annulée", 409), ("somme", 422), ("double", 422), ("négatif", 422),
-                                             ("chèque", 422), ("sans clé", 400)])
+                                             ("mode inconnu", 422), ("sans clé", 400)])
 def test_a_refusal_leaves_no_trace(family, case, expected):
     school, parent, first, second = family
     lines, extra = [(first, 60000), (second, 15000)], {}
@@ -121,8 +130,8 @@ def test_a_refusal_leaves_no_trace(family, case, expected):
         lines[1] = (first, 10)
     elif case == "négatif":
         lines[1] = (second, -10)
-    elif case == "chèque":
-        extra["method"] = "CHECK"
+    elif case == "mode inconnu":
+        extra["method"] = "BITCOIN"
     elif case == "sans clé":
         extra["headers"] = school.as_role()
     response = register(school, parent, lines, **extra)

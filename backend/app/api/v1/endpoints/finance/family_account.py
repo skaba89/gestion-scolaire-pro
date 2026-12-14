@@ -35,8 +35,8 @@ class FamilyPaymentRequest(BaseModel):
     # Somme remise au guichet : doit être égale à la répartition, rien n'est ajusté en silence.
     amount: Decimal = Field(..., gt=0, max_digits=14, decimal_places=2)
     allocations: List[FamilyAllocation] = Field(..., min_length=1, max_length=100)
-    # Valeurs de l'énumération PostgreSQL ``paymentmethod`` (le chèque n'y figure pas).
-    method: Literal["CASH", "BANK_TRANSFER", "MOBILE_MONEY"]
+    # Valeurs de l'énumération PostgreSQL ``paymentmethod`` proposées au guichet.
+    method: Literal["CASH", "BANK_TRANSFER", "MOBILE_MONEY", "CHECK"]
     reference: Optional[str] = Field(None, max_length=80)
     notes: Optional[str] = Field(None, max_length=500)
     payment_date: Optional[date] = None
