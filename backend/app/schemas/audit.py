@@ -16,6 +16,8 @@ class AuditLog(AuditLogBase):
     id: UUID4
     tenant_id: UUID4
     user_id: Optional[UUID4] = None
+    user_name: Optional[str] = None
+    user_email: Optional[str] = None
     ip_address: Optional[str] = None
     user_agent: Optional[str] = None
     created_at: datetime

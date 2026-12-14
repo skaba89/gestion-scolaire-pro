@@ -39,7 +39,7 @@ export const useExportData = () => {
             // 1. Fetch Audit Logs (where actor_id is the user)
             try {
                 const { data: logs } = await apiClient.get("/audit/", {
-                    params: { actor_id: user.id, page_size: 100 },
+                    params: { user_id: user.id, page_size: 100 },
                 });
                 exportPayload.audit_logs = logs?.results ?? logs?.data ?? logs ?? [];
             } catch {

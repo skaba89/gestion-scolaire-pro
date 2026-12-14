@@ -1,115 +1,46 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
-import { getRoleLabel as getRoleLabelBase } from "@/lib/permissions";
-import { UserWithRoles, AppRole } from "@/queries/users";
-import {
-    Shield,
-    Settings2,
-    GraduationCap,
-    School,
-    BookOpen,
-    Users as UsersIcon,
-    Wallet,
-    Briefcase,
-} from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
+import { getRoleLabel } from "@/lib/permissions";
+import type { AppRole, RoleCounts } from "@/queries/users";
 
 interface UserStatsProps {
-    users: UserWithRoles[];
+    roleCounts?: RoleCounts;
     roleFilter: string;
     setRoleFilter: (role: string) => void;
 }
 
-const ROLE_COLORS: Record<AppRole, string> = {
-    SUPER_ADMIN: "bg-red-500",
-    TENANT_ADMIN: "bg-purple-500",
-    DIRECTOR: "bg-blue-500",
-    DEPARTMENT_HEAD: "bg-indigo-500",
-    TEACHER: "bg-green-500",
-    STUDENT: "bg-yellow-500",
-    PARENT: "bg-orange-500",
-    ACCOUNTANT: "bg-cyan-500",
-    STAFF: "bg-gray-500",
-};
+const ROLES: AppRole[] = [
+    "TENANT_ADMIN", "DIRECTOR", "DEPARTMENT_HEAD", "TEACHER", "STUDENT",
+    "PARENT", "ACCOUNTANT", "STAFF", "SECRETARY", "ALUMNI",
+];
 
-const ROLE_ICONS: Record<AppRole, any> = {
-    SUPER_ADMIN: Shield,
-    TENANT_ADMIN: Settings2,
-    DIRECTOR: GraduationCap,
-    DEPARTMENT_HEAD: School,
-    TEACHER: BookOpen,
-    STUDENT: GraduationCap,
-    PARENT: UsersIcon,
-    ACCOUNTANT: Wallet,
-    STAFF: Briefcase,
-};
-
-export const UserStats = ({
-    users,
-    roleFilter,
-    setRoleFilter,
-}: UserStatsProps) => {
+/** Nombre de comptes par rôle dans l'établissement ; un clic filtre la liste. */
+export const UserStats = ({ roleCounts, roleFilter, setRoleFilter }: UserStatsProps) => {
+    const { t } = useTranslation();
     const { StudentLabel } = useStudentLabel();
-    const { hasRole } = useAuth();
-
-    const getRoleLabel = (role: AppRole) => {
-        return getRoleLabelBase(role, StudentLabel);
-    };
-
-    const roleStats = users.reduce((acc, user) => {
-        user.roles.forEach((role) => {
-            acc[role] = (acc[role] || 0) + 1;
-        });
-        return acc;
-    }, {} as Record<AppRole, number>);
 
     return (
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4 px-1">
-            {(Object.keys(ROLE_COLORS) as AppRole[])
-                .filter(role => hasRole("SUPER_ADMIN") || role !== "SUPER_ADMIN")
-                .map((role) => (
-                    <Card
+        <div role="group" aria-label={t("users.byRole")} className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {ROLES.map((role) => {
+                const active = roleFilter === role;
+                return (
+                    <button
                         key={role}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setRoleFilter(active ? "all" : role)}
                         className={cn(
-                            "group relative overflow-hidden cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-xl border-none",
-                            roleFilter === role ? "ring-2 ring-primary ring-offset-2 shadow-lg" : "shadow-md bg-white/50 backdrop-blur-sm"
+                            "flex min-h-11 items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-start transition-colors",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            active ? "border-primary ring-1 ring-primary" : "border-border hover:bg-muted/50",
                         )}
-                        onClick={() => {
-                            if (roleFilter === role) {
-                                setRoleFilter("all");
-                            } else {
-                                setRoleFilter(role);
-                            }
-                        }}
                     >
-                        {/* Background Decorative Gradient */}
-                        <div className={cn(
-                            "absolute inset-0 opacity-5 transition-opacity group-hover:opacity-10",
-                            ROLE_COLORS[role]
-                        )} />
-
-                        <CardContent className="p-4 text-center relative z-10 flex flex-col items-center justify-center min-h-[110px]">
-                            <div className={cn(
-                                "w-12 h-12 rounded-2xl flex items-center justify-center mb-3 shadow-lg transition-all duration-500 group-hover:rotate-12 group-hover:scale-110",
-                                ROLE_COLORS[role],
-                                "bg-opacity-10 text-current"
-                            )}>
-                                {(() => {
-                                    const Icon = ROLE_ICONS[role] || Shield;
-                                    return <Icon className={cn("w-6 h-6", ROLE_COLORS[role].replace('bg-', 'text-'))} />;
-                                })()}
-                            </div>
-
-                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-1">
-                                {getRoleLabel(role)}
-                            </p>
-                            <p className="text-2xl font-black font-display leading-none">
-                                {roleStats[role] || 0}
-                            </p>
-                        </CardContent>
-                    </Card>
-                ))}
+                        <span className="text-sm text-muted-foreground">{getRoleLabel(role, StudentLabel)}</span>
+                        <span className="font-semibold tabular-nums">{roleCounts ? roleCounts[role] ?? 0 : "–"}</span>
+                    </button>
+                );
+            })}
         </div>
     );
 };
