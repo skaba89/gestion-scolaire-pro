@@ -577,6 +577,10 @@ def test_attendance_list_and_stats_follow_the_student(school, schooling):
     listed = call(school, "secretary", "GET", "/attendance/")
     assert ids(listed) == {str(schooling["att_cp"]), str(schooling["att_cp_old"])}  # historique inclus
     assert listed.json()["total"] == 2
+    # Page par page : chaque présence une seule fois, même à date et nom égaux.
+    pages = [call(school, "secretary", "GET", "/attendance/", params={"limit": 1, "offset": i}).json()["items"]
+             for i in range(len(listed.json()["items"]) + 1)]
+    assert pages[-1] == [] and {p[0]["id"] for p in pages[:-1]} == {i["id"] for i in listed.json()["items"]}
     paged = call(school, "secretary", "GET", "/attendance/", params={"limit": 1}).json()
     assert len(paged["items"]) == 1
     hidden = call(school, "secretary", "GET", "/attendance/", params={"student_id": str(schooling["s_6e"])}).json()
