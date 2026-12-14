@@ -56,7 +56,7 @@ export const ScheduleFilters = ({
                             <SelectValue placeholder="Département" />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl border-none shadow-2xl">
-                            <SelectItem value="all">Tous les dépôts</SelectItem>
+                            <SelectItem value="all">Tous les départements</SelectItem>
                             {departments.map((dept) => (
                                 <SelectItem key={dept.id} value={dept.id}>{dept.name}</SelectItem>
                             ))}
