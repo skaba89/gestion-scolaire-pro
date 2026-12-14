@@ -99,7 +99,10 @@ export async function collectMenuLinks(page: Page): Promise<string[]> {
       window.history.pushState({}, '', target);
       window.dispatchEvent(new PopStateEvent('popstate'));
     }, area);
-    await page.waitForTimeout(400);
+    // La page précédente reste affichée, avec ses onglets, tant que la nouvelle se charge : lire les
+    // onglets après un délai fixe en perdait sur une machine lente.
+    await page.locator(`aside nav a[aria-current="page"][href="${area}"]`).first()
+      .waitFor({ state: 'attached', timeout: 20_000 });
     await collect('main nav a[href]');
     const lists = page.locator('main nav button[aria-haspopup="menu"]');
     for (let i = 0; i < await lists.count(); i++) {
