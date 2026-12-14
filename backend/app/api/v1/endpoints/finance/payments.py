@@ -30,7 +30,7 @@ from app.core.security import get_current_user, require_permission
 from app.core.tenant_refs import ensure_refs_in_tenant
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.services.debt_reminders import (
-    OVERDUE_AMOUNT_SQL, SCHEDULE_JOIN_SQL, ReminderPlan, build_reminder_plan,
+    OVERDUE_AMOUNT_SQL, SCHEDULE_JOIN_SQL, build_reminder_plan,
 )
 from app.services.payment_gateways import get_gateway
 from app.utils.audit import log_audit
@@ -1045,19 +1045,6 @@ REMINDER_BATCH_SIZE = 25
 REMINDER_PREVIEW_FAMILIES = 100
 
 
-def _reminder_plan(db: Session, tenant_id, current_user: dict, invoice_ids: Optional[List[str]] = None) -> ReminderPlan:
-    """Périmètre par cycle (B2d). Liste explicite : TOUTES les factures doivent être dans le périmètre
-    (une seule hors périmètre, inexistante ou mal formée = 404, rien n'est envoyé). Sans liste : seuls
-    les élèves du périmètre sont relancés."""
-    require_invoices_in_scope(db, tenant_id, current_user, invoice_ids or [])
-    try:
-        ids = [_uuid.UUID(str(value)) for value in invoice_ids or []]
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Facture introuvable")
-    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "s.id", tag="frem")
-    return build_reminder_plan(db, tenant_id, scope_sql=scope_sql, scope_binds=scope_binds, invoice_ids=ids)
-
-
 @router.get("/reminders/preview/")
 def preview_payment_reminders(
     request: Request,
@@ -1066,7 +1053,10 @@ def preview_payment_reminders(
     current_user: dict = Depends(require_permission("payments:write")),
 ):
     """Ce que « relancer toutes les sommes en retard » enverrait maintenant. Aucun envoi, aucune écriture."""
-    plan = _reminder_plan(db, _get_tenant_id(request, current_user, db), current_user)
+    tenant_id = _get_tenant_id(request, current_user, db)
+    # Périmètre par cycle (B2d) : seuls les élèves du périmètre sont comptés.
+    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "s.id", tag="frem")
+    plan = build_reminder_plan(db, tenant_id, scope_sql=scope_sql, scope_binds=scope_binds)
     pending = plan.to_send
     return {
         "families": len(pending),
@@ -1099,7 +1089,7 @@ def _insert_reminder_notifications(db: Session, rows: list) -> bool:
         return False
 
 
-def _record_reminders(db: Session, tenant_id, current_user: dict, invoice_ids: Optional[List[str]]):
+def _record_reminders(db: Session, tenant_id, user_id, invoice_ids: Optional[List[str]], scope_sql: str, scope_binds):
     """Partie base de données de l'envoi : plan, notifications dans l'application, audit, validation."""
     # Deux clics simultanés liraient tous deux « rien d'envoyé » : un seul envoi à la fois par établissement.
     if not db.execute(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key, 0))"),
@@ -1107,7 +1097,7 @@ def _record_reminders(db: Session, tenant_id, current_user: dict, invoice_ids: O
         raise HTTPException(status_code=409, detail="Un envoi de relances est déjà en cours. Réessayez dans un instant.")
     from app.services.notifications import build_service_from_db
 
-    plan = _reminder_plan(db, tenant_id, current_user, invoice_ids)
+    plan = build_reminder_plan(db, tenant_id, scope_sql=scope_sql, scope_binds=scope_binds, invoice_ids=invoice_ids)
     svc = build_service_from_db(db, tenant_id)
     results = {"in_app": 0, "in_app_failed": 0}
     rows = [{"nid": str(_uuid.uuid4()), "tid": tenant_id, "uid": family.parent_id, "msg": family.message}
@@ -1125,7 +1115,7 @@ def _record_reminders(db: Session, tenant_id, current_user: dict, invoice_ids: O
             if not done:
                 logger.error("Payment reminder in-app notification failed (tenant=%s parent=%s)", tenant_id, row["uid"])
     log_audit(
-        db, user_id=current_user.get("id"), tenant_id=tenant_id, action="SEND_REMINDERS", resource_type="INVOICE",
+        db, user_id=user_id, tenant_id=tenant_id, action="SEND_REMINDERS", resource_type="INVOICE",
         details={
             "family_count": len(plan.to_send), "invoice_count": len(plan.invoices),
             "already_sent": len(plan.families) - len(plan.to_send),
@@ -1155,8 +1145,18 @@ async def send_payment_reminders(
     from app.core.jobs import enqueue_job
 
     tenant_id = _get_tenant_id(request, current_user, db)
+    # Périmètre par cycle (B2d). Liste explicite : TOUTES les factures doivent être dans le périmètre
+    # (une seule hors périmètre, inexistante ou mal formée = 404, rien n'est envoyé). Sans liste : seuls
+    # les élèves du périmètre sont relancés.
+    require_invoices_in_scope(db, tenant_id, current_user, body.invoice_ids or [])
+    try:
+        invoice_ids = [str(UUID(value)) for value in body.invoice_ids or []]
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Facture introuvable")
+    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "s.id", tag="frem")
     # Hors de la boucle asynchrone : des centaines d'écritures ne doivent pas bloquer les autres requêtes.
-    plan, svc, results = await run_in_threadpool(_record_reminders, db, tenant_id, current_user, body.invoice_ids)
+    plan, svc, results = await run_in_threadpool(
+        _record_reminders, db, tenant_id, current_user.get("id"), invoice_ids, scope_sql, scope_binds)
 
     school_name = svc.school_name if svc else "Academy Guinéenne"
     deliveries: list = []
