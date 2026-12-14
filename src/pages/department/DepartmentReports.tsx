@@ -277,8 +277,8 @@ export default function DepartmentReports() {
     const data = [
       { [c("section")]: t("departmentPortal.reports.overview"), [c("indicator")]: t("departmentPortal.reports.students"), [c("value")]: stats.studentCount },
       { [c("section")]: t("departmentPortal.reports.overview"), [c("indicator")]: t("departmentPortal.reports.teachers"), [c("value")]: stats.teacherCount },
-      { [c("section")]: t("departmentPortal.reports.overview"), [c("indicator")]: t("departmentPortal.reports.attendanceRate"), [c("value")]: `${stats.attendance.rate.toFixed(1)}%` },
-      { [c("section")]: t("departmentPortal.reports.overview"), [c("indicator")]: t("departmentPortal.reports.average"), [c("value")]: `${stats.averageGrade.toFixed(2)}/20` },
+      { [c("section")]: t("departmentPortal.reports.overview"), [c("indicator")]: t("departmentPortal.reports.attendanceRate"), [c("value")]: stats.attendance.rate == null ? "—" : `${stats.attendance.rate.toFixed(1)}%` },
+      { [c("section")]: t("departmentPortal.reports.overview"), [c("indicator")]: t("departmentPortal.reports.average"), [c("value")]: stats.averageGrade == null ? "—" : `${stats.averageGrade.toFixed(2)}/20` },
       { [c("section")]: t("departmentPortal.reports.attendance"), [c("indicator")]: t("departmentPortal.reports.present"), [c("value")]: stats.attendance.present },
       { [c("section")]: t("departmentPortal.reports.attendance"), [c("indicator")]: t("departmentPortal.reports.absent"), [c("value")]: stats.attendance.absent },
       { [c("section")]: t("departmentPortal.reports.attendance"), [c("indicator")]: t("departmentPortal.reports.late"), [c("value")]: stats.attendance.late },
@@ -526,13 +526,13 @@ export default function DepartmentReports() {
                   <div className="stat-label text-sm text-muted-foreground">{t("departmentPortal.reports.teachers")}</div>
                 </div>
                 <div className="stat-card bg-muted/50 p-4 rounded-lg text-center">
-                  <div className={`stat-value text-2xl font-bold ${(stats?.attendance?.rate || 0) < ATTENDANCE_THRESHOLD ? 'text-red-500' : ''}`}>
-                    {stats?.attendance?.rate?.toFixed(1) || 0}%
+                  <div className={`stat-value text-2xl font-bold ${(stats?.attendance?.rate ?? 100) < ATTENDANCE_THRESHOLD ? 'text-red-500' : ''}`}>
+                    {stats?.attendance?.rate == null ? "—" : `${stats.attendance.rate.toFixed(1)}%`}
                   </div>
                   <div className="stat-label text-sm text-muted-foreground">{t("departmentPortal.reports.attendanceRate")}</div>
                 </div>
                 <div className="stat-card bg-muted/50 p-4 rounded-lg text-center">
-                  <div className="stat-value text-2xl font-bold">{stats?.averageGrade?.toFixed(2) || 0}/20</div>
+                  <div className="stat-value text-2xl font-bold">{stats?.averageGrade == null ? "—" : `${stats.averageGrade.toFixed(2)}/20`}</div>
                   <div className="stat-label text-sm text-muted-foreground">{t("departmentPortal.reports.average")}</div>
                 </div>
               </div>

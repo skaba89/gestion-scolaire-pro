@@ -44,7 +44,6 @@
   "src/pages/public/AdmissionForm.tsx": 1,
   "src/pages/public/Programs.tsx": 1,
   "src/pages/public/PublicDirectory.tsx": 3,
-  "src/pages/student/StudentDashboard.tsx": 2,
   "src/pages/student/StudentHomework.tsx": 5,
   "src/pages/student/StudentSchedule.tsx": 7,
   "src/pages/teacher/ClassSessionAttendance.tsx": 5,

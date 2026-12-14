@@ -18,16 +18,16 @@ export interface AdminHome {
 }
 
 export const dashboardQueries = {
-    stats: (tenantId: string) => ({
-        queryKey: ['dashboard', 'stats', tenantId] as const,
+    stats: (tenantId: string, canReadAdmissions: boolean) => ({
+        queryKey: ['dashboard', 'stats', tenantId, canReadAdmissions] as const,
         queryFn: async () => {
             // ANALYTICS-ZERO-01 : un indicateur indisponible (503) n'est plus remplacé par des zéros,
             // indiscernables d'un établissement vide : l'erreur remonte et l'écran l'affiche.
             const [academic, home, admissions] = await Promise.all([
                 apiClient.get("/analytics/academic-kpis/"),
                 apiClient.get<AdminHome>("/analytics/home/"),
-                // Refusé à certains rôles (comptable) : inconnu, donc masqué à l'écran, jamais 0.
-                apiClient.get("/admissions/stats/").catch(() => null),
+                // Pas demandé à un rôle sans ce droit (comptable) : inconnu, donc masqué à l'écran, jamais 0.
+                canReadAdmissions ? apiClient.get("/admissions/stats/").catch(() => null) : null,
             ]);
 
             return {
