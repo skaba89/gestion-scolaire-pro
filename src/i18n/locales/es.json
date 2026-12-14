@@ -5733,5 +5733,106 @@
       "pay": "Pagar",
       "seeAll": "Ver todo"
     }
+  },
+  "settingsHub": {
+    "search": "Buscar un ajuste",
+    "noResult": "Ningún ajuste coincide con «{{query}}».",
+    "showAll": "Ver todos los ajustes",
+    "setupTitle": "¿Por dónde empezar?",
+    "setupHint": "Para un centro nuevo, siga este orden.",
+    "groups": {
+      "school": "Centro",
+      "teaching": "Pedagogía",
+      "finance": "Finanzas y documentos",
+      "communication": "Comunicación",
+      "access": "Personas y accesos",
+      "system": "Sistema"
+    },
+    "sections": {
+      "establishment": {
+        "label": "Identidad",
+        "hint": "Nombre, tipo, dirección, contactos"
+      },
+      "branding": {
+        "label": "Personalización",
+        "hint": "Logotipo y colores"
+      },
+      "language": {
+        "label": "Idioma",
+        "hint": "Idioma del centro"
+      },
+      "menu": {
+        "label": "Menú",
+        "hint": "Secciones visibles y sus nombres"
+      },
+      "modules": {
+        "label": "Módulos pedagógicos",
+        "hint": "Funciones activadas"
+      },
+      "cycles": {
+        "label": "Ciclos pedagógicos",
+        "hint": "Niveles y personal por ciclo"
+      },
+      "grading": {
+        "label": "Calificación",
+        "hint": "Escala, nota mínima, recuperación"
+      },
+      "schedule": {
+        "label": "Horario",
+        "hint": "Días de clase, horas, pausas"
+      },
+      "attendance": {
+        "label": "Asistencia",
+        "hint": "Registro, retrasos, umbral de alerta"
+      },
+      "finance": {
+        "label": "Finanzas",
+        "hint": "Moneda, facturas, recordatorios, recargos"
+      },
+      "matricule": {
+        "label": "Matrículas",
+        "hint": "Formato de los números de estudiante"
+      },
+      "signatures": {
+        "label": "Firmas",
+        "hint": "Dirección y secretaría general"
+      },
+      "notifications": {
+        "label": "Notificaciones",
+        "hint": "Alertas automáticas, SMS"
+      },
+      "push": {
+        "label": "Notificaciones push",
+        "hint": "Alertas en este dispositivo"
+      },
+      "users": {
+        "label": "Usuarios",
+        "hint": "Cuentas e invitaciones"
+      },
+      "roles": {
+        "label": "Roles",
+        "hint": "Permisos de cada usuario"
+      },
+      "security": {
+        "label": "Seguridad",
+        "hint": "Correo verificado, doble autenticación"
+      },
+      "privacy": {
+        "label": "Privacidad y datos",
+        "hint": "Exportación, conformidad, eliminación"
+      },
+      "system": {
+        "label": "Sistema",
+        "hint": "País, horarios, funciones, IA"
+      },
+      "accessibility": {
+        "label": "Accesibilidad",
+        "hint": "Contraste, tamaño del texto, animaciones"
+      },
+      "governance": {
+        "label": "Gobernanza",
+        "hint": "Períodos, redondeo, doble validación"
+      }
+    }
   }
 }

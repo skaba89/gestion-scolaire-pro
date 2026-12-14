@@ -5691,5 +5691,106 @@
       "pay": "Pay",
       "seeAll": "See all"
     }
+  },
+  "settingsHub": {
+    "search": "Find a setting",
+    "noResult": "No setting matches “{{query}}”.",
+    "showAll": "Show all settings",
+    "setupTitle": "Where to start?",
+    "setupHint": "For a new school, follow this order.",
+    "groups": {
+      "school": "School",
+      "teaching": "Teaching",
+      "finance": "Finance and documents",
+      "communication": "Communication",
+      "access": "People and access",
+      "system": "System"
+    },
+    "sections": {
+      "establishment": {
+        "label": "Identity",
+        "hint": "Name, type, address, contacts"
+      },
+      "branding": {
+        "label": "Branding",
+        "hint": "Logo and colours"
+      },
+      "language": {
+        "label": "Language",
+        "hint": "School language"
+      },
+      "menu": {
+        "label": "Menu",
+        "hint": "Visible sections and their names"
+      },
+      "modules": {
+        "label": "Teaching modules",
+        "hint": "Enabled features"
+      },
+      "cycles": {
+        "label": "Teaching cycles",
+        "hint": "Levels and staff by cycle"
+      },
+      "grading": {
+        "label": "Grading",
+        "hint": "Scale, pass mark, resits"
+      },
+      "schedule": {
+        "label": "Timetable",
+        "hint": "School days, hours, breaks"
+      },
+      "attendance": {
+        "label": "Attendance",
+        "hint": "Check-in, lateness, alert threshold"
+      },
+      "finance": {
+        "label": "Finance",
+        "hint": "Currency, invoices, reminders, penalties"
+      },
+      "matricule": {
+        "label": "Student numbers",
+        "hint": "Number format"
+      },
+      "signatures": {
+        "label": "Signatures",
+        "hint": "Management and general secretary"
+      },
+      "notifications": {
+        "label": "Notifications",
+        "hint": "Automatic alerts, SMS"
+      },
+      "push": {
+        "label": "Push notifications",
+        "hint": "Alerts on this device"
+      },
+      "users": {
+        "label": "Users",
+        "hint": "Accounts and invitations"
+      },
+      "roles": {
+        "label": "Roles",
+        "hint": "Each user's rights"
+      },
+      "security": {
+        "label": "Security",
+        "hint": "Verified email, two-factor sign-in"
+      },
+      "privacy": {
+        "label": "Privacy and data",
+        "hint": "Export, compliance, deletion"
+      },
+      "system": {
+        "label": "System",
+        "hint": "Country, hours, features, AI"
+      },
+      "accessibility": {
+        "label": "Accessibility",
+        "hint": "Contrast, text size, animations"
+      },
+      "governance": {
+        "label": "Governance",
+        "hint": "Periods, rounding, double approval"
+      }
+    }
   }
 }

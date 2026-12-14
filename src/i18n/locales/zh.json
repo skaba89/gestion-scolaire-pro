@@ -5764,5 +5764,106 @@
       "pay": "付款",
       "seeAll": "查看全部"
     }
+  },
+  "settingsHub": {
+    "search": "查找设置",
+    "noResult": "没有与“{{query}}”匹配的设置。",
+    "showAll": "显示所有设置",
+    "setupTitle": "从哪里开始？",
+    "setupHint": "新学校请按此顺序设置。",
+    "groups": {
+      "school": "学校",
+      "teaching": "教学",
+      "finance": "财务与文件",
+      "communication": "通讯",
+      "access": "人员与权限",
+      "system": "系统"
+    },
+    "sections": {
+      "establishment": {
+        "label": "基本信息",
+        "hint": "名称、类型、地址、联系方式"
+      },
+      "branding": {
+        "label": "个性化",
+        "hint": "标志和颜色"
+      },
+      "language": {
+        "label": "语言",
+        "hint": "学校语言"
+      },
+      "menu": {
+        "label": "菜单",
+        "hint": "显示的栏目及名称"
+      },
+      "modules": {
+        "label": "教学模块",
+        "hint": "已启用的功能"
+      },
+      "cycles": {
+        "label": "教学阶段",
+        "hint": "各阶段的年级和人员"
+      },
+      "grading": {
+        "label": "评分",
+        "hint": "分制、及格分、补考"
+      },
+      "schedule": {
+        "label": "课程表",
+        "hint": "上课日、时间、休息"
+      },
+      "attendance": {
+        "label": "考勤",
+        "hint": "签到、迟到、预警阈值"
+      },
+      "finance": {
+        "label": "财务",
+        "hint": "货币、账单、催缴、滞纳金"
+      },
+      "matricule": {
+        "label": "学号",
+        "hint": "学号格式"
+      },
+      "signatures": {
+        "label": "签名",
+        "hint": "校领导和秘书长"
+      },
+      "notifications": {
+        "label": "通知",
+        "hint": "自动提醒、短信"
+      },
+      "push": {
+        "label": "推送通知",
+        "hint": "此设备上的提醒"
+      },
+      "users": {
+        "label": "用户",
+        "hint": "账户和邀请"
+      },
+      "roles": {
+        "label": "角色",
+        "hint": "每位用户的权限"
+      },
+      "security": {
+        "label": "安全",
+        "hint": "邮箱验证、双重认证"
+      },
+      "privacy": {
+        "label": "隐私与数据",
+        "hint": "导出、合规、删除"
+      },
+      "system": {
+        "label": "系统",
+        "hint": "国家、时间、功能、人工智能"
+      },
+      "accessibility": {
+        "label": "无障碍",
+        "hint": "对比度、文字大小、动画"
+      },
+      "governance": {
+        "label": "治理",
+        "hint": "学期、取整、双重审批"
+      }
+    }
   }
 }
