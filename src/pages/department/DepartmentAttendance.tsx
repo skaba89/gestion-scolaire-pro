@@ -24,7 +24,7 @@ export default function DepartmentAttendance() {
 
   const classrooms = data?.classrooms || [];
   const records = data?.records || [];
-  const stats = data?.stats || { total: 0, present: 0, absent: 0, late: 0, excused: 0, attendance_rate: 0 };
+  const stats = data?.stats || { total: 0, present: 0, absent: 0, late: 0, excused: 0, attendance_rate: null };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -106,8 +106,8 @@ export default function DepartmentAttendance() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.attendance_rate.toFixed(1)}%</div>
-            <Progress value={stats.attendance_rate} className="mt-2" />
+            <div className="text-2xl font-bold">{stats.attendance_rate == null ? "—" : `${stats.attendance_rate.toFixed(1)}%`}</div>
+            <Progress value={stats.attendance_rate ?? 0} className="mt-2" />
           </CardContent>
         </Card>
       </div>

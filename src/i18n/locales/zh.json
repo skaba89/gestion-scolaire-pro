@@ -3859,7 +3859,8 @@
     "recent": {
       "title": "最新成绩",
       "seeAll": "查看全部",
-      "none": "暂无最新成绩"
+      "none": "暂无最新成绩",
+      "grade": "成绩"
     },
     "gradeTable": {
       "title": "成绩单",
@@ -5785,6 +5786,31 @@
       "invoices": "账单：{{count}}",
       "pay": "付款",
       "seeAll": "查看全部"
+    },
+    "student": {
+      "absences": "缺勤：{{count}}",
+      "room": "教室 {{room}}"
+    },
+    "department": {
+      "rate": "30天出勤率",
+      "noRollCall": "没有点名记录",
+      "examsToCome": "即将举行的考试",
+      "examsDetail": "您所在部门已安排",
+      "seeExams": "查看考试",
+      "nothing": "目前没有特别事项。",
+      "noStudents": "该部门班级暂无注册学生。",
+      "noAttendance": "最近7天没有点名记录。",
+      "noGrades": "暂无成绩。",
+      "noExams": "本月没有考试。",
+      "late": "迟到",
+      "scheduled": "已安排",
+      "completed": "已完成",
+      "cancelled": "已取消",
+      "grade16": "16至20分",
+      "grade14": "14至16分",
+      "grade12": "12至14分",
+      "grade10": "10至12分",
+      "grade0": "低于10分"
     }
   },
   "settingsHub": {
