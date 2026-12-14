@@ -6,8 +6,8 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 
 | Chantier | État | PR ou branche | Suite |
 |---|---|---|---|
-| P01 CI/CD | en cours | correctif du parcours 23 dans #765 | fusionner #765 en premier |
-| P02 Audit et utilisateurs | développé | #765 | relecture |
+| P01 CI/CD | en cours | correctif du parcours 23 (#765, fusionnée) | surveiller la stabilité |
+| P02 Audit et utilisateurs | fusionné | #765 | — |
 | P03 RLS | développé | #759 | relecture humaine obligatoire |
 | P04 Requêtes | en cours | #759, #771 | notes, statistiques de présence |
 | P05 Exports | audité en partie | — | génération asynchrone des gros volumes |
@@ -18,15 +18,16 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 | P10 UI/UX | commencé | #772 | audit aux six largeurs, 5 langues |
 | P11 Hors connexion | non commencé | — | actualiser l'audit PWA |
 | P12 Passerelle IA | non commencé dans ce programme | — | analyse d'impact à approuver |
-| P13 Sauvegarde | non commencé dans ce programme | — | rejouer la restauration |
-| P14 Démonstration | non commencé dans ce programme | — | environnement, scripts 10 et 30 minutes |
+| P13 Sauvegarde | restauration rejouée en recette le 14 décembre ; fichiers déposés ajoutés à la copie | #776 | déploiement, réduire la perte maximale de 24 h |
+| P14 Démonstration | données, comptes et scripts prêts | #775 | environnement, répétition à l'écran, captures |
+| Montants exacts | développé | #774 | relecture, répétition en recette avant production |
 | P15 Qualification finale | à la fin | — | dépend de tout le reste |
 
 ## Fichiers réservés et ordre de fusion
 
 | Ordre | PR | Fichiers principaux | Dépend de |
 |---:|---|---|---|
-| 1 | #765 | `audit.py`, `users.py`, écrans d'audit | — |
+| — | #765 | fusionnée le 14 décembre | — |
 | 2 | #759 | migration RLS | relecture humaine |
 | 3 | #769 | `payments.py`, `models/payment.py` | #759 |
 | 4 | #770 | `analytics.py` | — |
@@ -35,13 +36,17 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 | 7 | #766 | `payments.py`, `debt_reminders.py` | — |
 | 8 | #767 | `family_account.py`, `parents.py` | #766 |
 | 9 | #768 | `automatic_reminders.py`, `tasks.py` | #759, #769, #766 |
+| 10 | #774 | migration des montants, `payments.py`, `parents.py`, `inventory.py` | #767, #768 et leurs dépendances |
+
+#775 (démonstration) et #776 (sauvegarde) sont indépendantes : elles peuvent être fusionnées à tout moment.
 
 #764 est le plan des PR #766 à #768.
 
 ## Migrations
 
-Une seule chaîne : `20261213_0001` (`main`) → `20261213_0002` (#759) → `20261214_0002` (#769) → `20261214_0003` (#768).
-Montée, descente et remontée vérifiées sur base neuve pour les deux dernières. Toute nouvelle migration se place à la suite.
+Une seule chaîne : `20261213_0001` (`main`) → `20261213_0002` (#759) → `20261214_0002` (#769) → `20261214_0003` (#768) → `20261214_0004` (#774).
+Montée, descente et remontée vérifiées sur base neuve pour les trois dernières. Celle de #774 demande une courte interruption :
+l'ancienne version de l'application refuse le nouveau schéma. Toute nouvelle migration se place à la suite.
 
 ## Règles
 

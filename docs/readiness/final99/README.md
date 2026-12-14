@@ -1,6 +1,6 @@
 # FINAL99 — index des livrables
 
-Référence : `main` `99fec013`, 14 décembre 2026. Un livrable déjà couvert par un document existant n'est pas recopié : la
+Référence : `main` `3f5a0c98`, 14 décembre 2026. Un livrable déjà couvert par un document existant n'est pas recopié : la
 colonne « Où » y renvoie. **« À faire » veut dire qu'aucune preuve n'existe encore.**
 
 | # | Livrable | Où | État |
@@ -18,10 +18,10 @@ colonne « Où » y renvoie. **« À faire » veut dire qu'aucune preuve n'exist
 | 13, 14 | UI_UX_AUDIT, UI_SCREENSHOTS_INDEX | — | à faire |
 | 15 | OFFLINE_VALIDATION | `../../mobile/PWA_AUDIT.md` (juillet, périmé) | à refaire |
 | 16 | AI_GATEWAY_VALIDATION | tests `test_dsig_gateway_provider.py`, `d08_gateway_http.py` | rapport à faire |
-| 17 | BACKUP_RESTORE_REPORT | `../2026-12-26/WAVE-2026-12-12-REC-EVIDENCE.md` | valable jusqu'au 15 décembre, à rejouer |
+| 17 | BACKUP_RESTORE_REPORT | `BACKUP_RESTORE_REPORT.md` (#776) | fait le 14 décembre en recette, relecture humaine attendue |
 | 18 | MIGRATION_VALIDATION | [WORKSTREAMS.md](WORKSTREAMS.md), section « Migrations » | commencé |
 | 19 | TEST_EVIDENCE_MATRIX | `../2026-12-26/EVIDENCE-MATRIX.md` | à actualiser sur la version candidate |
-| 20 | DEMO_SCENARIOS | `../2026-12-26/DEMO-SCRIPT.md` | fait ; versions 10 et 30 minutes à faire |
+| 20 | DEMO_SCENARIOS | `../2026-12-26/DEMO-SCRIPT.md`, `DEMO_SCENARIOS.md` (#775) | fait ; répétition à l'écran à faire |
 | 21 | DEMO_PRESENTATION | — | à faire |
 | 22 | RELEASE_NOTES | — | à faire au gel |
 | 23 | ROLLBACK_PLAN | `../../../deploy/vps/` | à vérifier sur la version candidate |
