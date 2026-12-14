@@ -202,6 +202,7 @@ ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
     **_routes(Policy.FILTERED, "GET POST", "/payments/invoices/", "/invoices/"),
     **_routes(Policy.FILTERED, "PUT DELETE", "/payments/invoices/{invoice_id}/", "/invoices/{invoice_id}/"),
     **_routes(Policy.FILTERED, "GET", "/payments/payments/", "/payments/export/", "/payments/overview/",
+              "/payments/reminders/preview/",
               "/payments/{payment_id}/receipt/"),
     **_routes(Policy.FILTERED, "POST", "/payments/register/", "/payments/{payment_id}/reverse/",
               "/payments/intent/", "/payments/send-invoice-email/", "/payments/send-reminders/"),
