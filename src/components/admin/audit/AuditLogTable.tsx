@@ -1,5 +1,3 @@
-import { useRef } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import {
     Table,
     TableBody,
@@ -43,15 +41,6 @@ export const AuditLogTable = ({
     tableLabels,
     severityColors
 }: AuditLogTableProps) => {
-    const parentRef = useRef<HTMLDivElement>(null);
-
-    const rowVirtualizer = useVirtualizer({
-        count: logs.length,
-        getScrollElement: () => parentRef.current,
-        estimateSize: () => 64, // Hauteur moyenne d'une ligne
-        overscan: 5,
-    });
-
     if (isLoading) {
         return <TableSkeleton columns={6} rows={10} />;
     }
@@ -66,16 +55,10 @@ export const AuditLogTable = ({
         );
     }
 
-
-    const { getVirtualItems, getTotalSize } = rowVirtualizer;
-
     return (
-        <div
-            ref={parentRef}
-            className="rounded-md border h-[600px] overflow-auto relative"
-        >
+        <div className="rounded-md border">
             <Table>
-                <TableHeader className="sticky top-0 bg-background z-20 shadow-sm">
+                <TableHeader className="bg-background">
                     <TableRow>
                         <TableHead className="w-[150px] bg-background">Date</TableHead>
                         <TableHead className="w-[200px] bg-background">Utilisateur</TableHead>
@@ -85,20 +68,15 @@ export const AuditLogTable = ({
                         <TableHead className="bg-background">Détails</TableHead>
                     </TableRow>
                 </TableHeader>
-                <TableBody style={{ height: `${getTotalSize()}px`, position: 'relative' }}>
-                    {getVirtualItems().map((virtualRow) => {
-                        const log = logs[virtualRow.index];
+                <TableBody>
+                    {logs.map((log) => {
                         const actionInfo = getActionInfo(log.action);
                         const ActionIcon = actionInfo.icon;
 
                         return (
                             <TableRow
                                 key={log.id}
-                                className="hover:bg-muted/30 transition-colors absolute w-full left-0"
-                                style={{
-                                    height: `${virtualRow.size}px`,
-                                    transform: `translateY(${virtualRow.start}px)`,
-                                }}
+                                className="hover:bg-muted/30"
                             >
                                 <TableCell className="text-sm whitespace-nowrap">
                                     {log.created_at

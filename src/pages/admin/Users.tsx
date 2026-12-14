@@ -123,7 +123,7 @@ const UsersPage = () => {
       </div>
 
       <UserStats
-        users={users}
+        roleCounts={data?.roleCounts}
         roleFilter={roleFilter}
         setRoleFilter={setRoleFilter}
       />
