@@ -24,11 +24,9 @@ interface NotificationConfig {
   // Behavioral toggles
   enableAbsenceAlerts: boolean;
   enableGradeAlerts: boolean;
-  enablePaymentReminders: boolean;
   enableWeeklyReports: boolean;
   lowGradeThreshold: number;
   absenceAlertDelay: number;
-  paymentReminderDays: number;
   // WhatsApp Cloud API
   // OneSignal Push
   oneSignalAppId: string;
@@ -53,11 +51,9 @@ interface NotificationConfig {
 const DEFAULT_CONFIG: NotificationConfig = {
   enableAbsenceAlerts: true,
   enableGradeAlerts: true,
-  enablePaymentReminders: true,
   enableWeeklyReports: false,
   lowGradeThreshold: 10,
   absenceAlertDelay: 0,
-  paymentReminderDays: 7,
   oneSignalAppId: "",
   oneSignalApiKey: "",
   smsProvider: "",
@@ -91,11 +87,9 @@ const NotificationSettings = () => {
       setConfig({
         enableAbsenceAlerts: s.enableAbsenceAlerts ?? true,
         enableGradeAlerts: s.enableGradeAlerts ?? true,
-        enablePaymentReminders: s.enablePaymentReminders ?? true,
         enableWeeklyReports: s.enableWeeklyReports ?? false,
         lowGradeThreshold: s.lowGradeThreshold ?? 10,
         absenceAlertDelay: s.absenceAlertDelay ?? 0,
-        paymentReminderDays: s.paymentReminderDays ?? 7,
         oneSignalAppId: s.oneSignalAppId ?? "",
         oneSignalApiKey: s.oneSignalApiKey ?? "",
         smsProvider: s.smsProvider ?? "",
@@ -252,35 +246,10 @@ const NotificationSettings = () => {
             </div>
           )}
 
-          {/* Payment reminders */}
-          <div className="flex items-center justify-between p-4 rounded-lg border bg-card">
-            <div className="flex items-center gap-3">
-              <Mail className="w-5 h-5 text-green-500" />
-              <div>
-                <Label className="text-base font-medium">Rappels de paiement</Label>
-                <p className="text-sm text-muted-foreground">
-                  Envoyer des rappels pour les factures impayées
-                </p>
-              </div>
-            </div>
-            <Switch
-              checked={config.enablePaymentReminders}
-              onCheckedChange={(v) => set({ enablePaymentReminders: v })}
-            />
-          </div>
-          {config.enablePaymentReminders && (
-            <div className="ml-8 p-4 rounded-lg border bg-muted/30 space-y-2">
-              <Label htmlFor="reminderDays">Jours avant échéance pour rappel</Label>
-              <Input
-                id="reminderDays"
-                type="number"
-                min="1"
-                value={config.paymentReminderDays}
-                onChange={(e) => set({ paymentReminderDays: parseInt(e.target.value) || 7 })}
-                className="w-32"
-              />
-            </div>
-          )}
+          {/* L'ancien interrupteur « Rappels de paiement » n'était lu par aucun envoi. */}
+          <p className="p-4 rounded-lg border bg-card text-sm text-muted-foreground">
+            Rappels de paiement : à régler dans Paramètres, rubrique Finances, « Relances automatiques ».
+          </p>
 
           {/* Weekly reports */}
           <div className="flex items-center justify-between p-4 rounded-lg border bg-card">

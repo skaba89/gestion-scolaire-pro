@@ -16,7 +16,8 @@ au fichier/endpoint qui l'implémente.
 | Reçu annulé visible comme tel | ✅ | le reçu HTML affiche explicitement "Paiement annulé" quand `status == REVERSED` |
 | Audit log systématique | ✅ | `log_audit()` appelé avant chaque `commit()` sur `register_payment`, `reverse_payment`, `create_invoice`, `update_invoice`, `create_fee`, `update_fee` |
 | Historique de paiement | ✅ | `GET /payments/` avec filtre `student_id`, pagination |
-| Relance impayés | ✅ | `POST /payments/send-reminders/` — un message par parent, toutes ses factures en retard (y compris payées en partie et tranches échues), sans plafond ni doublon le même jour ; aperçu avant envoi : `GET /payments/reminders/preview/`. Retard calculé, jamais stocké (`app/services/debt_reminders.py`). Pas encore de relance planifiée |
+| Relance impayés | ✅ | `POST /payments/send-reminders/` — un message par parent, toutes ses factures en retard (y compris payées en partie et tranches échues), sans plafond ni doublon le même jour ; aperçu avant envoi : `GET /payments/reminders/preview/`. Retard calculé, jamais stocké (`app/services/debt_reminders.py`). |
+| Relances automatiques | ✅ (éteintes par défaut) | Étapes autour de l'échéance, tâche quotidienne à 9 h UTC sauf dimanche, un message au plus par famille et par jour ; WhatsApp, puis SMS si autorisé et sous plafond mensuel. Réglage : `GET/PUT /payments/reminders/automation/` (`settings:write`). Journal `payment_reminder_log`. Arrêt immédiat : `enabled=false`, les messages en file ne partent pas |
 | Tableau des impayés | ✅ (données) | `GET /analytics/debt-aging/` — répartition par ancienneté de créance |
 | Dashboard financier | ✅ | `GET /analytics/financial-kpis/`, `/revenue-trend/`, `/revenue-by-category/` |
 | Export brut des paiements | ✅ **ajouté cette phase** | `GET /payments/export/` (CSV, filtrable par élève/statut, audité) |

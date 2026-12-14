@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useTenant } from "@/contexts/TenantContext";
 import { useSettings } from "@/hooks/useSettings";
+import { PaymentReminderAutomation } from "./PaymentReminderAutomation";
 import { apiClient } from "@/api/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Wallet, Save, CreditCard, CheckCircle, Globe, Bell, AlertCircle, Smartphone } from "lucide-react";
+import { Wallet, Save, CreditCard, CheckCircle, Globe, AlertCircle, Smartphone } from "lucide-react";
 
 interface FinanceConfig {
   currency: string;
@@ -31,8 +32,6 @@ interface FinanceConfig {
   invoiceFooter: string;
   lateFeePercentage: number;
   gracePeriodDays: number;
-  enableAutoReminders: boolean;
-  reminderDaysBefore: number;
   penaltyType: "FIXED" | "PERCENTAGE";
   penaltyFrequency: "ONCE" | "MONTHLY";
   // PayTech (Sénégal — Wave, Orange Money, MTN)
@@ -84,8 +83,6 @@ const FinanceSettings = () => {
     invoiceFooter: "",
     lateFeePercentage: 0,
     gracePeriodDays: 15,
-    enableAutoReminders: false,
-    reminderDaysBefore: 7,
     penaltyType: "PERCENTAGE",
     penaltyFrequency: "ONCE",
     enableMobileMoney: false,
@@ -118,8 +115,6 @@ const FinanceSettings = () => {
         invoiceFooter: settings.invoiceFooter || "",
         lateFeePercentage: settings.lateFeePercentage || 0,
         gracePeriodDays: settings.gracePeriodDays || 15,
-        enableAutoReminders: !!settings.enableAutoReminders,
-        reminderDaysBefore: settings.reminderDaysBefore || 7,
         penaltyType: (settings.penaltyType as any) || "PERCENTAGE",
         penaltyFrequency: (settings.penaltyFrequency as any) || "ONCE",
         enableMobileMoney: !!settings.enableMobileMoney,
@@ -255,47 +250,7 @@ const FinanceSettings = () => {
           </div>
         </div>
 
-        {/* Automatic Reminders */}
-        <div className="flex items-center justify-between p-4 rounded-lg border bg-card">
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4 text-primary" />
-              <Label className="text-base font-medium">Relances automatiques</Label>
-              {formData.enableAutoReminders && (
-                <Badge variant="outline" className="gap-1 bg-primary/10 text-primary border-primary/20">
-                  <CheckCircle className="w-3 h-3" />
-                  Activé
-                </Badge>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Envoyer des rappels par email et notifications push avant l'échéance
-            </p>
-          </div>
-          <Switch
-            checked={formData.enableAutoReminders}
-            onCheckedChange={(checked) => setFormData({ ...formData, enableAutoReminders: checked })}
-          />
-        </div>
-
-        {formData.enableAutoReminders && (
-          <div className="p-4 rounded-lg border bg-muted/30 space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="reminderDays">Premier rappel (jours avant échéance)</Label>
-              <Input
-                id="reminderDays"
-                type="number"
-                min="1"
-                max="30"
-                value={formData.reminderDaysBefore}
-                onChange={(e) => setFormData({ ...formData, reminderDaysBefore: parseInt(e.target.value) || 7 })}
-              />
-              <p className="text-xs text-muted-foreground">
-                Délai d'anticipation pour le premier rappel automatique
-              </p>
-            </div>
-          </div>
-        )}
+        <PaymentReminderAutomation />
 
         {/* Penalties & Late Fees */}
         <div className="space-y-4">
