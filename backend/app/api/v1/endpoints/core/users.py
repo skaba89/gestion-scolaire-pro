@@ -228,6 +228,22 @@ def list_users(
         scope_sql, scope_binds = family_account_scope_sql(db, tenant_id, current_user, "u")
         where_clauses.append(scope_sql)
 
+    # Comptes par rôle sur tout le périmètre visible, avant la recherche et les filtres : la page
+    # affichée (10 à 100 comptes) ne permet pas de les calculer côté interface.
+    role_counts = {
+        r.role: int(r.n)
+        for r in db.execute(
+            text(f"""
+                SELECT ur.role AS role, COUNT(DISTINCT u.id) AS n
+                FROM users u
+                JOIN user_roles ur ON ur.user_id = u.id AND ur.tenant_id = u.tenant_id
+                WHERE {" AND ".join(where_clauses)}
+                GROUP BY ur.role
+            """).bindparams(*scope_binds),
+            params,
+        )
+    }
+
     if search:
         # Use LOWER() + LIKE for SQLite compatibility (ILIKE is PostgreSQL-only)
         where_clauses.append(
@@ -323,6 +339,7 @@ def list_users(
         "page": page,
         "page_size": page_size,
         "pages": math.ceil(total / page_size) if total > 0 else 1,
+        "role_counts": role_counts,
     }
 
 
