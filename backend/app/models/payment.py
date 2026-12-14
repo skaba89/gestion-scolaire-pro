@@ -1,9 +1,10 @@
 """Payment and Invoice models"""
-from sqlalchemy import Column, String, Float, ForeignKey, Date, Boolean, Integer, Enum as SQLEnum, JSON
+from sqlalchemy import Column, String, ForeignKey, Date, Boolean, Integer, Enum as SQLEnum, JSON
 from sqlalchemy.orm import relationship
 import enum
 
 from app.models.base import Base, GUID, UUIDMixin, TimestampMixin, TenantMixin
+from app.utils.money import MoneyColumn
 
 
 class PaymentStatus(str, enum.Enum):
@@ -19,6 +20,7 @@ class PaymentMethod(str, enum.Enum):
     BANK_TRANSFER = "BANK_TRANSFER"
     MOBILE_MONEY = "MOBILE_MONEY"
     CARD = "CARD"
+    CHECK = "CHECK"  # chèque
 
 
 class Payment(Base, UUIDMixin, TimestampMixin, TenantMixin):
@@ -27,7 +29,7 @@ class Payment(Base, UUIDMixin, TimestampMixin, TenantMixin):
     student_id = Column(GUID(), ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
     invoice_id = Column(GUID(), ForeignKey("invoices.id", ondelete="SET NULL"), index=True)
     
-    amount = Column(Float, nullable=False)
+    amount = Column(MoneyColumn(), nullable=False)
     currency = Column(String(3), default="GNF")
     payment_date = Column(Date, nullable=False)
     payment_method = Column(SQLEnum(PaymentMethod), nullable=False)
@@ -63,11 +65,11 @@ class Invoice(Base, UUIDMixin, TimestampMixin, TenantMixin):
     issue_date = Column(Date, nullable=False)
     due_date = Column(Date, nullable=False)
     
-    subtotal = Column(Float, nullable=False)
-    tax_amount = Column(Float, default=0.0)
-    discount_amount = Column(Float, default=0.0)
-    total_amount = Column(Float, nullable=False)
-    paid_amount = Column(Float, default=0.0)
+    subtotal = Column(MoneyColumn(), nullable=False)
+    tax_amount = Column(MoneyColumn(), default=0.0)
+    discount_amount = Column(MoneyColumn(), default=0.0)
+    total_amount = Column(MoneyColumn(), nullable=False)
+    paid_amount = Column(MoneyColumn(), default=0.0)
     
     currency = Column(String(3), default="GNF")
     status = Column(SQLEnum(InvoiceStatus), default=InvoiceStatus.DRAFT)

@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 from app.core.cycle_scope import require_student_in_scope, student_scope_and
 from app.core.database import get_db
+from app.utils.money import Money, to_cents
 from app.core.config import settings
 from app.core.security import get_current_user, require_permission, user_has_permission
 from app.core.tenant_resolution import (
@@ -804,6 +805,22 @@ def list_parent_payment_schedules(
     }
 
 
+# --- GET /parents/family-account/ --- Solde de tous les enfants du parent connecté ---
+
+@router.get("/family-account/")
+def read_own_family_account(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("payments:read")),
+):
+    """Toujours le compte de l'utilisateur connecté : aucun identifiant de famille n'est accepté."""
+    from app.services.family_account import family_account
+
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    return family_account(db, tenant_id, current_user["id"]) or {
+        "parent_id": str(current_user["id"]), "children": [], "totals": []}
+
+
 # --- POST /parents/payments/create/ --- Create payment for an invoice ---
 
 ONLINE_METHODS = {"CINETPAY", "PAYTECH", "WAVE", "ORANGE_MONEY", "MOBILE_MONEY", "CARD", "STRIPE"}
@@ -811,7 +828,7 @@ ONLINE_METHODS = {"CINETPAY", "PAYTECH", "WAVE", "ORANGE_MONEY", "MOBILE_MONEY",
 
 class ParentPaymentCreate(BaseModel):
     invoice_id: str
-    amount: float = Field(..., gt=0, le=10_000_000)
+    amount: Money = Field(..., gt=0, le=10_000_000)
     method: str = "CASH"
     reference: Optional[str] = None
     notes: Optional[str] = None
@@ -863,10 +880,7 @@ def create_parent_payment(
     if inv["status"] == "CANCELLED":
         raise HTTPException(status_code=400, detail="Cette facture est annulée")
 
-    outstanding = max(
-        0.0,
-        float(inv["total_amount"] or 0) - float(inv["paid_amount"] or 0),
-    )
+    outstanding = float(to_cents(inv["total_amount"]) - to_cents(inv["paid_amount"]))
     if body.amount > outstanding:
         raise HTTPException(status_code=400, detail="Le montant dépasse le reste à payer")
 
@@ -1042,15 +1056,15 @@ def _credit_invoice_atomically(db: Session, *, invoice_id: str, tenant_id: str, 
     (PAY-OVER-01)."""
     row = db.execute(text("""
         UPDATE invoices
-           SET paid_amount = COALESCE(paid_amount, 0) + :amount,
+           SET paid_amount = COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC),
                status = CASE
-                   WHEN COALESCE(paid_amount, 0) + :amount >= total_amount THEN 'PAID'
-                   WHEN COALESCE(paid_amount, 0) + :amount > 0 THEN 'PARTIAL'
+                   WHEN COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC) >= total_amount THEN 'PAID'
+                   WHEN COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC) > 0 THEN 'PARTIAL'
                    ELSE status END,
                updated_at = NOW()
          WHERE id = :id AND tenant_id = :tid
            AND status <> 'CANCELLED'
-           AND COALESCE(paid_amount, 0) + :amount <= total_amount + 0.01
+           AND COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC) <= total_amount + 0.01
      RETURNING paid_amount, status
     """), {"amount": amount, "id": invoice_id, "tid": tenant_id}).mappings().first()
     return (float(row["paid_amount"]), str(row["status"])) if row else None

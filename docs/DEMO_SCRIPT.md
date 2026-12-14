@@ -95,13 +95,10 @@ Liste des factures → filtrage impayés → enregistrement d'un paiement partie
 ### Scénario Ministère (si applicable — prospect institutionnel)
 Connexion `MINISTRY_ADMIN` → vue d'ensemble nationale (nombre d'établissements, actifs/inactifs, répartition par région) → export CSV. **Ne pas** promettre la vue préfecture/commune (non construite) ni les KPI de présence/réussite nationaux sans les avoir vérifiés au préalable — voir `docs/MINISTRY_DASHBOARD_READINESS.md`.
 
-## Données de test recommandées
+## Données de test
 
-Créer à l'avance (pas en direct) pour fiabiliser la démo :
-- 1 tenant "démo" avec onboarding déjà complété (filet de sécurité réseau).
-- 10-15 élèves avec des notes variées (pour que "élèves à risque" affiche quelque chose de convaincant).
-- 2-3 factures en retard (pour que le tableau des impayés ne soit pas vide).
-- 1 paiement déjà encaissé avec reçu généré (pour montrer un reçu sans avoir à en créer un en direct si le temps manque).
+`python -m scripts.seed_demo_presentation --reset` charge six établissements fictifs complets (élèves, notes, présences,
+factures en retard, reçus). Préparation, comptes et remise à zéro : [mode d'emploi](readiness/final99/DEMO_SCENARIOS.md).
 
 ## Prérequis techniques
 

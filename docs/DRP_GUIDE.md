@@ -45,8 +45,9 @@ sudo systemctl daemon-reload && sudo systemctl enable --now schoolflow-backup.ti
 
 ### Fichiers uploadés (MinIO / stockage local)
 
-- MinIO : répliquer le bucket vers un site distant (`mc mirror --watch`) ou
-  sauvegarder le volume Docker `minio-data`.
+- MinIO, sur le VPS : `deploy/vps/scripts/sauvegarde-distante.sh` en fait une archive vérifiable chaque nuit et l'envoie
+  chiffrée à distance. Restauration : `deploy/vps/README.md`.
+- MinIO, ailleurs : `python -m scripts.documents_archive export` (dans `backend/`), à planifier avec la copie de la base.
 - Fallback stockage local : inclure `backend/uploads/` dans une synchronisation
   `rsync` quotidienne vers le site distant.
 

@@ -1,3 +1,4 @@
+from decimal import Decimal
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from sqlalchemy.orm import Session
@@ -6,6 +7,7 @@ from typing import List, Optional, Any
 from pydantic import BaseModel
 from uuid import UUID
 
+from app.utils.money import Money, to_cents
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_refs import ensure_in_tenant
@@ -21,13 +23,13 @@ router = APIRouter()
 class InventoryItemCreate(BaseModel):
     category_id: Optional[str] = None
     name: str
-    unit_price: float = 0.0
+    unit_price: Money = 0.0
     stock_quantity: int = 0
 
 class InventoryItemUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
-    unit_price: Optional[float] = None
+    unit_price: Optional[Money] = None
     stock_quantity: Optional[int] = None
     category_id: Optional[str] = None
 
@@ -285,7 +287,7 @@ def create_order(request: Request, body: OrderCreateBody, db: Session = Depends(
     ensure_in_tenant(db, tenant_id, "students", body.student_id)
     try:
         resolved_items = []
-        computed_total = 0.0
+        computed_total = to_cents(0)
         for item in body.items:
             qty = item.get("quantity") or 0
             item_id = item.get("item_id")
@@ -297,10 +299,10 @@ def create_order(request: Request, body: OrderCreateBody, db: Session = Depends(
                     raise HTTPException(status_code=404, detail=f"Article introuvable : {item_id}")
                 if qty > inv["stock_quantity"]:
                     raise HTTPException(status_code=400, detail=f"Stock insuffisant pour '{inv['name']}' (demandé {qty}, disponible {inv['stock_quantity']})")
-                name, price = inv["name"], inv["unit_price"]
+                name, price = inv["name"], to_cents(inv["unit_price"])
             else:
-                name, price = item.get("item_name"), item.get("unit_price") or 0
-            line_total = qty * price
+                name, price = item.get("item_name"), to_cents(item.get("unit_price"))
+            line_total = to_cents(Decimal(str(qty)) * price)
             computed_total += line_total
             resolved_items.append({"item_id": item_id, "name": name, "qty": qty, "price": price, "total": line_total})
 
@@ -324,7 +326,7 @@ def create_order(request: Request, body: OrderCreateBody, db: Session = Depends(
                 db.execute(text("UPDATE inventory_items SET stock_quantity = stock_quantity - :qty WHERE id = :iid AND tenant_id = :tid"), {"qty": item["qty"], "iid": item["item_id"], "tid": tenant_id})
 
         db.commit()
-        return {"id": str(order_id), "message": "Order created", "total_amount": computed_total}
+        return {"id": str(order_id), "message": "Order created", "total_amount": float(computed_total)}
     except HTTPException:
         db.rollback()
         raise

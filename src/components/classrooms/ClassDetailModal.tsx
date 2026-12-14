@@ -3,11 +3,13 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Calendar, Users, Home, Clock, CheckCircle2 } from "lucide-react";
 import { apiClient } from "@/api/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useTenant } from "@/contexts/TenantContext";
+import { ClassSchedule } from "./ClassSchedule";
 import { ClassSubjectsManager } from "./ClassSubjectsManager";
 import { BookOpen } from "lucide-react";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
@@ -30,6 +32,7 @@ export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModa
     const { studentLabel, StudentLabel, studentsLabel, StudentsLabel } = useStudentLabel();
     const [students, setStudents] = useState<Student[]>([]);
     const [loading, setLoading] = useState(false);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         if (isOpen && classroom?.id) {
@@ -39,17 +42,22 @@ export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModa
 
     const fetchStudents = async () => {
         setLoading(true);
-        const { data } = await apiClient.get<any[]>("/enrollments/", {
-            params: {
-                class_id: classroom.id,
-                status: "active",
-            },
-        });
-
-        if (data) {
-            setStudents(data.map((d: any) => d.student).filter(Boolean));
+        setFailed(false);
+        try {
+            const { data } = await apiClient.get<any[]>("/enrollments/", {
+                params: {
+                    class_id: classroom.id,
+                    status: "active",
+                },
+            });
+            setStudents((data ?? []).map((d: any) => d.student).filter(Boolean));
+        } catch {
+            // Sans cela, la fenêtre restait sur « Chargement » ou montrait les élèves de la classe précédente.
+            setStudents([]);
+            setFailed(true);
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
     };
 
     if (!classroom) return null;
@@ -106,6 +114,11 @@ export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModa
                                 <div className="space-y-2">
                                     {loading ? (
                                         <p className="text-center py-8 text-muted-foreground animate-pulse">Chargement des {studentsLabel}...</p>
+                                    ) : failed ? (
+                                        <div role="alert" className="text-center py-12 space-y-3">
+                                            <p>La liste n'a pas pu être chargée.</p>
+                                            <Button variant="outline" onClick={() => void fetchStudents()}>Réessayer</Button>
+                                        </div>
                                     ) : students.filter(s => !!s).length === 0 ? (
                                         <div className="text-center py-12 text-muted-foreground border-2 border-dashed rounded-2xl">
                                             <Users className="w-12 h-12 mx-auto mb-3 opacity-20" />
@@ -143,10 +156,9 @@ export const ClassDetailModal = ({ isOpen, onClose, classroom }: ClassDetailModa
                         </TabsContent>
 
                         <TabsContent value="schedule">
-                            <div className="h-[400px] flex flex-col items-center justify-center text-muted-foreground border-2 border-dashed rounded-2xl">
-                                <Clock className="w-12 h-12 mb-3 opacity-20" />
-                                <p>Visualisation de l'emploi du temps bientôt disponible</p>
-                            </div>
+                            <ScrollArea className="h-[400px] pr-4">
+                                {tenant && <ClassSchedule tenantId={tenant.id} classId={classroom.id} />}
+                            </ScrollArea>
                         </TabsContent>
 
                         <TabsContent value="curriculum">

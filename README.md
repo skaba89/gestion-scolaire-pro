@@ -383,7 +383,7 @@ gestion-scolaire-pro/
 | `make verify` | Vérifications du projet (fichiers, node_modules, etc.) |
 | `make frontend` | Lint, type-check, tests et build frontend |
 | `make backend` | Installation et tests backend |
-| `cd backend && python -m app.scripts.seed_demo_tenants` | Initialise des données de démo |
+| `cd backend && python -m scripts.seed_demo_presentation --reset` | Données fictives de démonstration, base dédiée uniquement ([mode d'emploi](docs/readiness/final99/DEMO_SCENARIOS.md)) |
 
 ---
 

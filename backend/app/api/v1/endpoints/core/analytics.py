@@ -18,6 +18,12 @@ from app.core.tenant_resolution import resolve_current_tenant_id
 from app.services.dashboard_home import admin_home
 
 router = APIRouter()
+
+# Même règle partout, celle de l'accueil (services/dashboard_home.py) : une facture annulée ou en brouillon
+# n'est ni un produit ni une dette, et un versement partiel est bien de l'argent encaissé.
+ISSUED_SQL = "status NOT IN ('CANCELLED', 'DRAFT')"
+REMAINING_SQL = (
+    "CASE WHEN total_amount > COALESCE(paid_amount, 0) THEN total_amount - COALESCE(paid_amount, 0) ELSE 0 END")
 logger = logging.getLogger(__name__)
 
 
@@ -93,11 +99,11 @@ def get_financial_kpis(
 
         sql = text(f"""
             SELECT
-                COALESCE(SUM(total_amount), 0)                                          AS total_revenue,
-                COALESCE(SUM(CASE WHEN status = 'PAID' THEN total_amount ELSE 0 END), 0) AS paid_revenue,
-                COALESCE(SUM(CASE WHEN status <> 'PAID' THEN total_amount ELSE 0 END), 0) AS pending_revenue
+                COALESCE(SUM(total_amount), 0) AS total_revenue,
+                COALESCE(SUM(paid_amount), 0)  AS paid_revenue,
+                COALESCE(SUM({REMAINING_SQL}), 0) AS pending_revenue
             FROM invoices
-            WHERE tenant_id = :tenant_id {date_conditions}{scope_sql}
+            WHERE tenant_id = :tenant_id AND {ISSUED_SQL} {date_conditions}{scope_sql}
         """).bindparams(*scope_binds)
 
         row = db.execute(sql, params).fetchone()
@@ -179,10 +185,10 @@ def get_revenue_trend(
             SELECT
                 TO_CHAR(created_at, 'YYYY-MM') AS period,
                 COALESCE(SUM(total_amount), 0) AS revenue,
-                COALESCE(SUM(CASE WHEN status = 'PAID' THEN total_amount ELSE 0 END), 0) AS paid,
-                COALESCE(SUM(CASE WHEN status <> 'PAID' THEN total_amount ELSE 0 END), 0) AS pending
+                COALESCE(SUM(paid_amount), 0) AS paid,
+                COALESCE(SUM({REMAINING_SQL}), 0) AS pending
             FROM invoices
-            WHERE tenant_id = :tenant_id AND created_at >= :start_date{scope_sql}
+            WHERE tenant_id = :tenant_id AND {ISSUED_SQL} AND created_at >= :start_date{scope_sql}
             GROUP BY period
             ORDER BY period ASC
         """).bindparams(*scope_binds)
@@ -560,9 +566,9 @@ def get_debt_aging(
                     ELSE 'over_90'
                 END AS bucket,
                 COUNT(*) AS count,
-                COALESCE(SUM(total_amount), 0) AS amount
+                COALESCE(SUM({REMAINING_SQL}), 0) AS amount
             FROM invoices
-            WHERE tenant_id = :tenant_id AND status <> 'PAID'{scope_sql}
+            WHERE tenant_id = :tenant_id AND {ISSUED_SQL} AND {REMAINING_SQL} > 0{scope_sql}
             GROUP BY bucket
             ORDER BY bucket
         """).bindparams(*scope_binds)
@@ -592,9 +598,9 @@ def get_revenue_by_category(
             SELECT
                 'Scolarité' AS category,
                 COALESCE(SUM(total_amount), 0) AS total,
-                COALESCE(SUM(CASE WHEN status = 'PAID' THEN total_amount ELSE 0 END), 0) AS paid
+                COALESCE(SUM(paid_amount), 0) AS paid
             FROM invoices
-            WHERE tenant_id = :tenant_id{scope_sql}
+            WHERE tenant_id = :tenant_id AND {ISSUED_SQL}{scope_sql}
         """).bindparams(*scope_binds)
         rows = db.execute(sql, {"tenant_id": tenant_id}).fetchall()
         return [
@@ -729,7 +735,7 @@ def get_dashboard_kpis(
                 COALESCE(SUM(total_amount), 0) AS total,
                 COALESCE(SUM(paid_amount), 0) AS paid
             FROM invoices
-            WHERE tenant_id = :tenant_id{inv_scope}
+            WHERE tenant_id = :tenant_id AND {ISSUED_SQL}{inv_scope}
         """).bindparams(*inv_binds)
         rev = db.execute(revenue_sql, {"tenant_id": tenant_id}).fetchone()
         total_revenue = float(rev.total or 0) if rev else 0.0
@@ -834,12 +840,12 @@ def get_ministry_kpis(
         attendance_rate = (att.present / att.total * 100) if (att and att.total) else 0.0
 
         # 4. Finances (Total attendu vs Collecté)
-        finance_sql = text("""
+        finance_sql = text(f"""
             SELECT
                 COALESCE(SUM(total_amount), 0) AS expected,
                 COALESCE(SUM(paid_amount), 0) AS collected
             FROM invoices
-            WHERE tenant_id = :tenant_id
+            WHERE tenant_id = :tenant_id AND {ISSUED_SQL}
         """)
         fin = db.execute(finance_sql, {"tenant_id": tenant_id}).fetchone()
         expected = float(fin.expected or 0) if fin else 0.0
@@ -925,13 +931,16 @@ def export_ministry_csv(
     """
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
 
+    from app.utils.csv_safety import csv_safe
+
     # Get tenant name for header
     tenant_row = db.execute(
-        text("SELECT name FROM tenants WHERE id = :tid"), {"tid": tenant_id}
+        text("SELECT name, settings FROM tenants WHERE id = :tid"), {"tid": tenant_id}
     ).fetchone()
     school_name = tenant_row.name if tenant_row else tenant_id
-
-    from app.utils.csv_safety import csv_safe
+    # Devise de l'établissement : « FCFA » était écrit en dur, faux en Guinée.
+    tenant_settings = tenant_row.settings if tenant_row and isinstance(tenant_row.settings, dict) else {}
+    currency = csv_safe(str(tenant_settings.get("currency") or "GNF"))
 
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
@@ -967,10 +976,10 @@ def export_ministry_csv(
             FROM attendance WHERE tenant_id = :tid AND date >= CURRENT_DATE - 30
         """), {"tid": tenant_id}).fetchone()
 
-        fin = db.execute(text("""
+        fin = db.execute(text(f"""
             SELECT COALESCE(SUM(total_amount),0) AS expected,
                    COALESCE(SUM(paid_amount),0) AS collected
-            FROM invoices WHERE tenant_id = :tid
+            FROM invoices WHERE tenant_id = :tid AND {ISSUED_SQL}
         """), {"tid": tenant_id}).fetchone()
 
         writer.writerow(["Effectif total", int(kpi.total_students or 0)])
@@ -983,8 +992,8 @@ def export_ministry_csv(
         collected = float(fin.collected or 0) if fin else 0
         col_rate = round(collected / expected * 100, 1) if expected > 0 else 0
         writer.writerow(["Taux de recouvrement", f"{col_rate}%"])
-        writer.writerow(["Montant attendu (FCFA)", f"{expected:,.0f}"])
-        writer.writerow(["Montant collecté (FCFA)", f"{collected:,.0f}"])
+        writer.writerow([f"Montant attendu ({currency})", f"{expected:,.0f}"])
+        writer.writerow([f"Montant collecté ({currency})", f"{collected:,.0f}"])
     except Exception as exc:
         raise _indicator_unavailable("export_ministry_csv", exc) from exc
 
@@ -1050,7 +1059,7 @@ def export_ministry_csv(
 
     # ── Section 4 : Synthèse financière ─────────────────────────────────────────
     writer.writerow(["=== SECTION 4 : SYNTHÈSE FINANCIÈRE ==="])
-    writer.writerow(["Statut facture", "Nombre", "Montant (FCFA)"])
+    writer.writerow(["Statut facture", "Nombre", f"Montant ({currency})"])
     try:
         inv_rows = db.execute(text("""
             SELECT status, COUNT(*) AS cnt, COALESCE(SUM(total_amount),0) AS total

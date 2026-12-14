@@ -1344,6 +1344,42 @@ async def reconcile_pending_payments(ctx: dict) -> dict:
     return {"job_id": job_id, **result}
 
 
+async def send_automatic_payment_reminders(ctx: dict) -> dict:
+    """Relances automatiques du jour (app/services/automatic_reminders.py), des seuls établissements
+    qui les ont activées. Rejouable : les étapes déjà réservées ne repartent pas."""
+    from app.core.jobs import enqueue_job
+    from app.services import automatic_reminders as auto
+
+    tenants = await asyncio.to_thread(auto.enabled_tenants)
+    if not tenants:
+        return {"tenants": 0}
+    job_id = _job_started("send_automatic_payment_reminders", None, {"tenants": len(tenants)})
+    queued, failed = 0, 0
+    today = datetime.now(timezone.utc).date()
+    for tenant_id in tenants:
+        try:
+            batches = await asyncio.to_thread(auto.prepare_tenant, tenant_id, today)
+        except Exception as exc:
+            # Un établissement en erreur ne prive pas les autres de leurs relances.
+            failed += 1
+            logger.error("Automatic reminders failed for tenant %s: %s", tenant_id, type(exc).__name__)
+            continue
+        for batch_id in batches:
+            await enqueue_job("deliver_automatic_payment_reminder", tenant_id=tenant_id, batch_id=batch_id,
+                              _job_id=f"auto-reminder:{batch_id}")
+            queued += 1
+    result = {"tenants": len(tenants), "queued": queued, "failed": failed}
+    _job_finished(job_id, success=failed == 0, result=result, error=f"{failed} établissement(s)" if failed else None)
+    return {"job_id": job_id, **result}
+
+
+async def deliver_automatic_payment_reminder(ctx: dict, *, tenant_id: str, batch_id: str) -> dict:
+    """Un message à une famille. Appels HTTP synchrones : hors de la boucle, sinon le heartbeat s'arrête."""
+    from app.services import automatic_reminders as auto
+
+    return {"status": await asyncio.to_thread(auto.deliver_batch, tenant_id, batch_id)}
+
+
 async def _heartbeat_loop() -> None:
     """Background loop started by on_startup, cancelled by on_shutdown —
     see app/workers/heartbeat.py's module docstring for why this writes to
@@ -1435,6 +1471,8 @@ class WorkerSettings:
         check_inactive_tenants,
         expire_subscriptions_job,
         reconcile_pending_payments,
+        send_automatic_payment_reminders,
+        deliver_automatic_payment_reminder,
     ]
     # Runs once a day regardless of manual enqueue_job() calls — expired
     # idempotency keys / old public-form messages would otherwise only ever
@@ -1451,6 +1489,8 @@ class WorkerSettings:
         cron(expire_subscriptions_job, hour=2, minute=30),
         # Sans effet tant qu'aucun établissement ne l'a activé.
         cron(reconcile_pending_payments, minute=15),
+        # 9 h à Conakry (UTC). Sans effet tant qu'aucune école ne l'a activé ; rien le dimanche.
+        cron(send_automatic_payment_reminders, hour=9, minute=0),
     ]
     redis_settings: RedisSettings = get_worker_redis_settings()
     max_jobs = 10

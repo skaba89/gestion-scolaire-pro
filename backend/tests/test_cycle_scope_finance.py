@@ -64,7 +64,8 @@ FILTERED = [
     ("GET", "/invoices/"), ("POST", "/invoices/"),
     ("PUT", "/invoices/{invoice_id}/"), ("DELETE", "/invoices/{invoice_id}/"),
     ("GET", "/payments/payments/"), ("GET", "/payments/export/"), ("GET", "/payments/overview/"),
-    ("GET", "/payments/reminders/preview/"),
+    ("GET", "/payments/reminders/preview/"), ("GET", "/payments/families/"), ("GET", "/payments/families/{parent_id}/"),
+    ("POST", "/payments/families/{parent_id}/register/"),
     ("GET", "/payments/{payment_id}/receipt/"),
     ("POST", "/payments/register/"), ("POST", "/payments/{payment_id}/reverse/"), ("POST", "/payments/intent/"),
     ("POST", "/payments/send-invoice-email/"), ("POST", "/payments/send-reminders/"),
@@ -81,13 +82,13 @@ DENIED = [
     ("POST", "/billing/requests/{subscription_id}/confirm/"), ("POST", "/billing/requests/{subscription_id}/reject/"),
     ("POST", "/billing/maintenance/expire/"),
     ("POST", "/parents/invoices/pdf/"), ("GET", "/parents/payment-schedules/"),
-    ("POST", "/parents/payments/create/"),
+    ("POST", "/parents/payments/create/"), ("GET", "/parents/family-account/"),
 ]
 # GET /parents/payments/return/ et les webhooks n'utilisent pas get_current_user (publics) : hors registre.
 
 
 def test_the_routes_of_the_lot_are_classified_as_decided():
-    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (28, 3, 12)
+    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (31, 3, 13)
     for routes, expected in ((FILTERED, Policy.FILTERED), (INDEPENDENT, Policy.INDEPENDENT), (DENIED, Policy.DENY)):
         for method, path in routes:
             assert policy_for(method, f"/api/v1{path}") is expected, (method, path)
@@ -688,6 +689,27 @@ def test_reminder_preview_only_covers_the_scope(school, reminders):
     assert notification_count(t) == before  # aperçu : aucune écriture
 
 
+@needs_postgres
+def test_family_account_only_shows_and_collects_within_the_scope(school, finance):
+    from app.api.v1.endpoints.finance import family_account
+
+    parent, t = str(school["people"]["parent"]), school["tenant"]
+    url = f"/payments/families/{parent}/"
+    for who, children, remaining in (("accountant", 1, 130000.0), ("accountant_free", 3, 220000.0)):
+        body = call(school, who, "GET", url).json()
+        assert (len(body["children"]), body["totals"][0]["remaining"]) == (children, remaining)
+        (found,) = [f for f in call(school, who, "GET", "/payments/families/?q=REG").json()["items"]
+                    if f["parent_id"] == parent] or [{"children": []}]
+        assert len(found["children"]) in (0, children)
+    payments = raw_count("payments", t)
+    family_account.limiter.reset()
+    lines = [{"invoice_id": str(finance["inv_cp1"]), "amount": 10}, {"invoice_id": str(finance["inv_6e"]), "amount": 10}]
+    response = call(school, "accountant", "POST", url + "register/", extra_headers={"X-Idempotency-Key": uuid4().hex},
+                    json={"amount": 20, "method": "CASH", "allocations": lines})
+    assert response.status_code == 404, response.text  # une facture hors périmètre : rien n'est encaissé
+    assert raw_count("payments", t) == payments
+
+
 # --- Échéanciers ----------------------------------------------------------------------------
 
 SCHEDULES = "/payment-schedules/"
@@ -783,14 +805,14 @@ def test_schedule_delete_needs_the_invoice_student_in_scope_without_effect(schoo
 def test_financial_kpis_are_computed_on_the_scope_only(school, finance):
     for who in ("accountant", "secretary"):
         body = call(school, who, "GET", "/analytics/financial-kpis/").json()
-        assert (body["totalRevenue"], body["paidRevenue"], body["pendingRevenue"]) == (180000.0, 30000.0, 150000.0), who
-        assert body["collectionRate"] == 16.67
+        assert (body["totalRevenue"], body["paidRevenue"], body["pendingRevenue"]) == (180000.0, 50000.0, 130000.0), who
+        assert body["collectionRate"] == 27.78
         # Seule la classe du périmètre est ventilée (s_cp a une ancienne inscription au collège).
         # FIN-KPI-01 : reste à payer (100 000 + 50 000 − 20 000), plus le total facturé.
         assert [(row["class_name"], row["outstanding_amount"]) for row in body["outstandingByClass"]] == [("cls_cp", 130000.0)]
     for who in ("accountant_free", "admin_residual"):
         body = call(school, who, "GET", "/analytics/financial-kpis/").json()
-        assert (body["totalRevenue"], body["paidRevenue"], body["pendingRevenue"]) == (280000.0, 30000.0, 250000.0)
+        assert (body["totalRevenue"], body["paidRevenue"], body["pendingRevenue"]) == (280000.0, 60000.0, 220000.0)
         classes = {row["class_name"]: row["outstanding_amount"] for row in body["outstandingByClass"]}
         # FIN-KPI-01 : l'ancienne inscription de s_cp au collège ne compte plus ses factures en 6e
         # (220 000 auparavant = double comptage) ; reste à payer de inv_6e = 70 000 − 10 000.
@@ -802,13 +824,13 @@ def test_revenue_trend_and_category_are_computed_on_the_scope_only(school, finan
     for who in ("accountant", "secretary"):
         trend = call(school, who, "GET", "/analytics/revenue-trend/").json()
         assert (sum(r["revenue"] for r in trend), sum(r["paid"] for r in trend), sum(r["pending"] for r in trend)) == (
-            180000.0, 30000.0, 150000.0), who
+            180000.0, 50000.0, 130000.0), who
         assert call(school, who, "GET", "/analytics/revenue-by-category/").json() == [
-            {"category": "Scolarité", "total": 180000.0, "paid": 30000.0}]
+            {"category": "Scolarité", "total": 180000.0, "paid": 50000.0}]
     trend = call(school, "accountant_free", "GET", "/analytics/revenue-trend/").json()
     assert sum(r["revenue"] for r in trend) == 280000.0
     assert call(school, "admin_residual", "GET", "/analytics/revenue-by-category/").json() == [
-        {"category": "Scolarité", "total": 280000.0, "paid": 30000.0}]
+        {"category": "Scolarité", "total": 280000.0, "paid": 60000.0}]
 
 
 @needs_postgres
@@ -816,10 +838,32 @@ def test_debt_aging_is_computed_on_the_scope_only(school, finance):
     def buckets(who):
         return {row["bucket"]: (row["count"], row["amount"]) for row in call(school, who, "GET", "/analytics/debt-aging/").json()}
 
-    assert buckets("accountant") == {"current": (1, 50000.0), "31_60": (1, 100000.0)}
+    # Reste à payer, et non montant facturé.
+    assert buckets("accountant") == {"current": (1, 30000.0), "31_60": (1, 100000.0)}
     assert buckets("secretary") == buckets("accountant")
     assert buckets("accountant_free") == {
-        "current": (1, 50000.0), "31_60": (1, 100000.0), "1_30": (1, 70000.0), "over_90": (1, 30000.0)}
+        "current": (1, 30000.0), "31_60": (1, 100000.0), "1_30": (1, 60000.0), "over_90": (1, 30000.0)}
+
+
+@needs_postgres
+def test_cancelled_and_draft_invoices_never_change_the_indicators(school, finance):
+    """Elles gonflaient le chiffre d'affaires et la dette, et faisaient baisser le taux de recouvrement."""
+    def read():
+        return {url: call(school, "admin_residual", "GET", url).json() for url in (
+            "/analytics/financial-kpis/", "/analytics/revenue-trend/", "/analytics/debt-aging/",
+            "/analytics/revenue-by-category/", "/analytics/dashboard-kpis/", "/analytics/ministry-kpis/")}
+
+    before = read()
+    assert before["/analytics/financial-kpis/"]["totalRevenue"] == 280000.0
+    assert before["/analytics/ministry-kpis/"]["total_revenue_collected"] == 60000.0
+    with SessionLocal() as db:
+        switch_tenant_context(db, str(school["tenant"]))
+        for status in (InvoiceStatus.CANCELLED, InvoiceStatus.DRAFT):
+            db.add(Invoice(id=uuid4(), tenant_id=school["tenant"], student_id=finance["s_cp"],
+                           invoice_number=f"X-{uuid4().hex[:8]}", issue_date=TODAY, due_date=TODAY - timedelta(days=40),
+                           subtotal=900000.0, total_amount=900000.0, paid_amount=0.0, status=status))
+        db.commit()
+    assert read() == before
 
 
 @needs_postgres
@@ -870,7 +914,7 @@ def test_other_finance_routes_stay_denied_to_a_restricted_account(school, financ
         ("POST", f"/billing/requests/{uuid4()}/confirm/", {"json": {}}),
         ("POST", f"/billing/requests/{uuid4()}/reject/", {"json": {}}),
         ("POST", "/parents/invoices/pdf/", {"json": {}}), ("GET", "/parents/payment-schedules/", {}),
-        ("POST", "/parents/payments/create/", {"json": {}}),
+        ("POST", "/parents/payments/create/", {"json": {}}), ("GET", "/parents/family-account/", {}),
     )
     for method, url, kwargs in calls:
         _assert_denied(call(school, "accountant", method, url, **kwargs))
@@ -895,6 +939,9 @@ FINANCE_ROUTE_TESTS = {
     ("GET", "/payments/export/"): "test_export_has_no_line_outside_the_scope",
     ("GET", "/payments/overview/"): "test_overview_totals_cover_only_the_scope",
     ("GET", "/payments/reminders/preview/"): "test_reminder_preview_only_covers_the_scope",
+    ("GET", "/payments/families/"): "test_family_account_only_shows_and_collects_within_the_scope",
+    ("GET", "/payments/families/{parent_id}/"): "test_family_account_only_shows_and_collects_within_the_scope",
+    ("POST", "/payments/families/{parent_id}/register/"): "test_family_account_only_shows_and_collects_within_the_scope",
     ("GET", "/payments/{payment_id}/receipt/"): "test_payment_receipt_needs_the_student_in_scope",
     ("POST", "/payments/register/"): "test_register_payment_needs_the_invoice_in_scope_without_effect",
     ("POST", "/payments/{payment_id}/reverse/"): "test_reverse_payment_needs_payment_and_invoice_in_scope_without_effect",
