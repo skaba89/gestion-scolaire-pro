@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
     Landmark,
     Search,
@@ -65,6 +66,7 @@ export const FacultyTable = ({
     pageSize,
     onPageSizeChange,
 }: FacultyTableProps) => {
+    const { t } = useTranslation();
     const totalItems = faculties.length;
     const totalPages = Math.ceil(totalItems / pageSize);
     const paginatedFaculties = faculties.slice(
@@ -140,14 +142,14 @@ export const FacultyTable = ({
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-2">
-                                                <Button
+                                                <Button aria-label={t("common.edit")}
                                                     variant="ghost"
                                                     size="icon"
                                                     onClick={() => onEdit(faculty)}
                                                 >
                                                     <Pencil className="w-4 h-4 text-muted-foreground hover:text-primary" />
                                                 </Button>
-                                                <Button
+                                                <Button aria-label={t("common.delete")}
                                                     variant="ghost"
                                                     size="icon"
                                                     onClick={() => onDelete(faculty.id)}

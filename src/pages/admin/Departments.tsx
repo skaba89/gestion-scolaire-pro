@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   useDepartments,
   useCreateDepartment,
@@ -21,6 +21,7 @@ import {
   AlertDialogTitle
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { userQueries } from "@/queries/users";
 import { usePrograms } from "@/queries/programs";
 
 // New Modular Components
@@ -44,6 +45,15 @@ const Departments = () => {
   // Queries
   const { data: departments = [], isLoading } = useDepartments(tenant?.id);
   const { data: programs = [] } = usePrograms(tenant?.id);
+
+  const { data: headAccounts } = useQuery({
+    ...userQueries.all(tenant?.id || "", { page: 1, pageSize: 100, role: "DEPARTMENT_HEAD" }),
+    enabled: !!tenant?.id && isDialogOpen,
+  });
+  const heads = (headAccounts?.users ?? []).map((u) => ({
+    id: u.id,
+    name: [u.first_name, u.last_name].filter(Boolean).join(" ") || u.email,
+  }));
 
   // Mutations
   const createMutation = useCreateDepartment();
@@ -90,18 +100,20 @@ const Departments = () => {
       name: formData.name,
       code: formData.code ? formData.code.toUpperCase() : null,
       description: formData.description || null,
-      head_id: null,
     };
 
     try {
       if (editingDepartment) {
         await updateMutation.mutateAsync({
           id: editingDepartment.id,
-          updates: payload,
+          // Envoyé seulement s'il change : une simple correction de nom ne touche pas au chef.
+          updates: formData.head_id === editingDepartment.head_id
+            ? payload
+            : { ...payload, head_id: formData.head_id },
         });
         toast.success(t("departments.updateSuccess"));
       } else {
-        await createMutation.mutateAsync(payload);
+        await createMutation.mutateAsync({ ...payload, head_id: formData.head_id });
         toast.success(t("departments.createSuccess"));
       }
       setIsDialogOpen(false);
@@ -165,6 +177,7 @@ const Departments = () => {
         editingDepartment={editingDepartment}
         onSubmit={handleSubmit}
         isPending={isPending}
+        heads={heads}
       />
 
       <AlertDialog open={showBulkDeleteConfirm} onOpenChange={setShowBulkDeleteConfirm}>

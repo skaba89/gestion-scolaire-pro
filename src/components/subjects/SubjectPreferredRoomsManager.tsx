@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
@@ -21,6 +22,7 @@ interface SubjectPreferredRoomsManagerProps {
 }
 
 export const SubjectPreferredRoomsManager = ({ subjectId, tenantId }: SubjectPreferredRoomsManagerProps) => {
+    const { t } = useTranslation();
     const { toast } = useToast();
     const queryClient = useQueryClient();
     const [selectedRoomId, setSelectedRoomId] = useState<string>("");
@@ -178,7 +180,7 @@ export const SubjectPreferredRoomsManager = ({ subjectId, tenantId }: SubjectPre
                                             )}
                                         </div>
                                     </div>
-                                    <Button
+                                    <Button aria-label={t("common.delete")}
                                         variant="ghost"
                                         size="icon"
                                         className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"

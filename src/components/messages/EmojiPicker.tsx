@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +20,7 @@ interface EmojiPickerProps {
 }
 
 export function EmojiPicker({ onEmojiSelect }: EmojiPickerProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<keyof typeof EMOJI_CATEGORIES>("Smileys");
 
@@ -30,7 +32,7 @@ export function EmojiPicker({ onEmojiSelect }: EmojiPickerProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-9 w-9">
+        <Button aria-label={t("common.emoji")} variant="ghost" size="icon" className="h-9 w-9">
           <Smile className="h-5 w-5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>

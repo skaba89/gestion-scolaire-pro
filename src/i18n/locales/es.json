@@ -1,5 +1,22 @@
 {
   "common": {
+    "approve": "Aprobar",
+    "copy": "Copiar",
+    "decrease": "Disminuir",
+    "gridView": "Vista de cuadrícula",
+    "history": "Historial",
+    "linkedin": "Perfil de LinkedIn",
+    "listView": "Vista de lista",
+    "moveDown": "Bajar",
+    "moveUp": "Subir",
+    "openLink": "Abrir el enlace",
+    "qrCode": "Mostrar el código QR",
+    "reject": "Rechazar",
+    "send": "Enviar",
+    "settings": "Configuración",
+    "view": "Ver",
+    "emoji": "Añadir un emoji",
+    "like": "Enviar un pulgar arriba",
     "gender": {
       "male": "Masculino",
       "female": "Femenino",
@@ -2136,6 +2153,10 @@
     "emptyDescription": "Cree su primer club estudiantil"
   },
   "departments": {
+    "head": "Jefe de departamento",
+    "noHead": "Sin jefe",
+    "currentHead": "Jefe actual",
+    "headHelp": "Solo ve a los alumnos de las clases vinculadas a su departamento. Sin departamento, no ve a ningún alumno.",
     "deleteConfirm": "¿Está seguro de que desea eliminar este departamento?",
     "createSuccess": "Departamento creado con éxito",
     "updateSuccess": "Departamento actualizado con éxito",

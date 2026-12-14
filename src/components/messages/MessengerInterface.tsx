@@ -495,7 +495,7 @@ export function MessengerInterface({
               </div>
               
               {newMessage.trim() ? (
-                <Button 
+                <Button aria-label={t("common.send")} 
                   onClick={handleSendMessage}
                   disabled={sendMessageMutation.isPending}
                   size="icon"
@@ -504,7 +504,7 @@ export function MessengerInterface({
                   <Send className="h-5 w-5" />
                 </Button>
               ) : (
-                <Button 
+                <Button aria-label={t("common.like")} 
                   onClick={handleSendLike}
                   variant="ghost"
                   size="icon"

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +28,7 @@ interface InvoiceItemsEditorProps {
 }
 
 export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsEditorProps) {
+  const { t } = useTranslation();
   const { formatCurrency } = useCurrency();
   const addItem = () => {
     try {
@@ -149,7 +151,7 @@ export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsE
               </div>
 
               <div className="col-span-1 flex justify-end">
-                <Button
+                <Button aria-label={t("common.delete")}
                   type="button"
                   variant="ghost"
                   size="icon"

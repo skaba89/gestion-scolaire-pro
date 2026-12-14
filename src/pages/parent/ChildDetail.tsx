@@ -220,7 +220,7 @@ const ChildDetail = () => {
                 )}
               </div>
             </div>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-4">
               <div className="text-center">
                 <div className={`text-2xl font-bold ${overallAverage !== null ? getAverageColor(overallAverage) : "text-muted-foreground"}`}>{overallAverage !== null ? overallAverage.toFixed(1) : "—"}</div>
                 <p className="text-xs text-muted-foreground">{t("childDetail.average")}</p>

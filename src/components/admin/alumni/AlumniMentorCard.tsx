@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ interface AlumniMentorCardProps {
 }
 
 export function AlumniMentorCard({ mentor, onEdit, onDelete }: AlumniMentorCardProps) {
+    const { t } = useTranslation();
     return (
         <Card>
             <CardHeader>
@@ -68,22 +70,22 @@ export function AlumniMentorCard({ mentor, onEdit, onDelete }: AlumniMentorCardP
                     </div>
                 )}
                 <div className="flex items-center gap-2 pt-2">
-                    <Button variant="ghost" size="icon" onClick={() => onEdit(mentor)}>
+                    <Button aria-label={t("common.edit")} variant="ghost" size="icon" onClick={() => onEdit(mentor)}>
                         <Edit className="h-4 w-4" />
                     </Button>
                     {mentor.linkedin_url && (
                         <Button variant="ghost" size="icon" asChild>
-                            <a href={mentor.linkedin_url} target="_blank" rel="noopener noreferrer">
+                            <a aria-label={t("common.linkedin")} href={mentor.linkedin_url} target="_blank" rel="noopener noreferrer">
                                 <Linkedin className="h-4 w-4" />
                             </a>
                         </Button>
                     )}
                     <Button variant="ghost" size="icon" asChild>
-                        <a href={`mailto:${mentor.email}`}>
+                        <a aria-label={t("common.email")} href={`mailto:${mentor.email}`}>
                             <Mail className="h-4 w-4" />
                         </a>
                     </Button>
-                    <Button
+                    <Button aria-label={t("common.delete")}
                         variant="ghost"
                         size="icon"
                         onClick={() => {

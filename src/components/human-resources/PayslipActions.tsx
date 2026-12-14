@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,7 @@ interface PayslipActionsProps {
 }
 
 export function PayslipActions({ payslip, onEdit, onDelete }: PayslipActionsProps) {
+    const { t } = useTranslation();
     const { tenant } = useTenant();
     const [downloading, setDownloading] = useState(false);
     const { currencyCode } = useCurrency();
@@ -93,7 +95,7 @@ export function PayslipActions({ payslip, onEdit, onDelete }: PayslipActionsProp
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
+                <Button aria-label={t("common.actions")} variant="ghost" size="icon">
                     <MoreVertical className="w-4 h-4" />
                 </Button>
             </DropdownMenuTrigger>

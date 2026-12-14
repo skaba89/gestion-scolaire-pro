@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
@@ -20,6 +21,7 @@ interface MessageReactionsProps {
 }
 
 export function MessageReactions({ messageId, compact = false }: MessageReactionsProps) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { tenant } = useTenant();
   const queryClient = useQueryClient();
@@ -95,7 +97,7 @@ export function MessageReactions({ messageId, compact = false }: MessageReaction
       {!compact && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity">
+            <Button aria-label={t("common.emoji")} variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity">
               <SmilePlus className="h-3.5 w-3.5 text-muted-foreground" />
             </Button>
           </PopoverTrigger>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import QRScanner from "@/components/badges/QRScanner";
@@ -29,6 +30,7 @@ type ScanResult = {
 };
 
 export default function KioskScanPage() {
+    const { t } = useTranslation();
     const { tenantSlug = "" } = useParams<{ tenantSlug: string }>();
     const storageKey = useMemo(() => tokenStorageKey(tenantSlug), [tenantSlug]);
     const [token, setToken] = useState<string | null>(() => localStorage.getItem(storageKey));
@@ -164,7 +166,7 @@ export default function KioskScanPage() {
                 <h1 className="text-lg font-bold flex items-center gap-2">
                     <ScanLine className="h-5 w-5 text-primary" /> Kiosque de présence
                 </h1>
-                <Button variant="ghost" size="icon" onClick={() => setResetOpen(true)}>
+                <Button aria-label={t("common.settings")} variant="ghost" size="icon" onClick={() => setResetOpen(true)}>
                     <Settings className="h-5 w-5 text-muted-foreground" />
                 </Button>
             </div>

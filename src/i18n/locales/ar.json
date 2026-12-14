@@ -1,5 +1,22 @@
 {
   "common": {
+    "approve": "قبول",
+    "copy": "نسخ",
+    "decrease": "تقليل",
+    "gridView": "عرض شبكي",
+    "history": "السجل",
+    "linkedin": "ملف LinkedIn",
+    "listView": "عرض قائمة",
+    "moveDown": "تحريك لأسفل",
+    "moveUp": "تحريك لأعلى",
+    "openLink": "فتح الرابط",
+    "qrCode": "عرض رمز QR",
+    "reject": "رفض",
+    "send": "إرسال",
+    "settings": "الإعدادات",
+    "view": "عرض",
+    "emoji": "إضافة رمز تعبيري",
+    "like": "إرسال إعجاب",
     "gender": {
       "male": "ذكر",
       "female": "أنثى",
@@ -2136,6 +2153,10 @@
     "emptyDescription": "أنشئ أول نادٍ طلابي"
   },
   "departments": {
+    "head": "رئيس القسم",
+    "noHead": "بدون رئيس",
+    "currentHead": "الرئيس الحالي",
+    "headHelp": "لا يرى سوى طلاب الفصول المرتبطة بقسمه. وبدون قسم لا يرى أي طالب.",
     "deleteConfirm": "هل أنت متأكد من أنك تريد حذف هذا القسم؟",
     "createSuccess": "تم إنشاء القسم بنجاح",
     "updateSuccess": "تم تحديث القسم بنجاح",

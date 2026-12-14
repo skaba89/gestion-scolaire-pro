@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -50,6 +51,7 @@ import { toast } from "sonner";
  * "Master 1", ...) had no way to replace them with their real filières.
  */
 const Programs = () => {
+  const { t } = useTranslation();
   const { tenant } = useTenant();
   const { roles } = useAuth();
   const canManage = hasPermission(roles, "classrooms:manage");
@@ -186,10 +188,10 @@ const Programs = () => {
                     </TableCell>
                     {canManage && (
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => openEdit(program)}>
+                        <Button aria-label={t("common.edit")} variant="ghost" size="icon" onClick={() => openEdit(program)}>
                           <Pencil className="w-4 h-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(program)}>
+                        <Button aria-label={t("common.delete")} variant="ghost" size="icon" onClick={() => setDeleteTarget(program)}>
                           <Trash2 className="w-4 h-4 text-destructive" />
                         </Button>
                       </TableCell>

@@ -1,5 +1,25 @@
 {
   "common": {
+    "approve": "Approve",
+    "copy": "Copy",
+    "decrease": "Decrease",
+    "email": "Send an email",
+    "gridView": "Grid view",
+    "history": "History",
+    "linkedin": "LinkedIn profile",
+    "listView": "List view",
+    "moveDown": "Move down",
+    "moveUp": "Move up",
+    "openLink": "Open link",
+    "phone": "Call",
+    "qrCode": "Show QR code",
+    "refresh": "Refresh",
+    "reject": "Reject",
+    "send": "Send",
+    "settings": "Settings",
+    "view": "View",
+    "emoji": "Add an emoji",
+    "like": "Send a thumbs up",
     "gender": {
       "male": "Male",
       "female": "Female",
@@ -2217,6 +2237,10 @@
     "emptyDescription": "Create your first student club"
   },
   "departments": {
+    "head": "Head of department",
+    "noHead": "No head",
+    "currentHead": "Current head",
+    "headHelp": "They only see students in classes linked to their department. Without a department, they see no students.",
     "deleteConfirm": "Are you sure you want to delete this department?",
     "createSuccess": "Department created successfully",
     "updateSuccess": "Department updated successfully",

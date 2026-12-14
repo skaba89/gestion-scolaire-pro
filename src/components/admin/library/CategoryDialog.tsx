@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ export function CategoryDialog({
     onDelete,
     isPending,
 }: CategoryDialogProps) {
+    const { t } = useTranslation();
     const [newName, setNewName] = useState("");
 
     return (
@@ -60,7 +62,7 @@ export function CategoryDialog({
                                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color || "#ccc" }} />
                                     <span>{cat.name}</span>
                                 </div>
-                                <Button
+                                <Button aria-label={t("common.delete")}
                                     variant="ghost"
                                     size="icon"
                                     className="h-8 w-8 text-destructive"
