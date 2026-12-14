@@ -42,7 +42,7 @@ describe("indicateurs indisponibles", () => {
       url === "/analytics/academic-kpis/" ? Promise.reject(unavailable()) : Promise.resolve({ data: {} }),
     );
 
-    await expect(dashboardQueries.stats("tenant-1").queryFn()).rejects.toThrow("503");
+    await expect(dashboardQueries.stats("tenant-1", true).queryFn()).rejects.toThrow("503");
   });
 
   it("les graphiques du tableau de bord échouent au lieu de rester vides", async () => {

@@ -259,7 +259,7 @@ def department_dashboard(
             "totalStudents": 0,
             "totalTeachers": 0,
             "totalSubjects": 0,
-            "attendanceRate": 0,
+            "attendanceRate": None,  # aucun appel enregistré : inconnu, jamais 0
             "upcomingExams": 0,
             "pendingGrades": 0,
         }
@@ -295,7 +295,7 @@ def department_dashboard(
             """), {"class_ids": class_ids, "tenant_id": tenant_id, "since": thirty_ago}).fetchall()
             total_att = len(att)
             present = sum(1 for a in att if a.status == "PRESENT")
-            stats["attendanceRate"] = round((present / total_att) * 100) if total_att else 0
+            stats["attendanceRate"] = round((present / total_att) * 100) if total_att else None
 
             # Upcoming exams
             # Q-P1 : examens d'une classe visible, ou sans classe (portée département).
@@ -311,7 +311,7 @@ def department_dashboard(
             grades = db.execute(text("""
                 SELECT g.id, g.score, g.created_at,
                        s.first_name, s.last_name,
-                       a.name AS assessment_name,
+                       a.name AS assessment_name, a.max_score,
                        sub.name AS subject_name
                 FROM grades g
                 JOIN students s ON s.id = g.student_id
@@ -329,7 +329,7 @@ def department_dashboard(
 
             recent_activities = [{
                 "type": "grade",
-                "description": f"{r.last_name} {r.first_name} — {r.assessment_name}: {r.score}/20",
+                "description": f"{r.last_name} {r.first_name} — {r.assessment_name}: {float(r.score or 0):g}/{float(r.max_score or 20):g}",
                 "time": r.created_at.isoformat() if r.created_at else None,
             } for r in grades]
 
@@ -622,7 +622,7 @@ def department_attendance(
             "stats": {
                 "total": total, "present": present, "absent": absent,
                 "late": late, "excused": excused,
-                "attendance_rate": round(((present + late) / total) * 100, 1) if total else 0,
+                "attendance_rate": round(((present + late) / total) * 100, 1) if total else None,
             }
         }
     except HTTPException:
@@ -1013,8 +1013,8 @@ def department_report_stats(
         if not scoped_class_ids:
             return {
                 "department": dept, "studentCount": 0, "teacherCount": 0,
-                "attendance": {"present": 0, "absent": 0, "late": 0, "total": 0, "rate": 0},
-                "attendancePerClass": {}, "averageGrade": 0, "studentsPerClass": [],
+                "attendance": {"present": 0, "absent": 0, "late": 0, "total": 0, "rate": None},
+                "attendancePerClass": {}, "averageGrade": None, "studentsPerClass": [],
                 "teachers": [], "exams": [], "academicYear": None,
             }
 
@@ -1092,10 +1092,10 @@ def department_report_stats(
             "attendance": {
                 "present": total_present, "absent": total_absent, "late": total_late,
                 "total": total_attendance,
-                "rate": round(((total_present + total_late) / total_attendance) * 100, 1) if total_attendance else 0,
+                "rate": round(((total_present + total_late) / total_attendance) * 100, 1) if total_attendance else None,
             },
             "attendancePerClass": attendance_per_class,
-            "averageGrade": round(float(avg_grade), 2) if avg_grade else 0,
+            "averageGrade": round(float(avg_grade), 2) if avg_grade is not None else None,
             "studentsPerClass": [{"name": r.name, "count": r.count} for r in students_per_class_rows],
             "teachers": [{"first_name": r.first_name, "last_name": r.last_name} for r in teacher_rows],
             "exams": [{

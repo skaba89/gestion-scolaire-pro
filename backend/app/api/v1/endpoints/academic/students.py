@@ -173,6 +173,23 @@ def get_student_dashboard(
              "assessments": { "max_score": g["max_score"], "name": g["assessment_name"], "subjects": {"name": g["subject_name"]} }
          })
 
+    # Mêmes règles que le portail parent (src/lib/student-metrics.ts), sur toutes les notes et
+    # toutes les présences : l'élève et son parent lisent les mêmes chiffres. NULL = aucune donnée.
+    own = {"student_id": student_id, "tenant_id": tenant_id}
+    own_types = (bindparam("student_id", type_=GUID()), bindparam("tenant_id", type_=GUID()))
+    average = db.execute(text("""
+        SELECT AVG(g.score * 20.0 / a.max_score)
+        FROM grades g JOIN assessments a ON a.id = g.assessment_id
+        WHERE g.student_id = :student_id AND g.tenant_id = :tenant_id
+          AND g.score IS NOT NULL AND a.max_score > 0
+    """).bindparams(*own_types), own).scalar()
+    attendance = db.execute(text("""
+        SELECT COUNT(*) AS total,
+               COUNT(*) FILTER (WHERE UPPER(status) IN ('PRESENT', 'EXCUSED')) AS attended,
+               COUNT(*) FILTER (WHERE UPPER(status) = 'ABSENT') AS absences
+        FROM attendance WHERE student_id = :student_id AND tenant_id = :tenant_id
+    """).bindparams(*own_types), own).one()
+
     # Homework (assignments)
     homework = []
     if class_id:
@@ -224,6 +241,11 @@ def get_student_dashboard(
         "student": secure_dict(student_res),
         "enrollment": secure_dict(enrollment),
         "grades": formatted_grades,
+        "summary": {
+            "average": float(average) if average is not None else None,
+            "attendanceRate": attendance.attended * 100 / attendance.total if attendance.total else None,
+            "absences": attendance.absences,
+        },
         "homework": homework,
         "schedule": schedule,
         "checkInHistory": checkins,

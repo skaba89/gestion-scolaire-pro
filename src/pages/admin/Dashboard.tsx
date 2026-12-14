@@ -37,7 +37,7 @@ const Dashboard = () => {
   const { formatCurrencyCompact } = useCurrency();
 
   const { data: stats, isLoading, isError: statsUnavailable, refetch: refetchStats } = useQuery({
-    ...dashboardQueries.stats(tenant?.id || ''),
+    ...dashboardQueries.stats(tenant?.id || '', hasPermission(roles, "admissions:read")),
     enabled: !!tenant,
   });
 

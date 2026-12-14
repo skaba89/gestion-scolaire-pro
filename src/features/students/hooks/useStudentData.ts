@@ -3,6 +3,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { apiClient } from "@/api/client";
 
+/** `null` : aucune note ou aucun appel enregistré, jamais 0. */
+export interface StudentSummary { average: number | null; attendanceRate: number | null; absences: number }
+
 /**
  * Données du portail élève, depuis GET /students/dashboard/ (un seul appel,
  * partagé en cache par toutes les pages qui l'utilisent).
@@ -27,6 +30,7 @@ export const useStudentData = ({ enabled = true }: { enabled?: boolean } = {}) =
         student: null,
         enrollment: null,
         grades: [],
+        summary: null,
         homework: [],
         schedule: [],
         checkInHistory: [],
@@ -37,6 +41,7 @@ export const useStudentData = ({ enabled = true }: { enabled?: boolean } = {}) =
         student: data.student,
         enrollment: data.enrollment,
         grades: data.grades,
+        summary: data.summary as StudentSummary | null | undefined,
         homework: data.homework,
         schedule: data.schedule,
         checkInHistory: data.checkInHistory,

@@ -1,7 +1,7 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from typing import List, Optional
 from pydantic import BaseModel, field_validator
 from uuid import UUID
@@ -14,6 +14,7 @@ from app.core.cycle_scope import (
     scoped_class_ids, student_scope_sql,
 )
 from app.core.database import get_db
+from app.models.base import GUID
 from app.core.idempotency import get_idempotent_response_or_lock, store_idempotent_response
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
@@ -203,9 +204,18 @@ def get_attendance(
     scope_sql = None
     if is_student_scope_restricted(current_user):
         # Périmètre par cycle (B2c-1) : la présence suit l'élève ; filtre avant LIMIT/OFFSET.
+        # Élèves du périmètre lus d'abord : avec la règle en sous-requête, PostgreSQL triait toutes leurs
+        # présences (12 000 lignes pour en afficher 50). Avec la liste, il suit l'index des dates et s'arrête.
         scope_sql, scope_binds = student_scope_sql(
-            "a.student_id", scoped_class_ids(db, tenant_id, current_user), tenant_id=tenant_id, tag="att",
+            "st.id", scoped_class_ids(db, tenant_id, current_user), tenant_id=tenant_id, tag="att",
         )
+        in_scope = db.execute(text(
+            f"SELECT st.id FROM students st WHERE st.tenant_id = :tenant_id AND {scope_sql}"
+        ).bindparams(*scope_binds), {"tenant_id": tenant_id}).scalars().all()
+        if not in_scope:
+            return {"items": [], "total": 0, "limit": limit, "offset": offset}
+        scope_sql = "a.student_id IN :scope_students"
+        scope_binds = [bindparam("scope_students", in_scope, type_=GUID(), expanding=True)]
 
     query_str = """
         SELECT a.*,
@@ -247,7 +257,7 @@ def get_attendance(
         query_str += " AND a.status = :status"
         params["status"] = status.upper()
 
-    query_str += " ORDER BY a.date DESC, st.last_name ASC LIMIT :limit OFFSET :offset"
+    query_str += " ORDER BY a.date DESC, st.last_name ASC, a.id LIMIT :limit OFFSET :offset"
     params["limit"] = limit
     params["offset"] = offset
 
