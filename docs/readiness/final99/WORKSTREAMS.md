@@ -39,8 +39,8 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 | 10 | #774 | migration des montants, `payments.py`, `parents.py`, `inventory.py` | #767, #768 et leurs dépendances |
 
 `main` impose un historique linéaire et des branches à jour : « Create a merge commit » est refusé, et chaque fusion
-oblige à relancer la CI des autres PR. #764, #767 à #770 et #772 à #777 sont donc regroupées sur la branche
-`chore/final99-lot`, à fusionner en une fois avec « Squash and merge ». #766 et #771 sont déjà dans `main`.
+oblige à relancer la CI des autres PR. #764, #767 à #770, #772 à #776, #780 et #781 sont donc regroupées sur la branche
+`chore/final99-lot`, à fusionner en une fois avec « Squash and merge ». #766, #771, #777 et #778 sont déjà dans `main`.
 
 #775 (démonstration) et #776 (sauvegarde) sont indépendantes : elles peuvent être fusionnées à tout moment.
 
