@@ -23,11 +23,11 @@ function LoginPattern() {
           <circle cx="10" cy="10" r="0.8" fill="rgba(255,255,255,0.03)" />
         </pattern>
         <radialGradient id="loginGlow1" cx="15%" cy="25%" r="55%">
-          <stop offset="0%" stopColor="rgba(99,102,241,0.08)" />
+          <stop offset="0%" stopColor="rgba(255,255,255,0.08)" />
           <stop offset="100%" stopColor="transparent" />
         </radialGradient>
         <radialGradient id="loginGlow2" cx="85%" cy="75%" r="45%">
-          <stop offset="0%" stopColor="rgba(79,70,229,0.06)" />
+          <stop offset="0%" stopColor="rgba(255,255,255,0.06)" />
           <stop offset="100%" stopColor="transparent" />
         </radialGradient>
       </defs>
@@ -192,29 +192,16 @@ const AuthNative = () => {
           LEFT PANEL — Academy Guinéenne Branding
           ═══════════════════════════════════════ */}
       <div
-        className="relative w-full lg:w-[55%] xl:w-[60%] min-h-[320px] lg:min-h-screen flex flex-col justify-center items-center p-8 lg:p-12 xl:p-16 overflow-hidden"
-        style={{
-          background: "linear-gradient(145deg, #0f172a 0%, #1e1b4b 40%, #1e3a5f 100%)",
-        }}
+        className="relative w-full lg:w-[55%] xl:w-[60%] min-h-[320px] lg:min-h-screen flex flex-col justify-center items-center p-8 lg:p-12 xl:p-16 overflow-hidden bg-navy"
       >
         <LoginPattern />
-
-        {/* Decorative circles */}
-        <div
-          className="absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-10"
-          style={{ background: "radial-gradient(circle, rgba(99,102,241,0.3), transparent 70%)" }}
-        />
-        <div
-          className="absolute -bottom-32 -left-32 w-96 h-96 rounded-full opacity-8"
-          style={{ background: "radial-gradient(circle, rgba(79,70,229,0.2), transparent 70%)" }}
-        />
 
         {/* Content */}
         <div className="relative z-10 max-w-xl mx-auto text-center lg:text-left w-full">
           {/* Logo + Brand */}
           <div className="flex flex-col items-center lg:items-start gap-6 mb-8">
-            <div className="w-28 h-28 xl:w-32 xl:h-32 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-2xl ring-2 ring-white/20">
-              <GraduationCap className="w-14 h-14 xl:w-16 xl:h-16 text-white drop-shadow-lg" />
+            <div className="w-28 h-28 xl:w-32 xl:h-32 rounded-2xl bg-white flex items-center justify-center">
+              <GraduationCap className="w-14 h-14 xl:w-16 xl:h-16 text-navy" />
             </div>
 
             <div className="flex flex-col items-center lg:items-start gap-2">
@@ -267,19 +254,19 @@ const AuthNative = () => {
       {/* ═══════════════════════════════════════
           RIGHT PANEL — Login Form
           ═══════════════════════════════════════ */}
-      <div className="w-full lg:w-[45%] xl:w-[40%] min-h-screen flex items-center justify-center p-6 sm:p-8 lg:p-12 relative bg-gradient-to-br from-slate-50 via-white to-slate-50">
+      <div className="w-full lg:w-[45%] xl:w-[40%] min-h-screen flex items-center justify-center p-6 sm:p-8 lg:p-12 relative bg-card">
         {/* Accent strip */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 via-blue-500 to-indigo-600" />
+        <div className="absolute top-0 left-0 right-0 h-1 bg-navy" />
 
         <div className="w-full max-w-md space-y-8">
           {/* Mobile-only branding */}
           <div className="flex flex-col items-center gap-4 lg:hidden">
-            <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-lg">
+            <div className="w-14 h-14 rounded-xl bg-navy flex items-center justify-center">
               <GraduationCap className="w-7 h-7 text-white" />
             </div>
             <div className="text-center">
-              <h2 className="text-xl font-bold text-slate-900">Academy Guinéenne</h2>
-              <p className="text-xs text-slate-500 mt-0.5">La modernité de l'enseignement guinéenne</p>
+              <h2 className="text-xl font-bold text-foreground">Academy Guinéenne</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">La modernité de l'enseignement guinéenne</p>
             </div>
           </div>
 
@@ -294,8 +281,8 @@ const AuthNative = () => {
             <>
               {/* Welcome header */}
               <div className="space-y-2">
-                <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Connexion</h2>
-                <p className="text-sm text-slate-500 leading-relaxed">
+                <h2 className="text-2xl font-bold text-foreground tracking-tight">Connexion</h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
                   Accédez à la plateforme Academy Guinéenne. Entrez vos identifiants pour continuer.
                 </p>
               </div>
@@ -303,7 +290,7 @@ const AuthNative = () => {
               {/* Login Form */}
               <form className="space-y-5" onSubmit={handleSubmit}>
                 <div className="space-y-2">
-                  <Label htmlFor="email" className="text-sm font-medium text-slate-700">
+                  <Label htmlFor="email" className="text-sm font-medium text-foreground">
                     Adresse email
                   </Label>
                   <Input
@@ -315,18 +302,18 @@ const AuthNative = () => {
                     required
                     autoFocus
                     autoComplete="email"
-                    className="h-12 pl-4 pr-4 rounded-xl border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:ring-2 focus:ring-indigo-200 focus:border-transparent"
+                    className="h-12 pl-4 pr-4 rounded-xl border-input bg-card text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:ring-2 focus:ring-ring/30 focus:border-transparent"
                   />
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="password" className="text-sm font-medium text-slate-700">
+                    <Label htmlFor="password" className="text-sm font-medium text-foreground">
                       Mot de passe
                     </Label>
                     <Link
                       to="/forgot-password"
-                      className="text-xs font-medium text-indigo-600 hover:underline transition-colors"
+                      className="text-xs font-medium text-accent hover:underline transition-colors"
                     >
                       Mot de passe oublié ?
                     </Link>
@@ -340,12 +327,12 @@ const AuthNative = () => {
                       onChange={(e) => setPassword(e.target.value)}
                       required
                       autoComplete="current-password"
-                      className="h-12 pl-4 pr-11 rounded-xl border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 transition-all duration-200 focus:ring-2 focus:ring-indigo-200 focus:border-transparent"
+                      className="h-12 pl-4 pr-11 rounded-xl border-input bg-card text-foreground placeholder:text-muted-foreground transition-all duration-200 focus:ring-2 focus:ring-ring/30 focus:border-transparent"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1"
                       tabIndex={-1}
                       aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                     >
@@ -356,7 +343,7 @@ const AuthNative = () => {
 
                 <Button
                   type="submit"
-                  className="w-full h-12 text-base font-semibold text-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700"
+                  className="w-full h-12 text-base font-semibold rounded-xl flex items-center justify-center gap-2"
                   disabled={submitting || isLoading}
                 >
                   {submitting ? (
@@ -372,7 +359,7 @@ const AuthNative = () => {
                   )}
                 </Button>
                 {coldStartAttempt && (
-                  <p className="text-center text-xs text-slate-500 -mt-2">
+                  <p className="text-center text-xs text-muted-foreground -mt-2">
                     Le serveur était en veille, il se réveille — cela peut prendre jusqu'à 30 secondes.
                   </p>
                 )}
@@ -383,10 +370,10 @@ const AuthNative = () => {
           {/* Divider */}
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200" />
+              <div className="w-full border-t border-border" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-gradient-to-br from-slate-50 via-white to-slate-50 px-3 text-slate-400">
+              <span className="bg-card px-3 text-muted-foreground">
                 ou
               </span>
             </div>
@@ -396,14 +383,14 @@ const AuthNative = () => {
           <div className="grid grid-cols-2 gap-3">
             <a
               href="/"
-              className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-medium text-white transition-all duration-200 hover:opacity-90 shadow-sm bg-gradient-to-r from-slate-600 to-slate-700"
+              className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold border border-input text-foreground transition-colors hover:bg-muted"
             >
               <BookOpen className="w-3.5 h-3.5" />
               Accueil
             </a>
             <Link
               to="/inscription"
-              className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-medium text-white transition-all duration-200 hover:opacity-90 shadow-sm bg-gradient-to-r from-indigo-600 to-indigo-700"
+              className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold border border-input text-foreground transition-colors hover:bg-muted"
             >
               <ArrowRight className="w-3.5 h-3.5" />
               Créer un établissement
@@ -412,7 +399,7 @@ const AuthNative = () => {
 
           {/* Footer */}
           <div className="text-center">
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
               En continuant, vous acceptez les conditions d'utilisation et la politique de confidentialité de Academy Guinéenne.
             </p>
           </div>

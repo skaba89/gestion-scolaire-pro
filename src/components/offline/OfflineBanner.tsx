@@ -131,7 +131,7 @@ export function OfflineStatusDot() {
 
   if (isOnline && pendingCount === 0 && !isSyncing) {
     return (
-      <span className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+      <span className="flex items-center gap-1 text-xs text-muted-foreground">
         <Wifi className="w-3.5 h-3.5" />
         <span className="hidden md:inline">En ligne</span>
       </span>
@@ -140,7 +140,7 @@ export function OfflineStatusDot() {
 
   if (!isOnline) {
     return (
-      <span className="flex items-center gap-1 text-xs text-red-500 font-semibold">
+      <span className="flex items-center gap-1 text-xs font-semibold text-foreground">
         <WifiOff className="w-3.5 h-3.5" />
         <span className="hidden md:inline">Hors-ligne</span>
         {pendingCount > 0 && (

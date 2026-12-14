@@ -1,6 +1,7 @@
 import React from 'react';
 import { isAxiosError } from "axios";
 import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAuditLogs } from "@/hooks/queries/useAuditLogs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +10,20 @@ import { format } from "date-fns";
 import { dateFnsLocale } from "@/lib/locale";
 import { useTranslation } from "react-i18next";
 
-export const SecurityAlerts = () => {
+/** Rôles ayant `audit:read` côté serveur : les autres ne demandent pas le journal (403 à chaque accueil). */
+const AUDIT_ROLES = new Set<string>(["SUPER_ADMIN", "TENANT_ADMIN", "DIRECTOR"]);
+
+interface SecurityAlertsProps {
+    /** Tableau de bord : n'affiche quelque chose que s'il y a une alerte (ou si le journal est illisible). */
+    onlyWhenNeeded?: boolean;
+}
+
+export const SecurityAlerts = (props: SecurityAlertsProps) => {
+    const { roles } = useAuth();
+    return roles.some((role) => AUDIT_ROLES.has(role)) ? <AuditAlerts {...props} /> : null;
+};
+
+const AuditAlerts = ({ onlyWhenNeeded = false }: SecurityAlertsProps) => {
     const { t } = useTranslation();
     // Fetch only WARNING and CRITICAL alerts from the last 7 days
     const { data, isLoading, isError, error, refetch } = useAuditLogs({
@@ -20,6 +34,8 @@ export const SecurityAlerts = () => {
     // Blend in WARNING alerts if needed, or just let the hook handle it if we support multiple?
     // For now, let's just show CRITICAL for a focused experience
     const alerts = data?.logs || [];
+
+    if (onlyWhenNeeded && (isLoading || (!isError && alerts.length === 0))) return null;
 
     if (isLoading) {
         return (

@@ -38,6 +38,7 @@ import {
 import { TooltipTour } from "@/components/onboarding/OnboardingTour";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { cn } from "@/lib/utils";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -337,8 +338,8 @@ export default function MinistryDashboard() {
   // ── Charts ────────────────────────────────────────────────────────────────────
 
   const genderData = useMemo(() => kpis ? [
-    { name: t("ministryDashboard.boys"), value: kpis.students_male, color: "#3b82f6" },
-    { name: t("ministryDashboard.girls"), value: kpis.students_female, color: "#ec4899" },
+    { name: t("ministryDashboard.boys"), value: kpis.students_male, color: CHART_COLORS[0] },
+    { name: t("ministryDashboard.girls"), value: kpis.students_female, color: CHART_COLORS[1] },
   ] : [], [kpis, t]);
 
   const onboardingSteps = useMemo(() => [

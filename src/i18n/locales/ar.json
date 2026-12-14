@@ -125,6 +125,10 @@
     "later": "لاحقًا"
   },
   "nav": {
+    "teaching": "التدريس",
+    "dataTracking": "البيانات والمتابعة",
+    "mainMenu": "القائمة الرئيسية",
+    "sectionPages": "الصفحات: {{section}}",
     "evaluationPeriods": "فترات التقييم",
     "dashboard": "لوحة التحكم",
     "students": "الطلاب",
@@ -5676,6 +5680,171 @@
       "navHome": "الرئيسية",
       "statLevels": "مستويات",
       "statStudents": "تلاميذ"
+    }
+  },
+  "home": {
+    "hello": "مرحباً، {{name}}",
+    "class": "القسم",
+    "attendance": "الحضور",
+    "average": "المعدل",
+    "absences": "الغيابات",
+    "admin": {
+      "dateAndYear": "{{date}}، السنة {{year}}",
+      "addStudent": "إضافة: {{label}}",
+      "todo": "للمعالجة اليوم",
+      "nothingToDo": "لا يوجد ما يستدعي المعالجة حالياً.",
+      "admissions": "ملفات قبول للمراجعة",
+      "admissionsDetail": "مستلمة أو قيد المراجعة",
+      "review": "مراجعة",
+      "rollCall": "أقسام بدون مناداة اليوم",
+      "andOthers": "{{names}} (أخرى: {{count}})",
+      "seeAttendance": "عرض الحضور",
+      "overdue": "فواتير متأخرة منذ أكثر من {{days}} يوماً",
+      "overdueDetail": "{{amount}} للمتابعة",
+      "remind": "تحضير التذكيرات",
+      "year": "السنة {{year}}",
+      "attendanceToday": "الحضور اليوم",
+      "noRollCallYet": "لم تُسجَّل أي مناداة اليوم",
+      "missingRollCalls": "أقسام بدون مناداة: {{count}}",
+      "collected": "المحصَّل",
+      "shareOfInvoiced": "{{share}} من المبلغ المفوتر",
+      "ofWhichOverdue": "منها {{amount}} متأخرة منذ أكثر من {{days}} يوماً",
+      "monthly": "التحصيلات حسب الشهر",
+      "openFinances": "فتح المالية",
+      "collectedAmount": "{{amount}} محصَّلة",
+      "invoicedAmount": "من أصل {{amount}} مفوترة",
+      "watch": "أقسام تحتاج المتابعة",
+      "allClasses": "جميع الأقسام",
+      "nothingToWatch": "لا يوجد قسم يحتاج اهتماماً خاصاً.",
+      "headcount": "العدد",
+      "watchRule": "حضور أقل من 85٪ خلال 30 يوماً، أو معدل أقل من 10 من 20.",
+      "noInvoice": "لا توجد فواتير حالياً."
+    },
+    "teacher": {
+      "dateAndLessons": "{{date}}، دروس اليوم: {{count}}",
+      "enterGrades": "إدخال العلامات",
+      "lessons": "دروسكم اليوم",
+      "classAndRoom": "{{name}}، القاعة {{room}}",
+      "upcoming": "قادم",
+      "rollCallDone": "تمت المناداة",
+      "takeRollCall": "إجراء المناداة",
+      "toGrade": "أوراق للتصحيح",
+      "nothingToGrade": "تم تصحيح جميع تقييماتكم.",
+      "assessment": "التقييم",
+      "graded": "المصححة",
+      "follow": "{{label}} للمتابعة",
+      "nobodyToFollow": "لا أحد يستدعي المتابعة في أقسامكم.",
+      "followRule": "3 غيابات أو أكثر خلال 30 يوماً، أو معدل أقل من 10 من 20 في موادكم."
+    },
+    "parent": {
+      "attendanceAndAbsences": "الحضور، الغيابات: {{count}}",
+      "toPay": "للدفع",
+      "toPayBefore": "للدفع قبل {{date}}",
+      "lateSince": "متأخر منذ {{date}}",
+      "invoices": "الفواتير: {{count}}",
+      "pay": "دفع",
+      "seeAll": "عرض الكل"
+    }
+  },
+  "settingsHub": {
+    "search": "ابحث عن إعداد",
+    "noResult": "لا يوجد إعداد يطابق «{{query}}».",
+    "showAll": "عرض كل الإعدادات",
+    "setupTitle": "من أين تبدأ؟",
+    "setupHint": "لمؤسسة جديدة، اتبع هذا الترتيب.",
+    "groups": {
+      "school": "المؤسسة",
+      "teaching": "التعليم",
+      "finance": "المالية والوثائق",
+      "communication": "التواصل",
+      "access": "الأشخاص والصلاحيات",
+      "system": "النظام"
+    },
+    "sections": {
+      "establishment": {
+        "label": "الهوية",
+        "hint": "الاسم والنوع والعنوان وجهات الاتصال"
+      },
+      "branding": {
+        "label": "التخصيص",
+        "hint": "الشعار والألوان"
+      },
+      "language": {
+        "label": "اللغة",
+        "hint": "لغة المؤسسة"
+      },
+      "menu": {
+        "label": "القائمة",
+        "hint": "الأقسام الظاهرة وأسماؤها"
+      },
+      "modules": {
+        "label": "الوحدات التعليمية",
+        "hint": "الميزات المفعّلة"
+      },
+      "cycles": {
+        "label": "المراحل التعليمية",
+        "hint": "المستويات والموظفون حسب المرحلة"
+      },
+      "grading": {
+        "label": "التقييم",
+        "hint": "السلم ودرجة النجاح والاستدراك"
+      },
+      "schedule": {
+        "label": "الجدول الدراسي",
+        "hint": "أيام الدراسة والأوقات والاستراحات"
+      },
+      "attendance": {
+        "label": "الحضور",
+        "hint": "التسجيل والتأخر وحد التنبيه"
+      },
+      "finance": {
+        "label": "المالية",
+        "hint": "العملة والفواتير والتذكيرات والغرامات"
+      },
+      "matricule": {
+        "label": "أرقام التسجيل",
+        "hint": "صيغة أرقام الطلاب"
+      },
+      "signatures": {
+        "label": "التوقيعات",
+        "hint": "الإدارة والأمانة العامة"
+      },
+      "notifications": {
+        "label": "الإشعارات",
+        "hint": "تنبيهات تلقائية ورسائل قصيرة"
+      },
+      "push": {
+        "label": "الإشعارات الفورية",
+        "hint": "تنبيهات على هذا الجهاز"
+      },
+      "users": {
+        "label": "المستخدمون",
+        "hint": "الحسابات والدعوات"
+      },
+      "roles": {
+        "label": "الأدوار",
+        "hint": "صلاحيات كل مستخدم"
+      },
+      "security": {
+        "label": "الأمان",
+        "hint": "بريد موثّق ومصادقة ثنائية"
+      },
+      "privacy": {
+        "label": "الخصوصية والبيانات",
+        "hint": "التصدير والامتثال والحذف"
+      },
+      "system": {
+        "label": "النظام",
+        "hint": "البلد والأوقات والميزات والذكاء الاصطناعي"
+      },
+      "accessibility": {
+        "label": "إمكانية الوصول",
+        "hint": "التباين وحجم النص والحركة"
+      },
+      "governance": {
+        "label": "الحوكمة",
+        "hint": "الفترات والتقريب والموافقة المزدوجة"
+      }
     }
   }
 }

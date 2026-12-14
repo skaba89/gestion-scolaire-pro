@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { useTenantUrl } from "@/hooks/useTenantUrl";
 import { useCurrency } from "@/hooks/useCurrency";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 export const InventoryDashboard = () => {
     const { t } = useTranslation();
@@ -70,7 +71,7 @@ export const InventoryDashboard = () => {
         };
     });
 
-    const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
+    const COLORS = CHART_COLORS;
 
     return (
         <div className="space-y-6">
@@ -149,8 +150,8 @@ export const InventoryDashboard = () => {
                                 <YAxis />
                                 <Tooltip />
                                 <Legend />
-                                <Bar dataKey="in" name={t("inventoryDashboard.inflows")} fill="#10b981" radius={[4, 4, 0, 0]} />
-                                <Bar dataKey="out" name={t("inventoryDashboard.outflows")} fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                                <Bar dataKey="in" name={t("inventoryDashboard.inflows")} fill={CHART_COLORS[0]} radius={[4, 4, 0, 0]} />
+                                <Bar dataKey="out" name={t("inventoryDashboard.outflows")} fill={CHART_COLORS[1]} radius={[4, 4, 0, 0]} />
                             </BarChart>
                         </ResponsiveContainer>
                     </CardContent>
@@ -171,7 +172,7 @@ export const InventoryDashboard = () => {
                                     labelLine={false}
                                     label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                                     outerRadius={80}
-                                    fill="#8884d8"
+                                    fill={CHART_COLORS[0]}
                                     dataKey="value"
                                 >
                                     {valueByCategory.map((entry, index) => (
@@ -197,8 +198,8 @@ export const InventoryDashboard = () => {
                             <XAxis dataKey="date" />
                             <YAxis />
                             <Tooltip />
-                            <Line type="monotone" dataKey="in" stroke="#10b981" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                            <Line type="monotone" dataKey="out" stroke="#f43f5e" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                            <Line type="monotone" dataKey="in" stroke={CHART_COLORS[0]} strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                            <Line type="monotone" dataKey="out" stroke={CHART_COLORS[1]} strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
                         </LineChart>
                     </ResponsiveContainer>
                 </CardContent>

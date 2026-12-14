@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, BarChart, Bar, Legend } from "recharts";
 import { Activity, BarChart3 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CHART_STATUS } from "@/lib/chart-colors";
 
 interface AttendanceTrendData {
     date: string;
@@ -33,8 +34,8 @@ export const AnalyticsAttendanceTab = ({ data }: AnalyticsAttendanceTabProps) =>
                                 <AreaChart data={data}>
                                     <defs>
                                         <linearGradient id="attendanceGradient" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="hsl(142, 76%, 36%)" stopOpacity={0.3} />
-                                            <stop offset="95%" stopColor="hsl(142, 76%, 36%)" stopOpacity={0} />
+                                            <stop offset="5%" stopColor={CHART_STATUS.good} stopOpacity={0.3} />
+                                            <stop offset="95%" stopColor={CHART_STATUS.good} stopOpacity={0} />
                                         </linearGradient>
                                     </defs>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
@@ -52,7 +53,7 @@ export const AnalyticsAttendanceTab = ({ data }: AnalyticsAttendanceTabProps) =>
                                     <Area
                                         type="monotone"
                                         dataKey="taux"
-                                        stroke="hsl(142, 76%, 36%)"
+                                        stroke={CHART_STATUS.good}
                                         fill="url(#attendanceGradient)"
                                         strokeWidth={3}
                                     />
@@ -92,8 +93,8 @@ export const AnalyticsAttendanceTab = ({ data }: AnalyticsAttendanceTabProps) =>
                                         }}
                                     />
                                     <Legend iconType="circle" />
-                                    <Bar dataKey="présents" fill="hsl(142, 76%, 36%)" radius={[4, 4, 0, 0]} name={t("adminAnalytics.attendance.present")} />
-                                    <Bar dataKey="absents" fill="hsl(0, 84%, 60%)" radius={[4, 4, 0, 0]} name={t("adminAnalytics.attendance.absent")} />
+                                    <Bar dataKey="présents" fill={CHART_STATUS.good} radius={[4, 4, 0, 0]} name={t("adminAnalytics.attendance.present")} />
+                                    <Bar dataKey="absents" fill={CHART_STATUS.bad} radius={[4, 4, 0, 0]} name={t("adminAnalytics.attendance.absent")} />
                                 </BarChart>
                             </ResponsiveContainer>
                         ) : (

@@ -31,14 +31,14 @@ export const FinanceDashboard = ({ invoices, payments, overview }: FinanceDashbo
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <Card className="bg-gradient-to-br from-green-500/10 to-green-600/5 border-green-500/20">
+                <Card>
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 shrink-0 rounded-lg bg-green-500/20 flex items-center justify-center">
-                                <DollarSign className="w-5 h-5 text-green-600" />
+                            <div className="w-10 h-10 shrink-0 rounded-lg bg-success/10 flex items-center justify-center">
+                                <DollarSign className="w-5 h-5 text-success" />
                             </div>
                             <div className="min-w-0">
-                                <p className="text-xl font-bold whitespace-nowrap tabular-nums text-green-600">
+                                <p className="text-xl font-bold whitespace-nowrap tabular-nums text-success">
                                     {formatCurrency(totalRevenue)}
                                 </p>
                                 <p className="text-xs text-muted-foreground">Revenus perçus</p>
@@ -46,14 +46,14 @@ export const FinanceDashboard = ({ invoices, payments, overview }: FinanceDashbo
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-orange-500/10 to-orange-600/5 border-orange-500/20">
+                <Card>
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 shrink-0 rounded-lg bg-orange-500/20 flex items-center justify-center">
-                                <Clock className="w-5 h-5 text-orange-600" />
+                            <div className="w-10 h-10 shrink-0 rounded-lg bg-warning/15 flex items-center justify-center">
+                                <Clock className="w-5 h-5 text-warning" />
                             </div>
                             <div className="min-w-0">
-                                <p className="text-xl font-bold whitespace-nowrap tabular-nums text-orange-600">
+                                <p className="text-xl font-bold whitespace-nowrap tabular-nums text-warning">
                                     {formatCurrency(totalPending)}
                                 </p>
                                 <p className="text-xs text-muted-foreground">En attente</p>

@@ -73,3 +73,42 @@ export async function loginThroughUi(page: Page, role: Role): Promise<void> {
   await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 30_000 });
   await page.waitForLoadState('networkidle');
 }
+
+/**
+ * Adresses de toutes les pages atteignables par le menu d'un portail : entrées du menu latéral
+ * (groupes repliables compris) puis, pour chaque rubrique, ses onglets et ses listes déroulantes.
+ */
+export async function collectMenuLinks(page: Page): Promise<string[]> {
+  const found = new Set<string>();
+  const collect = async (selector: string) => {
+    const hrefs = await page.locator(selector).evaluateAll((links) =>
+      links.map((a) => (a.getAttribute('href') ?? '').split(/[?#]/)[0]));
+    for (const href of hrefs) if (href) found.add(href);
+    return hrefs;
+  };
+  await collect('aside a[href], nav a[href]');
+  const groups = page.locator('aside nav button[aria-expanded]');
+  for (let i = 0; i < await groups.count(); i++) {
+    if ((await groups.nth(i).getAttribute('aria-expanded')) === 'false') {
+      await groups.nth(i).click({ timeout: 3_000 }).catch(() => undefined);
+    }
+    await collect('aside a[href], nav a[href]');
+  }
+  for (const area of new Set(await collect('aside nav a[href]'))) {
+    await page.evaluate((target) => {
+      window.history.pushState({}, '', target);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, area);
+    await page.waitForTimeout(400);
+    await collect('main nav a[href]');
+    const lists = page.locator('main nav button[aria-haspopup="menu"]');
+    for (let i = 0; i < await lists.count(); i++) {
+      await lists.nth(i).click({ timeout: 3_000 });
+      await page.getByRole('menu').waitFor({ timeout: 3_000 });
+      await collect('[role="menu"] a[href]');
+      await page.keyboard.press('Escape');
+      await page.getByRole('menu').waitFor({ state: 'hidden', timeout: 3_000 });
+    }
+  }
+  return [...found];
+}

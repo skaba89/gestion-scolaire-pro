@@ -136,6 +136,10 @@
         "later": "Plus tard"
     },
     "nav": {
+        "teaching": "Enseignement",
+        "dataTracking": "Données et suivi",
+        "mainMenu": "Menu principal",
+        "sectionPages": "Pages : {{section}}",
         "evaluationPeriods": "Périodes d'évaluation",
         "collapseSidebar": "Réduire le menu",
         "expandSidebar": "Agrandir le menu",
@@ -5622,6 +5626,171 @@
             "navHome": "Accueil",
             "statLevels": "niveaux",
             "statStudents": "élèves"
+        }
+    },
+    "home": {
+        "hello": "Bonjour, {{name}}",
+        "class": "Classe",
+        "attendance": "Présence",
+        "average": "Moyenne",
+        "absences": "Absences",
+        "admin": {
+            "dateAndYear": "{{date}}, année {{year}}",
+            "addStudent": "Ajouter un {{label}}",
+            "todo": "À traiter aujourd'hui",
+            "nothingToDo": "Rien à traiter pour le moment.",
+            "admissions": "Dossiers d'admission à examiner",
+            "admissionsDetail": "Reçus ou en cours d'examen",
+            "review": "Examiner",
+            "rollCall": "Classes sans appel aujourd'hui",
+            "andOthers": "{{names}} (autres : {{count}})",
+            "seeAttendance": "Voir les présences",
+            "overdue": "Factures échues depuis plus de {{days}} jours",
+            "overdueDetail": "{{amount}} à relancer",
+            "remind": "Préparer les relances",
+            "year": "Année {{year}}",
+            "attendanceToday": "Présence aujourd'hui",
+            "noRollCallYet": "Aucun appel enregistré aujourd'hui",
+            "missingRollCalls": "Classes sans appel : {{count}}",
+            "collected": "Encaissé",
+            "shareOfInvoiced": "{{share}} du montant facturé",
+            "ofWhichOverdue": "dont {{amount}} échus depuis plus de {{days}} jours",
+            "monthly": "Encaissements par mois",
+            "openFinances": "Ouvrir les finances",
+            "collectedAmount": "{{amount}} encaissés",
+            "invoicedAmount": "sur {{amount}} facturés",
+            "watch": "Classes à surveiller",
+            "allClasses": "Toutes les classes",
+            "nothingToWatch": "Aucune classe ne demande une attention particulière.",
+            "headcount": "Effectif",
+            "watchRule": "Présence sous 85 % sur 30 jours, ou moyenne sous 10 sur 20.",
+            "noInvoice": "Aucune facture pour le moment."
+        },
+        "teacher": {
+            "dateAndLessons": "{{date}}, cours aujourd'hui : {{count}}",
+            "enterGrades": "Saisir des notes",
+            "lessons": "Vos cours du jour",
+            "classAndRoom": "{{name}}, salle {{room}}",
+            "upcoming": "À venir",
+            "rollCallDone": "Appel fait",
+            "takeRollCall": "Faire l'appel",
+            "toGrade": "Copies à noter",
+            "nothingToGrade": "Toutes vos évaluations sont notées.",
+            "assessment": "Évaluation",
+            "graded": "Notées",
+            "follow": "{{label}} à suivre",
+            "nobodyToFollow": "Personne à signaler dans vos classes.",
+            "followRule": "3 absences ou plus sur 30 jours, ou moyenne sous 10 sur 20 dans vos matières."
+        },
+        "parent": {
+            "attendanceAndAbsences": "Présence, absences : {{count}}",
+            "toPay": "À payer",
+            "toPayBefore": "À payer avant le {{date}}",
+            "lateSince": "En retard depuis le {{date}}",
+            "invoices": "Factures : {{count}}",
+            "pay": "Payer",
+            "seeAll": "Tout voir"
+        }
+    },
+    "settingsHub": {
+        "search": "Chercher un réglage",
+        "noResult": "Aucun réglage ne correspond à « {{query}} ».",
+        "showAll": "Voir tous les réglages",
+        "setupTitle": "Par où commencer ?",
+        "setupHint": "Pour un nouvel établissement, suivez cet ordre.",
+        "groups": {
+            "school": "Établissement",
+            "teaching": "Pédagogie",
+            "finance": "Finances et documents",
+            "communication": "Communication",
+            "access": "Personnes et accès",
+            "system": "Système"
+        },
+        "sections": {
+            "establishment": {
+                "label": "Identité",
+                "hint": "Nom, type, adresse, contacts"
+            },
+            "branding": {
+                "label": "Personnalisation",
+                "hint": "Logo et couleurs"
+            },
+            "language": {
+                "label": "Langue",
+                "hint": "Langue de l'établissement"
+            },
+            "menu": {
+                "label": "Menu",
+                "hint": "Rubriques affichées et leurs noms"
+            },
+            "modules": {
+                "label": "Modules pédagogiques",
+                "hint": "Fonctions activées"
+            },
+            "cycles": {
+                "label": "Cycles pédagogiques",
+                "hint": "Niveaux et personnel par cycle"
+            },
+            "grading": {
+                "label": "Notation",
+                "hint": "Barème, note de passage, rattrapage"
+            },
+            "schedule": {
+                "label": "Emploi du temps",
+                "hint": "Jours de cours, horaires, pauses"
+            },
+            "attendance": {
+                "label": "Présences",
+                "hint": "Pointage, retards, seuil d'alerte"
+            },
+            "finance": {
+                "label": "Finances",
+                "hint": "Devise, factures, relances, pénalités"
+            },
+            "matricule": {
+                "label": "Matricules",
+                "hint": "Format des numéros d'étudiants"
+            },
+            "signatures": {
+                "label": "Signatures",
+                "hint": "Direction et secrétariat général"
+            },
+            "notifications": {
+                "label": "Notifications",
+                "hint": "Alertes automatiques, SMS"
+            },
+            "push": {
+                "label": "Notifications push",
+                "hint": "Alertes sur cet appareil"
+            },
+            "users": {
+                "label": "Utilisateurs",
+                "hint": "Comptes et invitations"
+            },
+            "roles": {
+                "label": "Rôles",
+                "hint": "Droits de chaque utilisateur"
+            },
+            "security": {
+                "label": "Sécurité",
+                "hint": "E-mail vérifié, double authentification"
+            },
+            "privacy": {
+                "label": "Confidentialité et données",
+                "hint": "Export, conformité, suppression"
+            },
+            "system": {
+                "label": "Système",
+                "hint": "Pays, horaires, fonctionnalités, IA"
+            },
+            "accessibility": {
+                "label": "Accessibilité",
+                "hint": "Contraste, taille du texte, animations"
+            },
+            "governance": {
+                "label": "Gouvernance",
+                "hint": "Périodes, arrondis, double validation"
+            }
         }
     }
 }

@@ -15,6 +15,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.core.teacher_scope import PRIVILEGED_SCOPE_ROLES
+from app.services.dashboard_home import teacher_home
 from app.models import Classroom, Room, ScheduleSlot, Subject, User
 from app.utils.audit import log_audit
 
@@ -433,5 +434,6 @@ def get_teacher_dashboard(
     return {
         "assignments": formatted_assignments,
         "schedule": formatted_schedule,
-        "assessments": formatted_assessments
+        "assessments": formatted_assessments,
+        **teacher_home(db, tenant_id=tenant_id, teacher_id=str(teacher_id)),
     }

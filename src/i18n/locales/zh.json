@@ -125,6 +125,10 @@
     "later": "稍后"
   },
   "nav": {
+    "teaching": "教学",
+    "dataTracking": "数据与监控",
+    "mainMenu": "主菜单",
+    "sectionPages": "页面：{{section}}",
     "evaluationPeriods": "评估周期",
     "dashboard": "仪表板",
     "students": "学生",
@@ -5695,6 +5699,171 @@
       "navHome": "首页",
       "statLevels": "个年级",
       "statStudents": "名学生"
+    }
+  },
+  "home": {
+    "hello": "您好，{{name}}",
+    "class": "班级",
+    "attendance": "出勤率",
+    "average": "平均分",
+    "absences": "缺勤",
+    "admin": {
+      "dateAndYear": "{{date}}，{{year}} 学年",
+      "addStudent": "添加{{label}}",
+      "todo": "今日待办",
+      "nothingToDo": "目前没有待办事项。",
+      "admissions": "待审核的入学申请",
+      "admissionsDetail": "已收到或审核中",
+      "review": "审核",
+      "rollCall": "今日未点名的班级",
+      "andOthers": "{{names}}（其他：{{count}}）",
+      "seeAttendance": "查看出勤",
+      "overdue": "逾期超过 {{days}} 天的账单",
+      "overdueDetail": "待催缴 {{amount}}",
+      "remind": "准备催缴",
+      "year": "{{year}} 学年",
+      "attendanceToday": "今日出勤率",
+      "noRollCallYet": "今天尚无点名记录",
+      "missingRollCalls": "未点名班级：{{count}}",
+      "collected": "已收款",
+      "shareOfInvoiced": "占开票金额的 {{share}}",
+      "ofWhichOverdue": "其中 {{amount}} 逾期超过 {{days}} 天",
+      "monthly": "每月收款",
+      "openFinances": "打开财务",
+      "collectedAmount": "已收 {{amount}}",
+      "invoicedAmount": "开票总额 {{amount}}",
+      "watch": "需关注的班级",
+      "allClasses": "所有班级",
+      "nothingToWatch": "没有需要特别关注的班级。",
+      "headcount": "人数",
+      "watchRule": "30 天出勤率低于 85%，或平均分低于 10（满分 20）。",
+      "noInvoice": "目前没有账单。"
+    },
+    "teacher": {
+      "dateAndLessons": "{{date}}，今日课程：{{count}}",
+      "enterGrades": "录入成绩",
+      "lessons": "今日课程",
+      "classAndRoom": "{{name}}，教室 {{room}}",
+      "upcoming": "即将开始",
+      "rollCallDone": "已点名",
+      "takeRollCall": "点名",
+      "toGrade": "待批改",
+      "nothingToGrade": "所有评估均已批改。",
+      "assessment": "评估",
+      "graded": "已批改",
+      "follow": "需关注的{{label}}",
+      "nobodyToFollow": "您的班级中没有需要关注的人。",
+      "followRule": "30 天内缺勤 3 次及以上，或您所授科目平均分低于 10（满分 20）。"
+    },
+    "parent": {
+      "attendanceAndAbsences": "出勤率，缺勤：{{count}}",
+      "toPay": "待付款",
+      "toPayBefore": "请于 {{date}} 前付款",
+      "lateSince": "自 {{date}} 起逾期",
+      "invoices": "账单：{{count}}",
+      "pay": "付款",
+      "seeAll": "查看全部"
+    }
+  },
+  "settingsHub": {
+    "search": "查找设置",
+    "noResult": "没有与“{{query}}”匹配的设置。",
+    "showAll": "显示所有设置",
+    "setupTitle": "从哪里开始？",
+    "setupHint": "新学校请按此顺序设置。",
+    "groups": {
+      "school": "学校",
+      "teaching": "教学",
+      "finance": "财务与文件",
+      "communication": "通讯",
+      "access": "人员与权限",
+      "system": "系统"
+    },
+    "sections": {
+      "establishment": {
+        "label": "基本信息",
+        "hint": "名称、类型、地址、联系方式"
+      },
+      "branding": {
+        "label": "个性化",
+        "hint": "标志和颜色"
+      },
+      "language": {
+        "label": "语言",
+        "hint": "学校语言"
+      },
+      "menu": {
+        "label": "菜单",
+        "hint": "显示的栏目及名称"
+      },
+      "modules": {
+        "label": "教学模块",
+        "hint": "已启用的功能"
+      },
+      "cycles": {
+        "label": "教学阶段",
+        "hint": "各阶段的年级和人员"
+      },
+      "grading": {
+        "label": "评分",
+        "hint": "分制、及格分、补考"
+      },
+      "schedule": {
+        "label": "课程表",
+        "hint": "上课日、时间、休息"
+      },
+      "attendance": {
+        "label": "考勤",
+        "hint": "签到、迟到、预警阈值"
+      },
+      "finance": {
+        "label": "财务",
+        "hint": "货币、账单、催缴、滞纳金"
+      },
+      "matricule": {
+        "label": "学号",
+        "hint": "学号格式"
+      },
+      "signatures": {
+        "label": "签名",
+        "hint": "校领导和秘书长"
+      },
+      "notifications": {
+        "label": "通知",
+        "hint": "自动提醒、短信"
+      },
+      "push": {
+        "label": "推送通知",
+        "hint": "此设备上的提醒"
+      },
+      "users": {
+        "label": "用户",
+        "hint": "账户和邀请"
+      },
+      "roles": {
+        "label": "角色",
+        "hint": "每位用户的权限"
+      },
+      "security": {
+        "label": "安全",
+        "hint": "邮箱验证、双重认证"
+      },
+      "privacy": {
+        "label": "隐私与数据",
+        "hint": "导出、合规、删除"
+      },
+      "system": {
+        "label": "系统",
+        "hint": "国家、时间、功能、人工智能"
+      },
+      "accessibility": {
+        "label": "无障碍",
+        "hint": "对比度、文字大小、动画"
+      },
+      "governance": {
+        "label": "治理",
+        "hint": "学期、取整、双重审批"
+      }
     }
   }
 }

@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useTenant } from "@/contexts/TenantContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,7 +23,9 @@ const Students = () => {
   const { studentsLabel, StudentsLabel, studentLabel, getLabel } = useStudentLabel();
   const [searchTerm, setSearchTerm] = useState("");
   const [showArchived, setShowArchived] = useState(false);
-  const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
+  // « Ajouter » depuis le tableau de bord ouvre directement le formulaire.
+  const [searchParams] = useSearchParams();
+  const [isFormDialogOpen, setIsFormDialogOpen] = useState(searchParams.get("new") === "1");
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);

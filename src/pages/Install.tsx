@@ -92,7 +92,7 @@ const Install = () => {
 
   if (isStandalone) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-navy p-4">
         <Card className="max-w-md w-full">
           <CardHeader className="text-center">
             <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
@@ -144,7 +144,7 @@ const Install = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-4">
+    <div className="min-h-screen bg-navy p-4">
       <div className="max-w-4xl mx-auto py-12">
         <div className="text-center mb-12">
           <h1 className="text-4xl font-bold text-white mb-4">Installer l'application</h1>
