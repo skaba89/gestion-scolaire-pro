@@ -33,14 +33,21 @@ esac
 exit 0
 """
 
+# Faux docker : l'export des fichiers déposés écrit l'archive sur la sortie standard.
+FAKE_DOCKER = """#!/usr/bin/env bash
+echo -n "archive"
+[ -z "${DOCKER_FAILS:-}" ]
+"""
+
 
 @pytest.fixture
 def env(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    rclone = bindir / "rclone"
-    rclone.write_text(FAKE_RCLONE)
-    rclone.chmod(rclone.stat().st_mode | stat.S_IEXEC)
+    for name, body in (("rclone", FAKE_RCLONE), ("docker", FAKE_DOCKER)):
+        command = bindir / name
+        command.write_text(body)
+        command.chmod(command.stat().st_mode | stat.S_IEXEC)
     src = tmp_path / "backups"
     for d in ("daily", "weekly", "monthly"):
         (src / d).mkdir(parents=True)
@@ -71,7 +78,7 @@ def test_current_week_and_month_dumps_can_be_replaced(env):
     assert result.returncode == 0, result.stderr
     assert Path(env["OFFSITE_LOG"]).read_text().splitlines()[-1].endswith(" OK")
     copies = [c for c in _calls(env) if c.startswith("copy ")]
-    assert len(copies) == 3
+    assert len(copies) == 4
     assert all("--immutable" not in c for c in copies if "distant-crypt:weekly" in c or "distant-crypt:monthly" in c)
 
 
@@ -97,3 +104,22 @@ def test_purge_failure_is_not_reported_as_ok(env):
     env["RCLONE_DELETE_FAILS"] = "1"
     assert _run(env).returncode != 0
     assert not Path(env["OFFSITE_LOG"]).read_text().splitlines()[-1].endswith(" OK")
+
+
+def test_uploaded_files_are_archived_once_a_day_and_copied(env):
+    documents = Path(env["BACKUP_SRC"]) / "documents"
+    assert _run(env).returncode == 0
+    (archive,) = documents.iterdir()
+    assert archive.suffix == ".tar" and archive.read_text() == "archive"
+    archive.write_text("première")
+    assert _run(env).returncode == 0
+    assert archive.read_text() == "première"  # relance le même jour : la copie distante est immuable
+    assert any("distant-crypt:documents" in c and "--immutable" in c for c in _calls(env))
+
+
+def test_a_partial_archive_is_never_copied_nor_reported_ok(env):
+    env["DOCKER_FAILS"] = "1"
+    assert _run(env).returncode != 0
+    assert list((Path(env["BACKUP_SRC"]) / "documents").iterdir()) == []
+    assert Path(env["OFFSITE_LOG"]).read_text().splitlines()[-1].endswith(" ÉCHEC")
+    assert any("distant-crypt:daily" in c for c in _calls(env))  # la base est copiée quand même
