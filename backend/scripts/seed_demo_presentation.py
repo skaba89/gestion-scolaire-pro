@@ -63,8 +63,7 @@ SCHOOLS = [
 GIRLS = ["Aïssatou", "Mariama", "Fatoumata", "Kadiatou", "Hawa", "Aminata", "Djénabou", "Fanta", "Oumou", "Binta", "Saran", "Néné"]
 BOYS = ["Mamadou", "Ibrahima", "Alpha", "Ousmane", "Sékou", "Abdoulaye", "Thierno", "Lansana", "Moussa", "Boubacar", "Facinet", "Kémo"]
 LAST = ["Diallo", "Camara", "Bah", "Barry", "Condé", "Sylla", "Keïta", "Touré", "Soumah", "Baldé", "Kourouma", "Traoré"]
-STAFF = [("admin", "TENANT_ADMIN", "Administration"), ("direction", "DIRECTOR", "Direction"),
-         ("secretariat", "SECRETARY", "Secrétariat"), ("comptable", "ACCOUNTANT", "Comptabilité")]
+STAFF = [("admin", "TENANT_ADMIN"), ("direction", "DIRECTOR"), ("secretariat", "SECRETARY"), ("comptable", "ACCOUNTANT")]
 
 
 def refusal(db) -> str | None:
@@ -161,8 +160,8 @@ class Loader:
                         subscription_plan="enterprise", subscription_status="active", settings={"onboarding_completed": True})
         db.add(tenant)
         db.flush()
-        staff = {label: self.user(tenant, role, "Compte", last, email=f"{label}.{slug}@demo.example",
-                                  credentials=credentials, label=label) for label, role, last in STAFF}
+        staff = {label: self.user(tenant, role, self.person()[0], self.rng.choice(LAST), email=f"{label}.{slug}@demo.example",
+                                  credentials=credentials, label=label) for label, role in STAFF}
         sole_cycle = initialize_new_tenant(db, tenant, str(staff["admin"].id))
 
         campus = Campus(tenant_id=tenant.id, name="Campus principal", is_main=True)
@@ -340,10 +339,11 @@ class Loader:
                     paid = amount // 2
                 else:
                     paid = amount
+                issued = min(max(self.start, due - timedelta(days=30)), max(self.today, self.start))
                 status = InvoiceStatus.PAID if paid == amount else InvoiceStatus.PARTIAL if paid else InvoiceStatus.PENDING
                 invoice = Invoice(tenant_id=tenant.id, student_id=student.id, invoice_number=f"FAC-{y}-{count:05d}-{short}",
-                                  issue_date=self.start, due_date=due, subtotal=amount, total_amount=amount, paid_amount=paid,
-                                  currency="GNF", status=status, description=f"{label} {self.year_name}",
+                                  issue_date=issued, due_date=due, subtotal=amount, total_amount=amount, paid_amount=paid,
+                                  created_at=datetime.combine(issued, time(8)), currency="GNF", status=status, description=f"{label} {self.year_name}",
                                   items=[{"description": label, "quantity": 1, "unit_price": amount, "amount": amount}])
                 db.add(invoice)
                 if not paid:
@@ -353,7 +353,7 @@ class Loader:
                 receipts[day.year] = receipts.get(day.year, 0) + 1
                 method = rng.choices([PaymentMethod.CASH, PaymentMethod.MOBILE_MONEY, PaymentMethod.BANK_TRANSFER], [55, 35, 10])[0]
                 db.add(Payment(tenant_id=tenant.id, student_id=student.id, invoice_id=invoice.id, amount=paid, currency="GNF",
-                               payment_date=day, payment_method=method, status=PaymentStatus.COMPLETED,
+                               payment_date=day, created_at=datetime.combine(day, time(10)), payment_method=method, status=PaymentStatus.COMPLETED,
                                reference=f"REC-{day.year}-{receipts[day.year]:05d}-{short}", notes="Paiement fictif (démonstration)"))
         # Le prochain reçu émis pendant la démonstration continue la même numérotation.
         if receipts:  # aucun avant la rentrée
@@ -398,7 +398,7 @@ class Loader:
 def load(db, today: date) -> dict:
     """Charge tout dans la transaction en cours, sans la valider."""
     loader, platform = Loader(db, today), {}
-    loader.user(None, "SUPER_ADMIN", "Compte", "Plateforme", email=PLATFORM_EMAIL, credentials=platform, label="plateforme")
+    loader.user(None, "SUPER_ADMIN", "Équipe", "Plateforme", email=PLATFORM_EMAIL, credentials=platform, label="plateforme")
     return {"avertissement": "Données fictives. Ne pas publier ce fichier.", "date_de_reference": today.isoformat(),
             "plateforme": platform["plateforme"], "etablissements": [loader.school(*school) for school in SCHOOLS]}
 
