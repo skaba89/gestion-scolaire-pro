@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import { useTerminology } from "@/hooks/useTerminology";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { useCurrency } from "@/hooks/useCurrency";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 export default function DecisionDashboard() {
     const { tenant } = useTenant();
@@ -403,7 +404,7 @@ export default function DecisionDashboard() {
                                             dataKey="value"
                                         >
                                             {(financialData?.outstandingByClass || []).map((_entry: any, index: number) => (
-                                                <Cell key={`cell-${index}`} fill={['#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'][index % 5]} />
+                                                <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                                             ))}
                                         </Pie>
                                         <Tooltip />

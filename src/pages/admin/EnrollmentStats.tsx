@@ -43,6 +43,7 @@ import { fr } from "date-fns/locale";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { fetchAcademicYears, fetchClassroomsWithRefs, fetchEnrollments } from "@/lib/academic-structure";
 import { fetchAllPages } from "@/lib/export-data";
+import { CHART_COLORS, CHART_STATUS } from "@/lib/chart-colors";
 
 interface NamedRef {
   id?: string;
@@ -63,7 +64,7 @@ interface StudentRow {
   created_at?: string | null;
 }
 
-const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#06b6d4", "#84cc16"];
+const COLORS = CHART_COLORS;
 
 const EnrollmentStats = () => {
   const { t } = useTranslation();
@@ -188,9 +189,9 @@ const EnrollmentStats = () => {
 
   // Application status distribution
   const applicationStatusData = [
-    { name: t("enrollmentStats.statusPending"), value: stats.pendingApplications, color: "#f59e0b" },
-    { name: t("enrollmentStats.statusAccepted"), value: stats.acceptedApplications, color: "#10b981" },
-    { name: t("enrollmentStats.statusRejected"), value: stats.rejectedApplications, color: "#ef4444" },
+    { name: t("enrollmentStats.statusPending"), value: stats.pendingApplications, color: CHART_STATUS.warning },
+    { name: t("enrollmentStats.statusAccepted"), value: stats.acceptedApplications, color: CHART_STATUS.good },
+    { name: t("enrollmentStats.statusRejected"), value: stats.rejectedApplications, color: CHART_STATUS.bad },
   ].filter(d => d.value > 0);
 
   const exportStats = () => {
@@ -428,7 +429,7 @@ const EnrollmentStats = () => {
                     {genderChartData.map((_, index) => (
                       <Cell
                         key={`cell-${index}`}
-                        fill={index === 0 ? "#3b82f6" : index === 1 ? "#ec4899" : "#94a3b8"}
+                        fill={index < 2 ? CHART_COLORS[index] : CHART_STATUS.neutral}
                       />
                     ))}
                   </Pie>

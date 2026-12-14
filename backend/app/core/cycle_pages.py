@@ -19,7 +19,7 @@ _V1 = "/api/v1"
 
 ADMIN_PAGE_ROUTES: dict[str, tuple[str, ...]] = {
     # Tableau de bord et indicateurs (B2e)
-    "": ("/analytics/academic-kpis/", "/analytics/financial-kpis/"),
+    "": ("/analytics/academic-kpis/", "/analytics/home/"),
     "analytics": ("/analytics/dashboard-kpis/",),
     "decision-support": ("/analytics/academic-kpis/", "/analytics/students-at-risk/"),
     "ai-insights": ("/analytics/students-at-risk/", "/analytics/academic-kpis/"),

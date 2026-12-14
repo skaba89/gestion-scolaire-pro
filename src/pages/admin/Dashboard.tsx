@@ -1,69 +1,62 @@
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import { Building2, Calendar, CheckCircle2, Wallet } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DashboardCharts } from "@/components/dashboard/DashboardCharts";
-import { dashboardQueries } from "@/queries/dashboard";
-import { academicYearQueries } from "@/queries/academic-years";
-import { useStudentLabel } from "@/hooks/useStudentLabel";
-import { useCurrency } from "@/hooks/useCurrency";
-import { useTenantUrl } from "@/hooks/useTenantUrl";
-import {
-  Users,
-  FileText,
-  CreditCard,
-  Calendar,
-  ClipboardList,
-  Building2,
-} from "lucide-react";
-import { DashboardSkeleton } from "@/components/dashboard/DashboardSkeleton";
-import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 import { SecurityAlerts } from "@/components/admin/security/SecurityAlerts";
-import { StudentsAtRiskWidget } from "@/components/dashboard/widgets/StudentsAtRiskWidget";
-
-import { AnalyticsReportButton } from "@/components/dashboard/AnalyticsReportButton";
 import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
+import { AnalyticsReportButton } from "@/components/dashboard/AnalyticsReportButton";
+import { DashboardSkeleton } from "@/components/dashboard/DashboardSkeleton";
+import {
+  FigureStrip, HomeEmpty, HomeHeader, HomeSection, HomeTable, TodoPanel, type TodoItem,
+} from "@/components/dashboard/home/HomeBlocks";
+import { MonthlyCollections } from "@/components/dashboard/home/MonthlyCollections";
+import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
+import { useCurrency } from "@/hooks/useCurrency";
+import { useEducationModules } from "@/hooks/useEducationModules";
+import { useStudentLabel } from "@/hooks/useStudentLabel";
+import { useTenantUrl } from "@/hooks/useTenantUrl";
+import { intlLocale } from "@/lib/locale";
+import { hasPermission, type Permission } from "@/lib/permissions";
+import { academicYearQueries } from "@/queries/academic-years";
+import { dashboardQueries } from "@/queries/dashboard";
+
+/** Noms de classes cités en clair dans « à traiter », le reste est compté. */
+const NAMED_CLASSES = 4;
 
 const Dashboard = () => {
   const { t } = useTranslation();
-  const { profile } = useAuth();
+  const { profile, roles } = useAuth();
   const { tenant, isLoading: tenantLoading } = useTenant();
-  const { StudentsLabel } = useStudentLabel();
+  const { studentLabel, StudentsLabel } = useStudentLabel();
   const { getTenantUrl } = useTenantUrl();
+  const { isPathEnabled } = useEducationModules();
   const { formatCurrencyCompact } = useCurrency();
 
-  // Use React Query for dashboard stats with automatic caching
   const { data: stats, isLoading, isError: statsUnavailable, refetch: refetchStats } = useQuery({
     ...dashboardQueries.stats(tenant?.id || ''),
     enabled: !!tenant,
   });
 
-  // Fetch academic years to determine the current one
-  const { data: academicYears } = useQuery({
+  const { data: academicYears, isSuccess: yearsLoaded } = useQuery({
     ...academicYearQueries.all(tenant?.id || ''),
     enabled: !!tenant,
   });
   const currentAcademicYear = academicYears?.find(y => y.is_current)?.name || null;
 
-  const statsCards = [
-    { label: t("dashboard.statStudents", { label: StudentsLabel }), value: stats?.totalStudents || 0, icon: Users, color: "bg-primary" },
-    { label: t("dashboard.statPendingAdmissions"), value: stats?.pendingAdmissions ?? "—", icon: ClipboardList, color: "bg-info" },
-    { label: t("dashboard.statPendingInvoices"), value: formatCurrencyCompact(stats?.pendingInvoices || 0), icon: CreditCard, color: "bg-warning" },
-    { label: t("dashboard.statAcademicYear"), value: currentAcademicYear || "—", icon: Calendar, color: "bg-success" },
-  ];
+  /** Lien proposé seulement si le rôle a le droit et si le module est actif (règle du menu). */
+  const pageUrl = (path: string, permission: Permission) => {
+    const href = getTenantUrl(path);
+    return hasPermission(roles, permission) && isPathEnabled(href) ? href : null;
+  };
+  const percent = (value: number | null | undefined) =>
+    value == null ? "—" : new Intl.NumberFormat(intlLocale(), { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
+  const decimal = (value: number | null) =>
+    value == null ? "—" : new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(value);
 
-  const quickActions = [
-    { label: t("dashboard.quickAdmissions"), href: getTenantUrl("/admin/admissions"), icon: ClipboardList },
-    { label: StudentsLabel, href: getTenantUrl("/admin/students"), icon: Users },
-    { label: t("dashboard.quickGrades"), href: getTenantUrl("/admin/grades"), icon: FileText },
-    { label: t("dashboard.quickFinances"), href: getTenantUrl("/admin/finances"), icon: CreditCard },
-  ];
-
-  // Show loading state
   if (tenantLoading || isLoading) {
     return <DashboardSkeleton />;
   }
@@ -104,90 +97,135 @@ const Dashboard = () => {
     );
   }
 
+  const admissionsUrl = pageUrl("/admin/admissions", "admissions:read");
+  const attendanceUrl = pageUrl("/admin/live-attendance", "attendance:read");
+  const financesUrl = pageUrl("/admin/finances", "fees:read");
+  const classesUrl = pageUrl("/admin/classrooms", "classrooms:manage");
+  const enrolUrl = pageUrl("/admin/students", "students:create");
+
+  const missing = stats?.classesWithoutRollCall ?? [];
+  const missingNames = missing.slice(0, NAMED_CLASSES).map((c) => c.name).join(", ");
+  const todo: TodoItem[] = [];
+  if (stats?.pendingAdmissions && admissionsUrl) {
+    todo.push({
+      id: "admissions", count: stats.pendingAdmissions, href: admissionsUrl,
+      label: t("home.admin.admissions"), detail: t("home.admin.admissionsDetail"), action: t("home.admin.review"),
+    });
+  }
+  if (missing.length > 0 && attendanceUrl) {
+    todo.push({
+      id: "roll-call", count: missing.length, href: attendanceUrl, label: t("home.admin.rollCall"),
+      detail: missing.length > NAMED_CLASSES
+        ? t("home.admin.andOthers", { names: missingNames, count: missing.length - NAMED_CLASSES })
+        : missingNames,
+      action: t("home.admin.seeAttendance"),
+    });
+  }
+  if (stats && stats.finance.overdueCount > 0 && financesUrl) {
+    todo.push({
+      id: "overdue", count: stats.finance.overdueCount, href: financesUrl,
+      label: t("home.admin.overdue", { days: stats.finance.overdueDays }),
+      detail: t("home.admin.overdueDetail", { amount: formatCurrencyCompact(stats.finance.overdueAmount) }),
+      action: t("home.admin.remind"),
+    });
+  }
+
+  const today = new Intl.DateTimeFormat(intlLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+
   return (
     <div className="space-y-8">
-      {/* Welcome */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-display font-bold mb-2">
-            {t("dashboard.hello", { name: profile?.first_name || "Admin" })}
-          </h2>
-          <p className="text-muted-foreground">
-            {t("dashboard.welcomeTenant")} <span className="font-medium text-foreground">{tenant.name}</span>
-          </p>
-        </div>
+      <HomeHeader
+        title={t("home.hello", { name: profile?.first_name || "Admin" })}
+        subtitle={currentAcademicYear ? t("home.admin.dateAndYear", { date: today, year: currentAcademicYear }) : today}
+      >
         <AnalyticsReportButton />
-      </div>
+        {enrolUrl && (
+          <Button asChild>
+            <Link to={`${enrolUrl}?new=1`}>{t("home.admin.addStudent", { label: studentLabel })}</Link>
+          </Button>
+        )}
+      </HomeHeader>
 
-
-      {/* Stats Grid */}
-      {statsUnavailable ? (
+      {statsUnavailable || !stats ? (
         <AnalyticsUnavailable onRetry={() => refetchStats()} />
       ) : (
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {statsCards.map((stat, index) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{
-              duration: 0.5,
-              delay: index * 0.1,
-              ease: [0.22, 1, 0.36, 1]
-            }}
-            whileHover={{ y: -5, transition: { duration: 0.2 } }}
-            className="glass-card p-6 shadow-premium relative overflow-hidden group"
-          >
-            <div className={`absolute top-0 right-0 w-24 h-24 rounded-full blur-3xl opacity-10 transition-opacity group-hover:opacity-20 ${stat.color}`} />
-            <div className="flex items-start justify-between relative z-10">
-              <div>
-                <p className="text-sm text-muted-foreground font-medium mb-1">{stat.label}</p>
-                <p className="text-2xl font-display font-bold tracking-tight whitespace-nowrap">{stat.value}</p>
-              </div>
-              <div className={`w-12 h-12 shrink-0 rounded-2xl ${stat.color} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                <stat.icon className="w-6 h-6 text-primary-foreground" />
-              </div>
-            </div>
-          </motion.div>
-        ))}
-      </div>
+        <>
+          <TodoPanel title={t("home.admin.todo")} empty={t("home.admin.nothingToDo")} items={todo} />
+
+          <FigureStrip
+            figures={[
+              {
+                label: t("dashboard.statStudents", { label: StudentsLabel }),
+                value: new Intl.NumberFormat(intlLocale()).format(stats.totalStudents),
+                hint: currentAcademicYear ? t("home.admin.year", { year: currentAcademicYear }) : undefined,
+              },
+              {
+                label: t("home.admin.attendanceToday"), value: percent(stats.attendanceToday),
+                hint: stats.attendanceToday == null
+                  ? t("home.admin.noRollCallYet")
+                  : missing.length > 0 ? t("home.admin.missingRollCalls", { count: missing.length }) : undefined,
+              },
+              {
+                label: t("home.admin.collected"), value: formatCurrencyCompact(stats.finance.collected),
+                hint: stats.finance.invoiced > 0
+                  ? t("home.admin.shareOfInvoiced", { share: percent((stats.finance.collected / stats.finance.invoiced) * 100) })
+                  : undefined,
+              },
+              {
+                label: t("dashboard.statPendingInvoices"), value: formatCurrencyCompact(stats.finance.outstanding),
+                hint: stats.finance.overdueAmount > 0
+                  ? t("home.admin.ofWhichOverdue", {
+                    amount: formatCurrencyCompact(stats.finance.overdueAmount), days: stats.finance.overdueDays,
+                  })
+                  : undefined,
+              },
+            ]}
+          />
+
+          <div className="grid gap-10 lg:grid-cols-2">
+            <HomeSection
+              title={t("home.admin.monthly")}
+              link={financesUrl ? { href: financesUrl, label: t("home.admin.openFinances") } : undefined}
+            >
+              {stats.finance.invoiced === 0 && stats.finance.collected === 0 ? (
+                <HomeEmpty icon={Wallet}>{t("home.admin.noInvoice")}</HomeEmpty>
+              ) : (
+                <MonthlyCollections
+                  months={stats.finance.collectedByMonth} collected={stats.finance.collected} invoiced={stats.finance.invoiced}
+                />
+              )}
+            </HomeSection>
+
+            <HomeSection
+              title={t("home.admin.watch")}
+              link={classesUrl ? { href: classesUrl, label: t("home.admin.allClasses") } : undefined}
+            >
+              {stats.classesToWatch.length === 0 ? (
+                <HomeEmpty icon={CheckCircle2}>{t("home.admin.nothingToWatch")}</HomeEmpty>
+              ) : (
+                <>
+                  <HomeTable
+                    label={t("home.admin.watch")}
+                    rows={stats.classesToWatch}
+                    columns={[
+                      { header: t("home.class"), cell: (row) => row.name },
+                      { header: t("home.admin.headcount"), cell: (row) => row.students },
+                      { header: t("home.attendance"), cell: (row) => percent(row.attendanceRate) },
+                      { header: t("home.average"), cell: (row) => decimal(row.average) },
+                    ]}
+                  />
+                  <p className="mt-3 text-xs text-muted-foreground">{t("home.admin.watchRule")}</p>
+                </>
+              )}
+            </HomeSection>
+          </div>
+        </>
       )}
 
-      {/* Charts & Analytics Section */}
-      <div className="grid lg:grid-cols-4 gap-8">
-        <div className="lg:col-span-2">
-          <DashboardCharts />
-        </div>
-        <div className="lg:col-span-1">
-          <StudentsAtRiskWidget />
-        </div>
-        <div className="lg:col-span-1">
-          <SecurityAlerts />
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div>
-        <h3 className="text-lg font-display font-semibold mb-4">{t("dashboard.quickActions")}</h3>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {quickActions.map((action, index) => (
-            <Link
-              key={action.label}
-              to={action.href}
-              className="card-elevated p-5 flex items-center gap-4 group animate-fade-in"
-              style={{ animationDelay: `${index * 50}ms` }}
-            >
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                <action.icon className="w-6 h-6 text-primary group-hover:text-primary-foreground" />
-              </div>
-              <span className="font-medium">{action.label}</span>
-            </Link>
-          ))}
-        </div>
-      </div>
+      <SecurityAlerts onlyWhenNeeded />
 
       {/* Setup reminder if no academic year */}
-      {!currentAcademicYear && (
+      {yearsLoaded && !currentAcademicYear && (
         <Card className="border-info/50 bg-info/5">
           <CardContent className="p-6">
             <div className="flex items-start gap-4">

@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Cell } from "recharts";
 import { PieChart as PieChartIcon, Target } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 interface GradeDistData {
     range: string;
@@ -89,7 +90,7 @@ export const AnalyticsGradesTab = ({
                                         }}
                                         formatter={(value: number) => [`${value}/20`, t("adminAnalytics.grades.average")]}
                                     />
-                                    <Bar dataKey="moyenne" fill="hsl(217, 91%, 50%)" radius={[0, 4, 4, 0]} />
+                                    <Bar dataKey="moyenne" fill={CHART_COLORS[0]} radius={[0, 4, 4, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         ) : (

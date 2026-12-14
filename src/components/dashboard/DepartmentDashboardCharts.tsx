@@ -13,12 +13,13 @@ import { buildDepartmentGradeDistribution } from "@/utils/departmentGradeDistrib
 import { buildDepartmentExamStatusCounts } from "@/utils/departmentExamStatusCounts";
 import { dateFnsLocale } from "@/lib/locale";
 import { useTranslation } from "react-i18next";
+import { CHART_COLORS, CHART_STATUS } from "@/lib/chart-colors";
 
 interface DepartmentDashboardChartsProps {
   departmentId: string;
 }
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
+const COLORS = CHART_COLORS;
 
 export function DepartmentDashboardCharts({ departmentId }: DepartmentDashboardChartsProps) {
   const { t } = useTranslation();
@@ -163,7 +164,7 @@ export function DepartmentDashboardCharts({ departmentId }: DepartmentDashboardC
                 <XAxis dataKey="name" fontSize={12} />
                 <YAxis fontSize={12} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill={CHART_COLORS[0]} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -185,9 +186,9 @@ export function DepartmentDashboardCharts({ departmentId }: DepartmentDashboardC
                 <YAxis fontSize={12} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="present" stroke="#10b981" name={t("departmentPortal.charts.present")} strokeWidth={2} />
-                <Line type="monotone" dataKey="absent" stroke="#ef4444" name={t("departmentPortal.charts.absent")} strokeWidth={2} />
-                <Line type="monotone" dataKey="late" stroke="#f59e0b" name="Retards" strokeWidth={2} />
+                <Line type="monotone" dataKey="present" stroke={CHART_STATUS.good} name={t("departmentPortal.charts.present")} strokeWidth={2} />
+                <Line type="monotone" dataKey="absent" stroke={CHART_STATUS.bad} name={t("departmentPortal.charts.absent")} strokeWidth={2} />
+                <Line type="monotone" dataKey="late" stroke={CHART_STATUS.warning} name="Retards" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
           </div>

@@ -19,8 +19,9 @@ import {
 import { Users, TrendingUp, ClipboardCheck } from "lucide-react";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { useTranslation } from "react-i18next";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
-const COLORS = ['hsl(217, 91%, 40%)', 'hsl(199, 89%, 48%)', 'hsl(142, 76%, 36%)', 'hsl(38, 92%, 50%)', 'hsl(16, 85%, 57%)', 'hsl(168, 76%, 42%)'];
+const COLORS = CHART_COLORS;
 
 export const TeacherDashboardCharts = () => {
   const { t } = useTranslation();
@@ -240,7 +241,7 @@ export const TeacherDashboardCharts = () => {
                       borderRadius: '8px'
                     }}
                   />
-                  <Bar dataKey="effectif" fill="hsl(217, 91%, 40%)" radius={[4, 4, 0, 0]} name={StudentsLabel} />
+                  <Bar dataKey="effectif" fill={CHART_COLORS[0]} radius={[4, 4, 0, 0]} name={StudentsLabel} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -312,7 +313,7 @@ export const TeacherDashboardCharts = () => {
                   }}
                   formatter={(value: number) => [`${value}/20`, t("teacherCharts.average")]}
                 />
-                <Bar dataKey="moyenne" fill="hsl(142, 76%, 36%)" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="moyenne" fill={CHART_COLORS[0]} radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

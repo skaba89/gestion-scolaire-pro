@@ -77,6 +77,24 @@ export const useStaff = (filters?: StaffFilters & { page?: number; pageSize?: nu
 
 import { apiClient } from "@/api/client";
 
+export interface TeacherLesson {
+    id: string;
+    class_id: string;
+    start_time: string;
+    end_time: string;
+    subject: string | null;
+    class_name: string;
+    room: string | null;
+    /** `to_call` : cours commencé, appel non fait. */
+    roll_call: "done" | "to_call" | "upcoming";
+}
+export interface AssessmentToGrade { id: string; name: string; class_name: string; graded: number; expected: number }
+export interface StudentToFollow {
+    id: string; first_name: string; last_name: string; absences: number;
+    /** Moyenne sur 20 dans les matières de l'enseignant ; `null` sans note. */
+    average: number | null;
+}
+
 export const useTeacherData = (teacherId?: string, { selfFallback = true }: { selfFallback?: boolean } = {}) => {
     const { user } = useAuth();
     const { currentTenant } = useTenant();
@@ -140,6 +158,12 @@ export const useTeacherData = (teacherId?: string, { selfFallback = true }: { se
             ...slot,
             day_of_week: typeof slot.day_of_week === 'string' ? parseInt(slot.day_of_week) : slot.day_of_week
         })),
+        // Accueil (GET /teachers/dashboard/) : calculé par le serveur, jour de la semaine compris.
+        lessonsToday: (data.lessonsToday || []) as TeacherLesson[],
+        assessmentsToGrade: (data.assessmentsToGrade || []) as AssessmentToGrade[],
+        studentsToFollow: (data.studentsToFollow || []) as StudentToFollow[],
+        isError: dashboardQuery.isError,
+        refetch: dashboardQuery.refetch,
         isLoading: dashboardQuery.isLoading,
         isScheduleLoading: dashboardQuery.isLoading,
         isAssignmentsLoading: dashboardQuery.isLoading,

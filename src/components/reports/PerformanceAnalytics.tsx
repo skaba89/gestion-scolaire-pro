@@ -12,6 +12,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { TrendingUp, Users, Award, AlertCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 /**
  * Onglet « Analyse des résultats » de la page Bulletins.
@@ -159,7 +160,7 @@ export const PerformanceAnalytics = ({ averages, passingGrade, subjects, termNam
                                     <XAxis dataKey="name" />
                                     <YAxis allowDecimals={false} />
                                     <Tooltip />
-                                    <Bar dataKey="count" name={t("teachingAdmin.chartStudents")} fill="#3b82f6" radius={[4, 4, 0, 0]}>
+                                    <Bar dataKey="count" name={t("teachingAdmin.chartStudents")} fill={CHART_COLORS[0]} radius={[4, 4, 0, 0]}>
                                         {stats.distribution.map((entry) => (
                                             <Cell key={entry.name} fill={entry.fill} />
                                         ))}
@@ -182,8 +183,8 @@ export const PerformanceAnalytics = ({ averages, passingGrade, subjects, termNam
                                     <XAxis type="number" domain={[0, 20]} />
                                     <YAxis dataKey="subject" type="category" width={100} tick={{ fontSize: 12 }} />
                                     <Tooltip />
-                                    <Bar dataKey="moyenne" name={t("teachingAdmin.chartClassAverage")} fill="#8b5cf6" radius={[0, 4, 4, 0]} />
-                                    <Bar dataKey="max" name={t("teachingAdmin.chartBestAverage")} fill="#10b981" radius={[0, 4, 4, 0]} />
+                                    <Bar dataKey="moyenne" name={t("teachingAdmin.chartClassAverage")} fill={CHART_COLORS[0]} radius={[0, 4, 4, 0]} />
+                                    <Bar dataKey="max" name={t("teachingAdmin.chartBestAverage")} fill={CHART_COLORS[1]} radius={[0, 4, 4, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
