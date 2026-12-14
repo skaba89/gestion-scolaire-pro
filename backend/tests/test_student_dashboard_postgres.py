@@ -17,6 +17,7 @@ from app.core.security import get_current_user  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.academic_year import AcademicYear  # noqa: E402
 from app.models.assessment import Assessment  # noqa: E402
+from app.models.attendance import Attendance  # noqa: E402
 from app.models.classroom import Classroom  # noqa: E402
 from app.models.enrollment import Enrollment  # noqa: E402
 from app.models.grade import Grade  # noqa: E402
@@ -124,3 +125,25 @@ def test_dashboard_without_active_enrollment_is_not_an_error(ctx):
     response = _as(ctx)
     assert response.status_code == 200, response.text
     assert response.json()["enrollment"] is None
+
+
+def test_summary_uses_every_grade_and_roll_call_like_the_parent_portal(ctx):
+    with SessionLocal() as db:
+        # 14/20 existe déjà ; 5/10 = 10/20, donc 12 de moyenne.
+        aid = str(uuid.uuid4())
+        db.add(Assessment(id=aid, tenant_id=ctx["tid"], name="Interrogation", subject_id=ctx["subject"],
+                          term_id=ctx["term"], academic_year_id=ctx["year"], class_id=ctx["class_id"],
+                          date=datetime(2026, 10, 8), max_score=10, weight=1))
+        db.flush()
+        db.add(Grade(id=str(uuid.uuid4()), tenant_id=ctx["tid"], student_id=ctx["sid"], assessment_id=aid,
+                     subject_id=ctx["subject"], score=5, max_score=10, coefficient=1))
+        for day, status in enumerate(("PRESENT", "EXCUSED", "ABSENT", "LATE"), start=1):
+            db.add(Attendance(id=str(uuid.uuid4()), tenant_id=ctx["tid"], student_id=ctx["sid"],
+                              classroom_id=ctx["class_id"], status=status, date=date(2026, 10, day)))
+        db.commit()
+    assert _as(ctx).json()["summary"] == {"average": 12, "attendanceRate": 50, "absences": 1}
+
+
+def test_summary_is_unknown_not_zero_without_data(ctx):
+    summary = _as(ctx, uid="other_uid", tid="other_tid").json()["summary"]
+    assert summary == {"average": None, "attendanceRate": None, "absences": 0}

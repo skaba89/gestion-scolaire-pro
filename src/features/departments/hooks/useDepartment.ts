@@ -23,7 +23,7 @@ export interface DeptStats {
     totalStudents: number;
     totalTeachers: number;
     totalSubjects: number;
-    attendanceRate: number;
+    attendanceRate: number | null;
     upcomingExams: number;
     pendingGrades: number;
 }
@@ -198,7 +198,7 @@ export const useDepartmentAttendance = (period: "week" | "month" = "week", class
                 records: DeptAttendanceRecord[];
                 stats: {
                     total: number; present: number; absent: number;
-                    late: number; excused: number; attendance_rate: number;
+                    late: number; excused: number; attendance_rate: number | null;
                 };
             };
         },
