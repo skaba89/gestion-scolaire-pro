@@ -15,6 +15,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_refs import ensure_refs_in_tenant
 from app.core.tenant_resolution import resolve_current_tenant_id
+from app.services.dashboard_home import admin_home
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -772,6 +773,24 @@ def get_dashboard_kpis(
         # ANALYTICS-ZERO-01 : l'ancien repli renvoyait des zéros marqués « degraded » qu'aucun
         # écran ne lisait (le tableau de bord affichait 0 élève) : 503 explicite désormais.
         raise _indicator_unavailable("get_dashboard_kpis", exc) from exc
+
+@router.get("/home/")
+def get_admin_home(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("analytics:read")),
+):
+    """Accueil de l'administration : à traiter aujourd'hui, encaissements, classes à surveiller."""
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    # Périmètre résolu HORS du try (voir get_financial_kpis) : jamais converti en indicateur vide.
+    scoped_class_ids(db, tenant_id, current_user)
+    try:
+        return admin_home(db, tenant_id=tenant_id, user=current_user)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise _indicator_unavailable("get_admin_home", exc) from exc
+
 
 @router.get("/ministry-kpis/")
 def get_ministry_kpis(

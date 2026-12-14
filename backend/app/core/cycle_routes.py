@@ -219,7 +219,7 @@ ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
     **_routes(Policy.FILTERED, "GET", "/analytics/academic-kpis/", "/analytics/academic-stats/",
               "/analytics/students-at-risk/", "/analytics/operational-kpis/",
               "/analytics/attendance-trend/", "/analytics/grades-distribution/",
-              "/analytics/dashboard-kpis/", "/analytics/risk-scores/summary/",
+              "/analytics/dashboard-kpis/", "/analytics/home/", "/analytics/risk-scores/summary/",
               "/analytics/risk-scores/"),
     # --- Lot B2e-3 : statistiques d'admission (décision Q-E1) ----------------------------------
     # Comptées sur les candidatures dont le niveau demandé appartient aux cycles du compte (les autres

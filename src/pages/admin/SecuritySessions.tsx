@@ -53,6 +53,7 @@ import {
   getAuthHistory,
   terminateSession,
 } from "@/hooks/useLoginTracking";
+import { CHART_STATUS } from "@/lib/chart-colors";
 
 type TimeFilter = "7d" | "30d" | "all";
 
@@ -352,8 +353,8 @@ const SecuritySessions = () => {
                     <YAxis allowDecimals={false} tick={{ fill: "hsl(var(--muted-foreground))" }} />
                     <Tooltip />
                     <Legend />
-                    <Line type="monotone" dataKey="success" name={t("securitySessions.chart.success")} stroke="hsl(142, 76%, 36%)" strokeWidth={2} />
-                    <Line type="monotone" dataKey="failed" name={t("securitySessions.chart.failed")} stroke="hsl(0, 84%, 60%)" strokeWidth={2} />
+                    <Line type="monotone" dataKey="success" name={t("securitySessions.chart.success")} stroke={CHART_STATUS.good} strokeWidth={2} />
+                    <Line type="monotone" dataKey="failed" name={t("securitySessions.chart.failed")} stroke={CHART_STATUS.bad} strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

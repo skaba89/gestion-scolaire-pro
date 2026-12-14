@@ -75,14 +75,14 @@ const ForgotPassword = () => {
   return (
     <div className="min-h-screen flex">
       {/* ── Left panel (branding) ── */}
-      <div className="hidden lg:flex lg:w-1/2 relative bg-gradient-to-br from-indigo-900 via-indigo-800 to-purple-900 flex-col items-center justify-center p-12 overflow-hidden">
+      <div className="hidden lg:flex lg:w-1/2 relative bg-navy flex-col items-center justify-center p-12 overflow-hidden">
         <LoginPattern />
         <div className="relative z-10 text-center">
           <div className="w-20 h-20 bg-white/10 backdrop-blur-sm rounded-3xl flex items-center justify-center mx-auto mb-6 border border-white/20">
             <GraduationCap className="w-10 h-10 text-white" />
           </div>
           <h1 className="text-4xl font-bold text-white mb-3">Academy Guinéenne</h1>
-          <p className="text-indigo-200 text-lg max-w-sm">
+          <p className="text-white/80 text-lg max-w-sm">
             Plateforme de gestion scolaire intelligente pour les établissements d'Afrique francophone.
           </p>
         </div>
@@ -131,8 +131,8 @@ const ForgotPassword = () => {
             /* ── Request form ── */
             <>
               <div className="mb-8">
-                <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center mb-4">
-                  <Mail className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+                <div className="w-12 h-12 bg-accent/10 rounded-2xl flex items-center justify-center mb-4">
+                  <Mail className="w-6 h-6 text-accent" />
                 </div>
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
                   Mot de passe oublié ?

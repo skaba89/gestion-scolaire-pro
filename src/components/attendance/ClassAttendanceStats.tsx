@@ -9,6 +9,7 @@ import { format, startOfWeek, endOfWeek, eachDayOfInterval, startOfMonth, endOfM
 import { fr } from "date-fns/locale";
 import { Loader2, Users, TrendingUp, Calendar } from "lucide-react";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
+import { CHART_STATUS } from "@/lib/chart-colors";
 
 interface Classroom {
   id: string;
@@ -16,7 +17,7 @@ interface Classroom {
   level?: { name: string } | null;
 }
 
-const COLORS = ["#22c55e", "#ef4444", "#f59e0b", "#3b82f6"];
+const COLORS = [CHART_STATUS.good, CHART_STATUS.bad, CHART_STATUS.warning, CHART_STATUS.neutral];
 export function ClassAttendanceStats() {
   const { tenant } = useTenant();
   const { studentsLabel } = useStudentLabel();

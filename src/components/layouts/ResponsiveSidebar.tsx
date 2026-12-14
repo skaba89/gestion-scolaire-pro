@@ -13,6 +13,7 @@ import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { TenantBranding } from "@/components/TenantBranding";
 import { TenantSwitcher } from "./TenantSwitcher";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { SidebarLink } from "./SidebarLink";
 import { StaggerContainer, StaggerItem } from "./PageTransition";
 import { sidebarWidthClass, useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
 import {
@@ -79,69 +80,18 @@ export const ResponsiveSidebar = ({
     return undefined;
   };
 
-  const renderNavItem = (item: NavItem, closeSidebar = true) => {
-    const isActive = isItemActive(item.href);
-    const tourAttr = getTourAttr(item.href);
-    return (
-      <motion.div
-        key={item.href}
-        whileHover={{ x: 4 }}
-        whileTap={{ scale: 0.98 }}
-        transition={{ duration: 0.15 }}
-      >
-        <Link
-          to={item.href}
-          data-tour={tourAttr}
-          onClick={() => closeSidebar && setSidebarOpen(false)}
-          className={cn(
-            "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 relative overflow-hidden",
-            isActive
-              ? "bg-primary text-primary-foreground shadow-colored"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground"
-          )}
-        >
-          <motion.div
-            initial={false}
-            animate={isActive ? { scale: 1.1 } : { scale: 1 }}
-            transition={{ duration: 0.2 }}
-          >
-            <item.icon className="w-5 h-5 flex-shrink-0" />
-          </motion.div>
-          <span className="truncate">{item.label}</span>
-          {isActive && (
-            <motion.div
-              layoutId="activeIndicator"
-              className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-primary-foreground rounded-r-full"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.2 }}
-            />
-          )}
-        </Link>
-      </motion.div>
-    );
-  };
-
-  const renderRailItem = (item: NavItem) => {
-    const isActive = isItemActive(item.href);
-    return (
-      <Link
-        key={item.href}
-        to={item.href}
-        data-tour={getTourAttr(item.href)}
-        title={item.label}
-        aria-label={item.label}
-        className={cn(
-          "flex items-center justify-center w-11 h-11 mx-auto rounded-xl transition-colors",
-          isActive
-            ? "bg-primary text-primary-foreground shadow-colored"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground"
-        )}
-      >
-        <item.icon className="w-5 h-5" />
-      </Link>
-    );
-  };
+  const renderNavItem = (item: NavItem) => (
+    <SidebarLink
+      key={item.href}
+      to={item.href}
+      label={item.label}
+      icon={item.icon}
+      active={isItemActive(item.href)}
+      rail={rail}
+      tour={getTourAttr(item.href)}
+      onClick={() => setSidebarOpen(false)}
+    />
+  );
 
   const renderNavGroup = (group: NavGroup) => {
     const isOpen = openGroups.includes(group.label);
@@ -156,9 +106,9 @@ export const ResponsiveSidebar = ({
         <CollapsibleTrigger className="w-full">
           <div
             className={cn(
-              "flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer",
+              "flex items-center justify-between gap-3 px-3.5 py-3 rounded-lg text-sm font-medium transition-colors cursor-pointer",
               hasActiveItem
-                ? "bg-primary/10 text-primary"
+                ? "text-foreground"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
@@ -174,7 +124,7 @@ export const ResponsiveSidebar = ({
           </div>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="ml-4 mt-1 space-y-1 border-l-2 border-border pl-4">
+          <div className="ml-4 mt-1 space-y-1 border-l border-border pl-3">
             {group.items.map(item => renderNavItem(item))}
           </div>
         </CollapsibleContent>
@@ -209,7 +159,7 @@ export const ResponsiveSidebar = ({
       <aside
         data-tour="sidebar"
         className={cn(
-          "fixed top-0 left-0 h-full bg-card/80 backdrop-blur-xl border-r border-border/50 z-40 transition-[transform,width] duration-300 ease-out",
+          "sidebar-surface fixed top-0 left-0 h-full z-40 transition-[transform,width] duration-300 ease-out",
           sidebarWidthClass(collapsed),
           "lg:translate-x-0 overflow-hidden",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
@@ -239,13 +189,13 @@ export const ResponsiveSidebar = ({
           )}
 
           {/* Navigation */}
-          <nav className={cn("flex-1 space-y-1 overflow-y-auto no-scrollbar mt-16 lg:mt-0", rail ? "p-2" : "p-3")}>
+          <nav aria-label={t("nav.mainMenu")} className={cn("flex-1 space-y-1 overflow-y-auto no-scrollbar mt-16 lg:mt-0", rail ? "p-2" : "p-3")}>
             {rail ? (
               <div className="flex flex-col gap-1">
-                {navItems?.map(renderRailItem)}
+                {navItems?.map(renderNavItem)}
                 {navGroups?.map(group => (
                   <div key={group.label} className="flex flex-col gap-1 mt-1 pt-1 border-t border-border">
-                    {group.items.map(renderRailItem)}
+                    {group.items.map(renderNavItem)}
                   </div>
                 ))}
               </div>
@@ -267,8 +217,8 @@ export const ResponsiveSidebar = ({
 
           {/* User Section */}
           {rail ? (
-            <div className="p-2 border-t border-border bg-muted/30 flex flex-col items-center gap-1">
-              <div className="w-10 h-10 rounded-xl bg-gradient-primary flex items-center justify-center text-white font-semibold shadow-colored">
+            <div className="p-2 border-t border-border flex flex-col items-center gap-1">
+              <div className="sidebar-avatar">
                 {profile?.first_name?.[0]}{profile?.last_name?.[0]}
               </div>
               <NotificationBell />
@@ -277,9 +227,9 @@ export const ResponsiveSidebar = ({
               </Button>
             </div>
           ) : (
-          <div className="p-3 border-t border-border bg-muted/30">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-11 h-11 rounded-xl bg-gradient-primary flex items-center justify-center text-white font-semibold shadow-colored">
+          <div className="p-3 border-t border-border">
+            <div className="flex items-center gap-3 mb-2 p-1.5">
+              <div className="sidebar-avatar">
                 {profile?.first_name?.[0]}{profile?.last_name?.[0]}
               </div>
               <div className="flex-1 min-w-0">
@@ -288,15 +238,15 @@ export const ResponsiveSidebar = ({
                 </p>
                 <p className="text-xs text-muted-foreground truncate">{profile?.email}</p>
               </div>
-              <div className="hidden lg:flex items-center gap-1">
-                <ThemeSwitcher />
-                <LanguageSwitcher />
-                <NotificationBell />
-              </div>
+            </div>
+            <div className="mb-2 hidden items-center gap-1 lg:flex">
+              <ThemeSwitcher />
+              <LanguageSwitcher />
+              <NotificationBell />
             </div>
             <Button
-              variant="outline"
-              className="w-full justify-start gap-2 rounded-xl h-11"
+              variant="ghost"
+              className="h-11 w-full justify-start gap-2 text-muted-foreground"
               onClick={() => signOut()}
             >
               <LogOut className="w-4 h-4" />

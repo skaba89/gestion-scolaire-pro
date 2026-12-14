@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
 import { DollarSign } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 interface RevenueData {
     month: string;
@@ -43,8 +44,8 @@ export const AnalyticsFinancesTab = ({
                                 <AreaChart data={revenueData}>
                                     <defs>
                                         <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="hsl(217, 91%, 50%)" stopOpacity={0.3} />
-                                            <stop offset="95%" stopColor="hsl(217, 91%, 50%)" stopOpacity={0} />
+                                            <stop offset="5%" stopColor={CHART_COLORS[0]} stopOpacity={0.3} />
+                                            <stop offset="95%" stopColor={CHART_COLORS[0]} stopOpacity={0} />
                                         </linearGradient>
                                     </defs>
                                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
@@ -61,7 +62,7 @@ export const AnalyticsFinancesTab = ({
                                     <Area
                                         type="monotone"
                                         dataKey="montant"
-                                        stroke="hsl(217, 91%, 50%)"
+                                        stroke={CHART_COLORS[0]}
                                         fill="url(#revenueGradient)"
                                         strokeWidth={3}
                                     />

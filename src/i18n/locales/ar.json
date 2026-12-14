@@ -125,6 +125,10 @@
     "later": "لاحقًا"
   },
   "nav": {
+    "teaching": "التدريس",
+    "dataTracking": "البيانات والمتابعة",
+    "mainMenu": "القائمة الرئيسية",
+    "sectionPages": "الصفحات: {{section}}",
     "evaluationPeriods": "فترات التقييم",
     "dashboard": "لوحة التحكم",
     "students": "الطلاب",
@@ -5676,6 +5680,70 @@
       "navHome": "الرئيسية",
       "statLevels": "مستويات",
       "statStudents": "تلاميذ"
+    }
+  },
+  "home": {
+    "hello": "مرحباً، {{name}}",
+    "class": "القسم",
+    "attendance": "الحضور",
+    "average": "المعدل",
+    "absences": "الغيابات",
+    "admin": {
+      "dateAndYear": "{{date}}، السنة {{year}}",
+      "addStudent": "إضافة: {{label}}",
+      "todo": "للمعالجة اليوم",
+      "nothingToDo": "لا يوجد ما يستدعي المعالجة حالياً.",
+      "admissions": "ملفات قبول للمراجعة",
+      "admissionsDetail": "مستلمة أو قيد المراجعة",
+      "review": "مراجعة",
+      "rollCall": "أقسام بدون مناداة اليوم",
+      "andOthers": "{{names}} (أخرى: {{count}})",
+      "seeAttendance": "عرض الحضور",
+      "overdue": "فواتير متأخرة منذ أكثر من {{days}} يوماً",
+      "overdueDetail": "{{amount}} للمتابعة",
+      "remind": "تحضير التذكيرات",
+      "year": "السنة {{year}}",
+      "attendanceToday": "الحضور اليوم",
+      "noRollCallYet": "لم تُسجَّل أي مناداة اليوم",
+      "missingRollCalls": "أقسام بدون مناداة: {{count}}",
+      "collected": "المحصَّل",
+      "shareOfInvoiced": "{{share}} من المبلغ المفوتر",
+      "ofWhichOverdue": "منها {{amount}} متأخرة منذ أكثر من {{days}} يوماً",
+      "monthly": "التحصيلات حسب الشهر",
+      "openFinances": "فتح المالية",
+      "collectedAmount": "{{amount}} محصَّلة",
+      "invoicedAmount": "من أصل {{amount}} مفوترة",
+      "watch": "أقسام تحتاج المتابعة",
+      "allClasses": "جميع الأقسام",
+      "nothingToWatch": "لا يوجد قسم يحتاج اهتماماً خاصاً.",
+      "headcount": "العدد",
+      "watchRule": "حضور أقل من 85٪ خلال 30 يوماً، أو معدل أقل من 10 من 20.",
+      "noInvoice": "لا توجد فواتير حالياً."
+    },
+    "teacher": {
+      "dateAndLessons": "{{date}}، دروس اليوم: {{count}}",
+      "enterGrades": "إدخال العلامات",
+      "lessons": "دروسكم اليوم",
+      "classAndRoom": "{{name}}، القاعة {{room}}",
+      "upcoming": "قادم",
+      "rollCallDone": "تمت المناداة",
+      "takeRollCall": "إجراء المناداة",
+      "toGrade": "أوراق للتصحيح",
+      "nothingToGrade": "تم تصحيح جميع تقييماتكم.",
+      "assessment": "التقييم",
+      "graded": "المصححة",
+      "follow": "{{label}} للمتابعة",
+      "nobodyToFollow": "لا أحد يستدعي المتابعة في أقسامكم.",
+      "followRule": "3 غيابات أو أكثر خلال 30 يوماً، أو معدل أقل من 10 من 20 في موادكم."
+    },
+    "parent": {
+      "attendanceAndAbsences": "الحضور، الغيابات: {{count}}",
+      "toPay": "للدفع",
+      "toPayBefore": "للدفع قبل {{date}}",
+      "lateSince": "متأخر منذ {{date}}",
+      "invoices": "الفواتير: {{count}}",
+      "pay": "دفع",
+      "seeAll": "عرض الكل"
     }
   }
 }

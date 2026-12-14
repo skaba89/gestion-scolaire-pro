@@ -14,15 +14,9 @@ import {
 } from "recharts";
 import { PieChart as PieIcon } from "lucide-react";
 import { useCurrency } from "@/hooks/useCurrency";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
-const COLORS = [
-    "hsl(var(--primary))",
-    "hsl(var(--secondary))",
-    "hsl(var(--accent))",
-    "hsl(var(--info))",
-    "hsl(var(--warning))",
-    "hsl(var(--success))",
-];
+const COLORS = CHART_COLORS;
 
 export const RevenueByCategoryChart = () => {
     const { tenant } = useTenant();

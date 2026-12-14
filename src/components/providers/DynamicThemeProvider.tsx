@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { readableForeground } from "@/lib/contrast";
+import { chosenColor } from "@/lib/palette";
 
 /**
  * Helper to convert hex to HSL values (space separated) for Tailwind/Shadcn
@@ -55,18 +56,23 @@ export function DynamicThemeProvider({ children }: { children: React.ReactNode }
             { key: "menu_active_color", variable: "--menu-active" },
             { key: "menu_bg_color", variable: "--menu-bg" },
             { key: "tab_active_color", variable: "--tab-active" },
-        ];
+        ] as const;
 
         colorMappings.forEach(({ key, variable }) => {
-            const hexValue = settings[key];
-            if (hexValue) {
+            const hexValue = chosenColor(key, settings[key]);
+            if (!hexValue) {
+                // Pas de couleur propre à l'école : palette d'index.css (clair et sombre).
+                root.style.removeProperty(variable);
+                root.style.removeProperty(`${variable}-foreground`);
+                if (variable === "--primary") root.style.removeProperty("--ring");
+            } else {
                 const hslValues = hexToHSLValues(hexValue);
                 if (hslValues) {
                     root.style.setProperty(variable, hslValues);
                     // Le texte posé sur la couleur de l'école doit rester lisible (ex. : texte
                     // noir sur une couleur secondaire ardoise).
                     const foreground = readableForeground(hslValues);
-                    if (foreground && ["--primary", "--secondary", "--accent"].includes(variable)) {
+                    if (foreground && (["--primary", "--secondary", "--accent"] as string[]).includes(variable)) {
                         root.style.setProperty(`${variable}-foreground`, foreground);
                     }
                     // Also set the ring color to primary for better UI focus states

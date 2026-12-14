@@ -1,178 +1,138 @@
+import { CalendarDays, CheckCircle2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
-import { useTenant } from "@/contexts/TenantContext";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  BarChart3,
-  ClipboardCheck,
-  Calendar,
-  BookOpen,
-  School,
-  FileText,
-} from "lucide-react";
-import { Link } from "react-router-dom";
-import { TeacherDashboardCharts } from "@/components/dashboard/TeacherDashboardCharts";
+import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
 import { RecentAnnouncements } from "@/components/announcements/RecentAnnouncements";
-import { useTenantUrl } from "@/hooks/useTenantUrl";
-import { useTeacherData } from "@/features/staff/hooks/useStaff";
-import { useGrades } from "@/features/grades/hooks/useGrades";
-import { StaggerContainer, StaggerItem } from "@/components/ui/stagger-container";
+import { HomeEmpty, HomeHeader, HomeSection, HomeTable } from "@/components/dashboard/home/HomeBlocks";
+import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
-import { useQuery } from "@tanstack/react-query";
-import { dashboardQueries } from "@/queries/dashboard";
-
-// Modular Components
-import { TeacherDashboardHeader } from "@/components/teacher/TeacherDashboardHeader";
-import { TeacherQuickActions } from "@/components/teacher/TeacherQuickActions";
-import { TeacherTodaySchedule } from "@/components/teacher/TeacherTodaySchedule";
+import { useTeacherData, type TeacherLesson } from "@/features/staff/hooks/useStaff";
+import { useStudentLabel } from "@/hooks/useStudentLabel";
+import { useTenantUrl } from "@/hooks/useTenantUrl";
+import { intlLocale } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 
 const TeacherDashboard = () => {
   const { t } = useTranslation();
-  const { user, profile } = useAuth();
-  const { tenant } = useTenant();
+  const { profile } = useAuth();
   const { getTenantUrl } = useTenantUrl();
+  const { StudentLabel, StudentsLabel } = useStudentLabel();
+  const { lessonsToday, assessmentsToGrade, studentsToFollow, isLoading, isError, refetch } = useTeacherData();
 
-  const {
-    assignedClassrooms,
-    assignedSubjects,
-    schedule,
-    isLoading: dataLoading
-  } = useTeacherData();
+  if (isLoading) return <TableSkeleton columns={3} rows={8} />;
 
-  const {
-    assessments,
-    isLoading: gradesLoading
-  } = useGrades();
+  const today = new Intl.DateTimeFormat(intlLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const decimal = (value: number | null) =>
+    value == null ? "—" : new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(value);
 
-  // Get today's schedule
-  const today = new Date().getDay(); // 0=Sunday, 1=Monday, etc.
-  const todaySchedule = schedule?.filter(slot => slot.day_of_week === today) || [];
-
-  // Get recent assessments (limit 5)
-  const recentAssessments = (assessments || []).slice(0, 5);
-
-  // Get pending homework submissions to grade
-  const { data: stats, isLoading: statsLoading } = useQuery({
-    ...dashboardQueries.teacherStats(user?.id || "", tenant?.id || ""),
-    enabled: !!user?.id && !!tenant?.id,
-  });
-
-  const isLoading = dataLoading || gradesLoading || statsLoading;
-
-  const quickActions = [
-    { href: getTenantUrl("/teacher/classes"), label: t("teacherDashboard.myClasses"), icon: School, count: (assignedClassrooms || []).length },
-    { href: getTenantUrl("/teacher/grades"), label: t("teacherDashboard.grades"), icon: BarChart3, count: (assessments || []).length },
-    { href: getTenantUrl("/teacher/homework"), label: t("teacherDashboard.homeworkToGrade"), icon: FileText, count: stats?.pendingHomework || 0 },
-    { href: getTenantUrl("/teacher/attendance"), label: t("teacherDashboard.attendance"), icon: ClipboardCheck },
-  ];
-
-  if (isLoading) {
+  const lessonAction = (lesson: TeacherLesson) => {
+    if (lesson.roll_call === "upcoming") {
+      return <span className="text-sm text-muted-foreground">{t("home.teacher.upcoming")}</span>;
+    }
+    if (lesson.roll_call === "done") {
+      return (
+        <span className="inline-flex items-center gap-2 text-sm font-medium text-success">
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+          {t("home.teacher.rollCallDone")}
+        </span>
+      );
+    }
     return (
-      <div className="space-y-6">
-        <div className="h-32 w-full animate-pulse bg-primary/10 rounded-2xl" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map(i => (
-            <Card key={i} className="animate-pulse h-24 bg-muted" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <TableSkeleton columns={2} rows={5} />
-          <TableSkeleton columns={2} rows={5} />
-        </div>
-      </div>
+      <Button asChild>
+        <Link to={getTenantUrl(`/teacher/attendance?class=${lesson.class_id}`)}>{t("home.teacher.takeRollCall")}</Link>
+      </Button>
     );
-  }
+  };
 
   return (
-    <div className="space-y-6">
-      <TeacherDashboardHeader teacherName={profile?.first_name || "Professeur"} />
+    <div className="space-y-8">
+      <HomeHeader
+        title={t("home.hello", { name: profile?.first_name || t("teacherPortal.header.teacher") })}
+        subtitle={isError ? today : t("home.teacher.dateAndLessons", { date: today, count: lessonsToday.length })}
+      >
+        <Button asChild variant="outline">
+          <Link to={getTenantUrl("/teacher/grades")}>{t("home.teacher.enterGrades")}</Link>
+        </Button>
+      </HomeHeader>
 
-      <TeacherQuickActions actions={quickActions} />
+      {isError ? (
+        <AnalyticsUnavailable onRetry={() => refetch()} />
+      ) : (
+        <>
+          <HomeSection title={t("home.teacher.lessons")}>
+            {lessonsToday.length === 0 ? (
+              <HomeEmpty icon={CalendarDays}>{t("teacherPortal.today.none")}</HomeEmpty>
+            ) : (
+              <ul className="space-y-2.5">
+                {lessonsToday.map((lesson) => (
+                  <li
+                    key={lesson.id}
+                    className={cn(
+                      "flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl p-5",
+                      lesson.roll_call === "to_call" ? "bg-accent/10" : "bg-muted",
+                    )}
+                  >
+                    <p className="w-16 shrink-0 tabular-nums">
+                      <span className="block font-display text-xl font-bold">{lesson.start_time}</span>
+                      <span className="text-sm text-muted-foreground">{lesson.end_time}</span>
+                    </p>
+                    <div className="min-w-0 flex-1 basis-40">
+                      <p className="font-semibold">{lesson.subject || t("teacherPortal.today.untitled")}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {lesson.room ? t("home.teacher.classAndRoom", { name: lesson.class_name, room: lesson.room }) : lesson.class_name}
+                      </p>
+                    </div>
+                    {lessonAction(lesson)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </HomeSection>
 
-      {/* My Assignments Summary */}
-      {(assignedClassrooms || []).length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <BookOpen className="w-5 h-5" />
-              {t("teacherDashboard.myAssignments")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <StaggerContainer className="flex flex-wrap gap-2">
-              {(assignedClassrooms || []).map((cls, idx) => (
-                <StaggerItem key={cls.id} index={idx}>
-                  <Badge variant="outline" className="gap-1">
-                    <School className="w-3 h-3" />
-                    {cls.name}
-                  </Badge>
-                </StaggerItem>
-              ))}
-              {(assignedSubjects || []).map((sub, idx) => (
-                <StaggerItem key={sub.id} index={idx + (assignedClassrooms || []).length}>
-                  <Badge variant="secondary" className="gap-1">
-                    <BookOpen className="w-3 h-3" />
-                    {sub.name}
-                  </Badge>
-                </StaggerItem>
-              ))}
-            </StaggerContainer>
-          </CardContent>
-        </Card>
+          <div className="grid gap-10 lg:grid-cols-2">
+            <HomeSection title={t("home.teacher.toGrade")} link={{ href: getTenantUrl("/teacher/grades"), label: t("teacherDashboard.grades") }}>
+              {assessmentsToGrade.length === 0 ? (
+                <HomeEmpty icon={CheckCircle2}>{t("home.teacher.nothingToGrade")}</HomeEmpty>
+              ) : (
+                <HomeTable
+                  label={t("home.teacher.toGrade")}
+                  rows={assessmentsToGrade}
+                  columns={[
+                    { header: t("home.teacher.assessment"), cell: (row) => row.name },
+                    { header: t("home.class"), cell: (row) => row.class_name },
+                    { header: t("home.teacher.graded"), cell: (row) => `${row.graded} / ${row.expected}` },
+                  ]}
+                />
+              )}
+            </HomeSection>
+
+            <HomeSection
+              title={t("home.teacher.follow", { label: StudentsLabel })}
+              link={{ href: getTenantUrl("/teacher/classes"), label: t("teacherDashboard.myClasses") }}
+            >
+              {studentsToFollow.length === 0 ? (
+                <HomeEmpty icon={CheckCircle2}>{t("home.teacher.nobodyToFollow")}</HomeEmpty>
+              ) : (
+                <>
+                  <HomeTable
+                    label={t("home.teacher.follow", { label: StudentsLabel })}
+                    rows={studentsToFollow}
+                    columns={[
+                      { header: StudentLabel, cell: (row) => `${row.first_name} ${row.last_name}` },
+                      { header: t("home.absences"), cell: (row) => row.absences },
+                      { header: t("home.average"), cell: (row) => decimal(row.average) },
+                    ]}
+                  />
+                  <p className="mt-3 text-xs text-muted-foreground">{t("home.teacher.followRule")}</p>
+                </>
+              )}
+            </HomeSection>
+          </div>
+        </>
       )}
 
-      {/* Announcements */}
       <RecentAnnouncements />
-
-      {/* Charts Section */}
-      <TeacherDashboardCharts />
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <TeacherTodaySchedule schedule={todaySchedule} />
-
-        {/* Recent Assessments */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="w-5 h-5" />
-              {t("teacherDashboard.recentAssessments")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {recentAssessments.length === 0 ? (
-              <div className="text-center py-8">
-                <BarChart3 className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
-                <p className="text-muted-foreground">{t("teacherDashboard.noAssessment")}</p>
-                <Link to={getTenantUrl("/teacher/grades")} className="text-primary hover:underline text-sm">
-                  {t("teacherDashboard.createAssessment")}
-                </Link>
-              </div>
-            ) : (
-              <StaggerContainer className="space-y-3">
-                {recentAssessments.map((assessment, idx) => (
-                  <StaggerItem key={assessment.id} index={idx}>
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-transparent hover:border-primary/20 transition-colors">
-                      <div>
-                        <p className="font-medium">{assessment.name}</p>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <span>{assessment.subjects?.name}</span>
-                          <span>•</span>
-                          <span>{assessment.class_id}</span>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-medium">/{assessment.max_score}</p>
-                        <p className="text-xs text-muted-foreground uppercase">{assessment.type}</p>
-                      </div>
-                    </div>
-                  </StaggerItem>
-                ))}
-              </StaggerContainer>
-            )}
-          </CardContent>
-        </Card>
-      </div>
     </div>
   );
 };

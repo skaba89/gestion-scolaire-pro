@@ -2,11 +2,8 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  GraduationCap, Building2, Plus, LogOut, UserCog, Settings,
-  Menu, X, Home, ChevronRight, LayoutDashboard, Shield, BarChart3, ReceiptText,
-  PanelLeftClose, PanelLeftOpen
-} from "lucide-react";
+import { GraduationCap, Building2, Plus, LogOut, UserCog, Menu, X, LayoutDashboard, Shield, BarChart3, ReceiptText, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { SidebarLink } from "@/components/layouts/SidebarLink";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { sidebarWidthClass, useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
@@ -47,7 +44,7 @@ export const SuperAdminLayout = () => {
       {/* Mobile Header */}
       <header className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-card/95 backdrop-blur-xl border-b border-border flex items-center justify-between px-3 z-50">
         <Link to="/super-admin" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
             <GraduationCap className="w-5 h-5 text-white" />
           </div>
           <span className="font-bold text-sm">Academy Guinéenne</span>
@@ -65,7 +62,7 @@ export const SuperAdminLayout = () => {
         {/* Sidebar */}
         {/* Desktop: sticky full-height sidebar with its own scroll. */}
         <aside className={cn(
-          "fixed inset-y-0 left-0 z-50 bg-card border-r border-border transform transition-[transform,width] duration-200",
+          "sidebar-surface fixed inset-y-0 left-0 z-50 transform transition-[transform,width] duration-200",
           "lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0",
           sidebarWidthClass(collapsed),
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
@@ -73,8 +70,8 @@ export const SuperAdminLayout = () => {
           <div className="flex flex-col h-full">
             {/* Logo + collapse toggle (desktop) */}
             <div className={cn("border-b border-border hidden lg:flex items-center gap-3", rail ? "flex-col p-2 gap-2" : "p-4")}>
-              <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg">
-                <GraduationCap className="w-6 h-6 text-white" />
+              <div className="w-10 h-10 shrink-0 rounded-xl bg-primary flex items-center justify-center">
+                <GraduationCap className="w-6 h-6 text-primary-foreground" />
               </div>
               {!rail && (
                 <div className="flex-1 min-w-0">
@@ -108,35 +105,24 @@ export const SuperAdminLayout = () => {
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 p-2 space-y-0.5 mt-2 overflow-y-auto no-scrollbar">
+            <nav aria-label={t("nav.mainMenu")} className="flex-1 p-2 space-y-0.5 mt-2 overflow-y-auto no-scrollbar">
               {navItems.map((item) => (
-                <Link
+                <SidebarLink
                   key={item.href}
                   to={item.href}
+                  label={t(item.labelKey)}
+                  icon={item.icon}
+                  active={isActive(item.href, item.end)}
+                  rail={rail}
                   onClick={() => setSidebarOpen(false)}
-                  title={rail ? t(item.labelKey) : undefined}
-                  aria-label={rail ? t(item.labelKey) : undefined}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg text-sm font-medium transition-all duration-200",
-                    rail ? "justify-center w-10 h-10 mx-auto" : "px-3 py-2.5",
-                    isActive(item.href, item.end)
-                      ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <item.icon className={rail ? "w-5 h-5" : "w-4 h-4"} />
-                  {!rail && <span>{t(item.labelKey)}</span>}
-                  {!rail && isActive(item.href, item.end) && (
-                    <ChevronRight className="w-4 h-4 ml-auto" />
-                  )}
-                </Link>
+                />
               ))}
             </nav>
 
             {/* User Section */}
             {rail ? (
-              <div className="p-2 border-t border-border bg-muted/30 flex flex-col items-center gap-1">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-semibold shadow-md">
+              <div className="p-2 border-t border-border flex flex-col items-center gap-1">
+                <div className="sidebar-avatar">
                   {profile?.first_name?.[0]}{profile?.last_name?.[0]}
                 </div>
                 <Button variant="ghost" size="icon" onClick={signOut} title={t("auth.logout")} aria-label={t("auth.logout")}>
@@ -144,9 +130,9 @@ export const SuperAdminLayout = () => {
                 </Button>
               </div>
             ) : (
-            <div className="p-3 border-t border-border bg-muted/30">
+            <div className="p-3 border-t border-border">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-semibold shadow-md">
+                <div className="sidebar-avatar">
                   {profile?.first_name?.[0]}{profile?.last_name?.[0]}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -157,8 +143,8 @@ export const SuperAdminLayout = () => {
                 </div>
               </div>
               <Button
-                variant="outline"
-                className="w-full justify-start gap-2 rounded-xl h-11"
+                variant="ghost"
+                className="h-11 w-full justify-start gap-2 text-muted-foreground"
                 onClick={signOut}
               >
                 <LogOut className="w-4 h-4" />

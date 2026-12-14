@@ -1,3 +1,5 @@
+import { CHART_COLORS, CHART_STATUS } from "@/lib/chart-colors";
+
 export interface ExamStatusCount {
   name: string;
   value: number;
@@ -57,8 +59,8 @@ export function buildDepartmentExamStatusCounts(
     }
   }
   return [
-    { name: 'Programmés', value: counts.scheduled, color: '#3b82f6' },
-    { name: 'Terminés', value: counts.completed, color: '#10b981' },
-    { name: 'Annulés', value: counts.cancelled, color: '#ef4444' },
+    { name: 'Programmés', value: counts.scheduled, color: CHART_COLORS[0] },
+    { name: 'Terminés', value: counts.completed, color: CHART_STATUS.good },
+    { name: 'Annulés', value: counts.cancelled, color: CHART_STATUS.bad },
   ];
 }

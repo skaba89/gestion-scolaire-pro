@@ -40,7 +40,7 @@ export const ExecutiveDashboardHeader = ({
                     onClick={onGenerateForecast}
                     disabled={isGenerating}
                     variant="default"
-                    className="gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-md transition-all active:scale-95"
+                    className="gap-2 active:scale-95"
                 >
                     <Sparkles className={isGenerating ? "w-4 h-4 animate-spin" : "w-4 h-4"} />
                     {isGenerating ? "Analyse en cours..." : "Générer Prévisions IA"}

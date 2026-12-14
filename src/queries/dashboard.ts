@@ -1,30 +1,41 @@
 import { apiClient } from "@/api/client";
 
+/** Réponse de `GET /analytics/home/`. `null` = non mesuré : jamais affiché comme 0. */
+export interface AdminHome {
+    finance: {
+        invoiced: number;
+        collected: number;
+        outstanding: number;
+        overdueCount: number;
+        overdueAmount: number;
+        overdueDays: number;
+        collectedByMonth: { month: string; amount: number }[];
+    };
+    attendanceToday: number | null;
+    /** `null` : aucun emploi du temps saisi, l'absence d'appel ne peut pas être détectée. */
+    classesWithoutRollCall: { id: string; name: string }[] | null;
+    classesToWatch: { id: string; name: string; students: number; attendanceRate: number | null; average: number | null }[];
+}
+
 export const dashboardQueries = {
     stats: (tenantId: string) => ({
         queryKey: ['dashboard', 'stats', tenantId] as const,
         queryFn: async () => {
-            if (!tenantId) return {
-                totalStudents: 0,
-                pendingAdmissions: 0,
-                pendingInvoices: 0,
-                currentAcademicYear: null
-            };
-
             // ANALYTICS-ZERO-01 : un indicateur indisponible (503) n'est plus remplacé par des zéros,
             // indiscernables d'un établissement vide : l'erreur remonte et l'écran l'affiche.
-            const [academic, financial, admissions] = await Promise.all([
+            const [academic, home, admissions] = await Promise.all([
                 apiClient.get("/analytics/academic-kpis/"),
-                apiClient.get("/analytics/financial-kpis/"),
-                // Refusé à certains rôles (comptable) : inconnu, donc « — » à l'écran, jamais 0.
+                apiClient.get<AdminHome>("/analytics/home/"),
+                // Refusé à certains rôles (comptable) : inconnu, donc masqué à l'écran, jamais 0.
                 apiClient.get("/admissions/stats/").catch(() => null),
             ]);
 
             return {
-                totalStudents: academic.data.totalStudents || 0,
-                pendingAdmissions: admissions ? (admissions.data.SUBMITTED || 0) + (admissions.data.UNDER_REVIEW || 0) : null,
-                pendingInvoices: financial.data.pendingRevenue || 0,
-                currentAcademicYear: null, // fetched separately via academicYears query
+                ...home.data,
+                totalStudents: (academic.data.totalStudents || 0) as number,
+                pendingAdmissions: admissions
+                    ? ((admissions.data.SUBMITTED || 0) + (admissions.data.UNDER_REVIEW || 0)) as number
+                    : null,
             };
         },
         staleTime: 5 * 60 * 1000, // 5 minutes

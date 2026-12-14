@@ -136,6 +136,10 @@
     "later": "Later"
   },
   "nav": {
+    "teaching": "Teaching",
+    "dataTracking": "Data and monitoring",
+    "mainMenu": "Main menu",
+    "sectionPages": "Pages: {{section}}",
     "evaluationPeriods": "Grading periods",
     "overview": "Overview",
     "dashboard": "Dashboard",
@@ -5622,6 +5626,70 @@
       "navHome": "Home",
       "statLevels": "levels",
       "statStudents": "students"
+    }
+  },
+  "home": {
+    "hello": "Hello, {{name}}",
+    "class": "Class",
+    "attendance": "Attendance",
+    "average": "Average",
+    "absences": "Absences",
+    "admin": {
+      "dateAndYear": "{{date}}, year {{year}}",
+      "addStudent": "Add: {{label}}",
+      "todo": "To do today",
+      "nothingToDo": "Nothing to do for now.",
+      "admissions": "Admission applications to review",
+      "admissionsDetail": "Received or under review",
+      "review": "Review",
+      "rollCall": "Classes without roll call today",
+      "andOthers": "{{names}} (others: {{count}})",
+      "seeAttendance": "View attendance",
+      "overdue": "Invoices more than {{days}} days overdue",
+      "overdueDetail": "{{amount}} to follow up",
+      "remind": "Prepare reminders",
+      "year": "Year {{year}}",
+      "attendanceToday": "Attendance today",
+      "noRollCallYet": "No roll call recorded today",
+      "missingRollCalls": "Classes without roll call: {{count}}",
+      "collected": "Collected",
+      "shareOfInvoiced": "{{share}} of the invoiced amount",
+      "ofWhichOverdue": "including {{amount}} more than {{days}} days overdue",
+      "monthly": "Collections by month",
+      "openFinances": "Open finances",
+      "collectedAmount": "{{amount}} collected",
+      "invoicedAmount": "of {{amount}} invoiced",
+      "watch": "Classes to watch",
+      "allClasses": "All classes",
+      "nothingToWatch": "No class needs particular attention.",
+      "headcount": "Headcount",
+      "watchRule": "Attendance below 85% over 30 days, or average below 10 out of 20.",
+      "noInvoice": "No invoice yet."
+    },
+    "teacher": {
+      "dateAndLessons": "{{date}}, lessons today: {{count}}",
+      "enterGrades": "Enter grades",
+      "lessons": "Today's lessons",
+      "classAndRoom": "{{name}}, room {{room}}",
+      "upcoming": "Upcoming",
+      "rollCallDone": "Roll call done",
+      "takeRollCall": "Take roll call",
+      "toGrade": "To grade",
+      "nothingToGrade": "All your assessments are graded.",
+      "assessment": "Assessment",
+      "graded": "Graded",
+      "follow": "{{label}} to follow up",
+      "nobodyToFollow": "Nobody to flag in your classes.",
+      "followRule": "3 or more absences over 30 days, or average below 10 out of 20 in your subjects."
+    },
+    "parent": {
+      "attendanceAndAbsences": "Attendance, absences: {{count}}",
+      "toPay": "To pay",
+      "toPayBefore": "To pay by {{date}}",
+      "lateSince": "Overdue since {{date}}",
+      "invoices": "Invoices: {{count}}",
+      "pay": "Pay",
+      "seeAll": "See all"
     }
   }
 }

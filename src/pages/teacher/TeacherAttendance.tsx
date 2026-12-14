@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -42,7 +43,9 @@ const TeacherAttendance = () => {
   const { logCreate, logUpdate } = useAuditLog();
   const { assignedClassrooms, hasAssignments, isLoading: dataLoading } = useTeacherData();
   const { studentLabel, StudentLabel, studentsLabel } = useStudentLabel();
-  const [selectedClassroom, setSelectedClassroom] = useState<string>("");
+  // « Faire l'appel » depuis l'accueil ouvre directement la classe du cours.
+  const [searchParams] = useSearchParams();
+  const [selectedClassroom, setSelectedClassroom] = useState<string>(searchParams.get("class") ?? "");
   const [selectedDate, setSelectedDate] = useState(format(new Date(), "yyyy-MM-dd"));
 
   // ── Offline support ──────────────────────────────────────────────────────────

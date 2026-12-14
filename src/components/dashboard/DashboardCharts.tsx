@@ -23,8 +23,9 @@ import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { dashboardQueries } from "@/queries/dashboard";
 import { useTranslation } from "react-i18next";
 import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
-export const COLORS = ['hsl(217, 91%, 40%)', 'hsl(199, 89%, 48%)', 'hsl(142, 76%, 36%)', 'hsl(38, 92%, 50%)', 'hsl(16, 85%, 57%)', 'hsl(168, 76%, 42%)'];
+export const COLORS = CHART_COLORS;
 
 export const DashboardCharts = () => {
   const { t } = useTranslation();
@@ -132,7 +133,7 @@ export const DashboardCharts = () => {
                   />
                   <Bar
                     dataKey="count"
-                    fill="hsl(217, 91%, 40%)"
+                    fill={CHART_COLORS[0]}
                     radius={[4, 4, 0, 0]}
                     name={StudentsLabel}
                   />
@@ -210,7 +211,7 @@ export const DashboardCharts = () => {
                 />
                 <Bar
                   dataKey="moyenne"
-                  fill="hsl(142, 76%, 36%)"
+                  fill={CHART_COLORS[0]}
                   radius={[0, 4, 4, 0]}
                 />
               </BarChart>

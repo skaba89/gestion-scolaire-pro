@@ -136,6 +136,10 @@
         "later": "Plus tard"
     },
     "nav": {
+        "teaching": "Enseignement",
+        "dataTracking": "Données et suivi",
+        "mainMenu": "Menu principal",
+        "sectionPages": "Pages : {{section}}",
         "evaluationPeriods": "Périodes d'évaluation",
         "collapseSidebar": "Réduire le menu",
         "expandSidebar": "Agrandir le menu",
@@ -5622,6 +5626,70 @@
             "navHome": "Accueil",
             "statLevels": "niveaux",
             "statStudents": "élèves"
+        }
+    },
+    "home": {
+        "hello": "Bonjour, {{name}}",
+        "class": "Classe",
+        "attendance": "Présence",
+        "average": "Moyenne",
+        "absences": "Absences",
+        "admin": {
+            "dateAndYear": "{{date}}, année {{year}}",
+            "addStudent": "Ajouter un {{label}}",
+            "todo": "À traiter aujourd'hui",
+            "nothingToDo": "Rien à traiter pour le moment.",
+            "admissions": "Dossiers d'admission à examiner",
+            "admissionsDetail": "Reçus ou en cours d'examen",
+            "review": "Examiner",
+            "rollCall": "Classes sans appel aujourd'hui",
+            "andOthers": "{{names}} (autres : {{count}})",
+            "seeAttendance": "Voir les présences",
+            "overdue": "Factures échues depuis plus de {{days}} jours",
+            "overdueDetail": "{{amount}} à relancer",
+            "remind": "Préparer les relances",
+            "year": "Année {{year}}",
+            "attendanceToday": "Présence aujourd'hui",
+            "noRollCallYet": "Aucun appel enregistré aujourd'hui",
+            "missingRollCalls": "Classes sans appel : {{count}}",
+            "collected": "Encaissé",
+            "shareOfInvoiced": "{{share}} du montant facturé",
+            "ofWhichOverdue": "dont {{amount}} échus depuis plus de {{days}} jours",
+            "monthly": "Encaissements par mois",
+            "openFinances": "Ouvrir les finances",
+            "collectedAmount": "{{amount}} encaissés",
+            "invoicedAmount": "sur {{amount}} facturés",
+            "watch": "Classes à surveiller",
+            "allClasses": "Toutes les classes",
+            "nothingToWatch": "Aucune classe ne demande une attention particulière.",
+            "headcount": "Effectif",
+            "watchRule": "Présence sous 85 % sur 30 jours, ou moyenne sous 10 sur 20.",
+            "noInvoice": "Aucune facture pour le moment."
+        },
+        "teacher": {
+            "dateAndLessons": "{{date}}, cours aujourd'hui : {{count}}",
+            "enterGrades": "Saisir des notes",
+            "lessons": "Vos cours du jour",
+            "classAndRoom": "{{name}}, salle {{room}}",
+            "upcoming": "À venir",
+            "rollCallDone": "Appel fait",
+            "takeRollCall": "Faire l'appel",
+            "toGrade": "Copies à noter",
+            "nothingToGrade": "Toutes vos évaluations sont notées.",
+            "assessment": "Évaluation",
+            "graded": "Notées",
+            "follow": "{{label}} à suivre",
+            "nobodyToFollow": "Personne à signaler dans vos classes.",
+            "followRule": "3 absences ou plus sur 30 jours, ou moyenne sous 10 sur 20 dans vos matières."
+        },
+        "parent": {
+            "attendanceAndAbsences": "Présence, absences : {{count}}",
+            "toPay": "À payer",
+            "toPayBefore": "À payer avant le {{date}}",
+            "lateSince": "En retard depuis le {{date}}",
+            "invoices": "Factures : {{count}}",
+            "pay": "Payer",
+            "seeAll": "Tout voir"
         }
     }
 }

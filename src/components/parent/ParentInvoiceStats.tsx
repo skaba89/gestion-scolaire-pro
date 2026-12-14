@@ -18,14 +18,14 @@ export const ParentInvoiceStats = ({
     const { t } = useTranslation();
     return (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="bg-gradient-to-br from-orange-500/10 to-orange-600/5 border-orange-500/20 shadow-sm border-2">
+            <Card className="border-primary/10 shadow-sm">
                 <CardContent className="p-4">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center">
-                            <Clock className="w-5 h-5 text-orange-600" />
+                        <div className="w-10 h-10 rounded-xl bg-warning/15 flex items-center justify-center">
+                            <Clock className="w-5 h-5 text-warning" />
                         </div>
                         <div>
-                            <p className="text-xl font-bold text-orange-600 font-display">
+                            <p className="text-xl font-bold text-warning font-display">
                                 {totalDue}
                             </p>
                             <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground/70">{t("parentPortal.invoiceStats.toPay")}</p>
@@ -33,14 +33,14 @@ export const ParentInvoiceStats = ({
                     </div>
                 </CardContent>
             </Card>
-            <Card className="bg-gradient-to-br from-green-500/10 to-green-600/5 border-green-500/20 shadow-sm border-2">
+            <Card className="border-primary/10 shadow-sm">
                 <CardContent className="p-4">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-green-500/20 flex items-center justify-center">
-                            <CheckCircle className="w-5 h-5 text-green-600" />
+                        <div className="w-10 h-10 rounded-xl bg-success/10 flex items-center justify-center">
+                            <CheckCircle className="w-5 h-5 text-success" />
                         </div>
                         <div>
-                            <p className="text-xl font-bold text-green-600 font-display">
+                            <p className="text-xl font-bold text-success font-display">
                                 {totalPaid}
                             </p>
                             <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground/70">{t("parentPortal.invoiceStats.paid")}</p>

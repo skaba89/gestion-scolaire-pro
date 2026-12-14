@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useStaff } from "@/features/staff/hooks/useStaff";
 import { useSubjects } from "@/queries/subjects";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 interface Teacher {
   id: string;
@@ -53,7 +54,7 @@ interface WorkHour {
   classroom?: Classroom;
 }
 
-const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#06b6d4", "#84cc16"];
+const COLORS = CHART_COLORS;
 
 export default function TeacherHoursPage() {
   const { t } = useTranslation();
@@ -386,7 +387,7 @@ export default function TeacherHoursPage() {
                       <XAxis type="number" unit="h" />
                       <YAxis dataKey="name" type="category" width={120} />
                       <Tooltip formatter={(value) => [`${value}h`, "Heures"]} />
-                      <Bar dataKey="hours" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="hours" fill={CHART_COLORS[0]} radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -409,7 +410,7 @@ export default function TeacherHoursPage() {
                         labelLine={false}
                         label={({ name, value }) => `${name}: ${value}h`}
                         outerRadius={100}
-                        fill="#8884d8"
+                        fill={CHART_COLORS[0]}
                         dataKey="value"
                       >
                         {subjectChartData.map((_, index) => (
