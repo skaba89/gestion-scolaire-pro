@@ -129,6 +129,15 @@ zcat /tmp/restore/schoolflow-AAAAMMJJ.sql.gz | sudo docker compose --env-file .e
   -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml exec -T postgres psql -U schoolflow -d schoolflow
 ```
 
+Puis les fichiers déposés, sauvegardés à part (`distant-crypt:documents`, une archive par jour, 35 jours). Prendre celle
+du même jour que la base. La commande contrôle toute l'archive avant d'écrire et refuse un stockage qui contient déjà des fichiers :
+
+```bash
+sudo rclone copy distant-crypt:documents/documents-AAAAMMJJ.tar /tmp/restore/
+sudo docker compose --env-file .env.docker -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml \
+  exec -T api python -m scripts.documents_archive restore < /tmp/restore/documents-AAAAMMJJ.tar
+```
+
 Taper ces valeurs dans un terminal SSH (`rclone config` interactif évite
 de les laisser dans l'historique du shell). Restaurer **avant** de créer de
 nouvelles données ; vérifier ensuite `/api/health/ready` (`schema: up_to_date`).
