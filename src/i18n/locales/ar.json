@@ -628,11 +628,30 @@
     "colUser": "المستخدم",
     "colEmail": "البريد الإلكتروني",
     "colAction": "الإجراء",
-    "colTable": "الجدول",
+    "colTable": "النوع",
     "colLevel": "المستوى",
     "colDetails": "التفاصيل",
     "csvDownloaded": "تم تنزيل CSV",
-    "generatedOn": "تم إنشاؤه في"
+    "generatedOn": "تم إنشاؤه في",
+    "actionLoginFailed": "فشل تسجيل الدخول",
+    "actionSessionEvicted": "أُغلقت الجلسة",
+    "actionPayment": "تسجيل دفعة",
+    "actionExport": "تصدير",
+    "actionImport": "استيراد",
+    "tableAuth": "عمليات الدخول",
+    "tableUsers": "المستخدمون",
+    "tableParents": "أولياء الأمور",
+    "tableSchedule": "الجدول الدراسي",
+    "tableAdmissions": "طلبات الالتحاق",
+    "tableTenant": "المؤسسة",
+    "tablePublicPages": "الصفحات العامة",
+    "unknownAuthor": "حساب محذوف أو خارج المؤسسة",
+    "entries_one": "عدد السجلات: {{count}}",
+    "entries_other": "عدد السجلات: {{count}}",
+    "entries_zero": "عدد السجلات: {{count}}",
+    "entries_two": "عدد السجلات: {{count}}",
+    "entries_few": "عدد السجلات: {{count}}",
+    "entries_many": "عدد السجلات: {{count}}"
   },
   "badges": {
     "noClass": "بدون فصل",
@@ -2989,7 +3008,8 @@
     "deleteConfirm": "هل أنت متأكد أنك تريد حذف هذا المستخدم؟",
     "configuration": "التكوين",
     "teacherEditInfo": "قابل للتعديل من ملف المعلم",
-    "badgeNew": "جديد"
+    "badgeNew": "جديد",
+    "byRole": "الحسابات حسب الدور"
   },
   "planRequired": {
     "aiAssistant": "المساعد الذكي مشمول في اشتراك مؤسستكم. لا يتوفر حتى يصبح الاشتراك نشطًا.",
