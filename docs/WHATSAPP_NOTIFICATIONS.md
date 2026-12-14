@@ -24,8 +24,9 @@ Testé.
 
 **Étape 4 (livrée)** : branchement métier.
 - Rappels de paiement (`POST /payments/send-reminders/`) : pipeline complet
-  tracé — job Arq dédié par facture, idempotent, avec fallback si Redis est
-  indisponible. Testé.
+  tracé — job Arq dédié par famille, idempotent pour un même message le même
+  jour, avec fallback si Redis est indisponible. Testé. Le modèle Meta ne décrit
+  qu'une facture : pour plusieurs, il reçoit le total et « N° et 2 autres ».
 - Absence/notes/bulletin (`POST /communication/send-notification-email/`) :
   migré vers le même pipeline Arq que les rappels de paiement (Phase 6,
   audit national). Trois jobs dédiés dans `app/workers/tasks.py` —

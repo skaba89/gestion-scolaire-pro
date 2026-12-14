@@ -329,7 +329,7 @@ def test_finance_overview_under_non_bypassrls_role_and_parent_scope(finance_scho
         conn.execute(text(f'CREATE ROLE "{role}" NOLOGIN NOSUPERUSER NOBYPASSRLS'))
         conn.execute(text(f'GRANT USAGE ON SCHEMA public TO "{role}"'))
         conn.execute(text(
-            f'GRANT SELECT ON invoices, payments, parent_students TO "{role}"'
+            f'GRANT SELECT ON invoices, payments, parent_students, payment_schedules TO "{role}"'
         ))
 
     try:
@@ -367,7 +367,7 @@ def test_finance_overview_under_non_bypassrls_role_and_parent_scope(finance_scho
                 assert db.execute(text("SELECT count(*) FROM payments")).scalar() == 0
     finally:
         with engine.begin() as conn:
-            conn.execute(text(f'REVOKE ALL ON invoices, payments, parent_students FROM "{role}"'))
+            conn.execute(text(f'REVOKE ALL ON invoices, payments, parent_students, payment_schedules FROM "{role}"'))
             conn.execute(text(f'REVOKE USAGE ON SCHEMA public FROM "{role}"'))
             conn.execute(text(f'DROP ROLE "{role}"'))
             conn.execute(text("DELETE FROM parent_students WHERE id = :id"),

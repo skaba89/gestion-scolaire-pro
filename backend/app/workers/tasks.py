@@ -180,7 +180,7 @@ async def deliver_payment_reminders(ctx: dict, *, tenant_id: str, deliveries: li
     fails, e.g. Redis unreachable — same national audit Phase 5 pattern
     as send_welcome_email above).
 
-    Up to 200 invoices x several external calls each previously ran on the
+    Several external calls per family previously ran on the
     API process itself, tying up a worker thread for minutes and getting
     silently dropped on a restart. `deliveries` is the same list of plain
     dicts send_payment_reminders() already built (JSON-serializable —
