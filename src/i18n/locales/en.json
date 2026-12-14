@@ -3783,7 +3783,8 @@
     "recent": {
       "title": "Latest grades",
       "seeAll": "See all",
-      "none": "No recent grades"
+      "none": "No recent grades",
+      "grade": "Grade"
     },
     "gradeTable": {
       "title": "Grade report",
@@ -5712,6 +5713,31 @@
       "invoices": "Invoices: {{count}}",
       "pay": "Pay",
       "seeAll": "See all"
+    },
+    "student": {
+      "absences": "Absences: {{count}}",
+      "room": "Room {{room}}"
+    },
+    "department": {
+      "rate": "Attendance over 30 days",
+      "noRollCall": "No roll call recorded",
+      "examsToCome": "Upcoming exams",
+      "examsDetail": "Scheduled in your department",
+      "seeExams": "View exams",
+      "nothing": "Nothing in particular for now.",
+      "noStudents": "Nobody is enrolled in the department's classes.",
+      "noAttendance": "No roll call recorded in the last 7 days.",
+      "noGrades": "No grades yet.",
+      "noExams": "No exams this month.",
+      "late": "Late",
+      "scheduled": "Scheduled",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "grade16": "16 to 20",
+      "grade14": "14 to 16",
+      "grade12": "12 to 14",
+      "grade10": "10 to 12",
+      "grade0": "Below 10"
     }
   },
   "settingsHub": {
