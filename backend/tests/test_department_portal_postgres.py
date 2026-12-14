@@ -124,8 +124,18 @@ def test_dashboard_counts_department_only_and_does_not_leak_other_grades(ctx):
     assert body["stats"]["totalStudents"] == 1  # ACTIVE, élève de TS1 seulement
     assert body["stats"]["attendanceRate"] == 100
     descriptions = [a["description"] for a in body["recent_activities"]]
+    assert descriptions[0].endswith("16/20")
     assert any("Camara" in d for d in descriptions)
     assert not any("Sylla" in d for d in descriptions), "note d'un élève hors département exposée"
+
+
+def test_attendance_rates_are_unknown_not_zero_without_roll_call(ctx):
+    with SessionLocal() as db:
+        db.query(Attendance).filter(Attendance.tenant_id == ctx["tid"]).delete()
+        db.commit()
+    assert _get(ctx, "/dashboard/").json()["stats"]["attendanceRate"] is None
+    assert _get(ctx, "/attendance/").json()["stats"]["attendance_rate"] is None
+    assert _get(ctx, "/reports/stats/").json()["attendance"]["rate"] is None
 
 
 def test_classrooms_lists_department_classes_with_level(ctx):
