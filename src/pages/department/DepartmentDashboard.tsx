@@ -1,187 +1,100 @@
-import { useDepartmentDashboard } from "@/features/departments/hooks/useDepartment";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Building2, Users, GraduationCap, BookOpen,
-  Calendar, ClipboardCheck, TrendingUp, AlertCircle
-} from "lucide-react";
-import { DepartmentDashboardCharts } from "@/components/dashboard/DepartmentDashboardCharts";
-import { intlLocale } from "@/lib/locale";
+import { Activity, Building2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
+import { DepartmentDashboardCharts } from "@/components/dashboard/DepartmentDashboardCharts";
+import { FigureStrip, HomeEmpty, HomeHeader, HomeSection, TodoPanel, type TodoItem } from "@/components/dashboard/home/HomeBlocks";
+import { TableSkeleton } from "@/components/ui/TableSkeleton";
+import { useDepartmentDashboard } from "@/features/departments/hooks/useDepartment";
+import { useStudentLabel } from "@/hooks/useStudentLabel";
+import { useTenantUrl } from "@/hooks/useTenantUrl";
+import { intlLocale } from "@/lib/locale";
+
+/** Sous ce taux, l'assiduité est signalée (objectif affiché : 80 %). */
+const ATTENDANCE_GOAL = 80;
 
 const DepartmentDashboard = () => {
   const { t } = useTranslation();
-  const { data, isLoading } = useDepartmentDashboard();
+  const { StudentsLabel } = useStudentLabel();
+  const { getTenantUrl } = useTenantUrl();
+  const { data, isLoading, isError, error, refetch } = useDepartmentDashboard();
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
-      </div>
-    );
+  if (isLoading) return <TableSkeleton columns={4} rows={8} />;
+
+  // 404 = aucun département attribué ; toute autre erreur est une panne, pas une absence de droit.
+  if (isError && (error as { response?: { status?: number } }).response?.status !== 404) {
+    return <AnalyticsUnavailable onRetry={() => refetch()} />;
   }
 
   if (!data?.department) {
     return (
-      <div className="text-center py-12">
-        <Building2 className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-        <h2 className="text-xl font-bold mb-2">{t("departmentPortal.dashboard.noDepartment")}</h2>
-        <p className="text-muted-foreground">
-          {t("departmentPortal.dashboard.noDepartmentHint")}
-        </p>
+      <div className="py-12 text-center">
+        <Building2 className="mx-auto mb-4 h-12 w-12 text-muted-foreground" aria-hidden="true" />
+        <h1 className="mb-2 font-display text-xl font-bold">{t("departmentPortal.dashboard.noDepartment")}</h1>
+        <p className="text-muted-foreground">{t("departmentPortal.dashboard.noDepartmentHint")}</p>
       </div>
     );
   }
 
   const { department, stats, recent_activities } = data;
+  const rate = stats.attendanceRate;
+  const percent = (value: number) =>
+    new Intl.NumberFormat(intlLocale(), { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
+  const today = new Intl.DateTimeFormat(intlLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const moment = new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  const watch: TodoItem[] = [];
+  if (rate !== null && rate < ATTENDANCE_GOAL) {
+    watch.push({
+      id: "attendance", count: percent(rate),
+      label: t("departmentPortal.dashboard.lowAttendance"),
+      detail: t("departmentPortal.dashboard.lowAttendanceHint", { rate }),
+      action: t("home.admin.seeAttendance"), href: getTenantUrl("/department/attendance"),
+    });
+  }
+  if (stats.upcomingExams > 0) {
+    watch.push({
+      id: "exams", count: stats.upcomingExams,
+      label: t("home.department.examsToCome"),
+      detail: t("home.department.examsDetail"),
+      action: t("home.department.seeExams"), href: getTenantUrl("/department/exams"),
+    });
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-100 rounded-lg">
-              <Building2 className="h-6 w-6 text-indigo-600" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold">{department.name}</h1>
-              {department.code && (
-                <Badge variant="outline" className="mt-1">{department.code}</Badge>
-              )}
-            </div>
-          </div>
-          {department.description && (
-            <p className="text-muted-foreground mt-2">{department.description}</p>
-          )}
-        </div>
-      </div>
+    <div className="space-y-8">
+      <HomeHeader title={department.name} subtitle={[today, department.description].filter(Boolean).join(", ")} />
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">{t("departmentPortal.dashboard.students")}</p>
-                <p className="text-2xl font-bold">{stats.totalStudents}</p>
-              </div>
-              <Users className="h-8 w-8 text-blue-500" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">{t("departmentPortal.dashboard.teachers")}</p>
-                <p className="text-2xl font-bold">{stats.totalTeachers}</p>
-              </div>
-              <GraduationCap className="h-8 w-8 text-green-500" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">{t("departmentPortal.dashboard.subjects")}</p>
-                <p className="text-2xl font-bold">{stats.totalSubjects}</p>
-              </div>
-              <BookOpen className="h-8 w-8 text-purple-500" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">{t("departmentPortal.dashboard.attendance")}</p>
-                <p className="text-2xl font-bold">{stats.attendanceRate}%</p>
-              </div>
-              <ClipboardCheck className="h-8 w-8 text-orange-500" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <TodoPanel title={t("departmentPortal.dashboard.watch")} empty={t("home.department.nothing")} items={watch} />
 
-      {/* Charts */}
+      <FigureStrip
+        figures={[
+          { label: StudentsLabel, value: String(stats.totalStudents) },
+          { label: t("departmentPortal.dashboard.teachers"), value: String(stats.totalTeachers) },
+          { label: t("departmentPortal.dashboard.subjects"), value: String(stats.totalSubjects) },
+          {
+            label: t("home.department.rate"),
+            value: rate === null ? "—" : percent(rate),
+            hint: rate === null ? t("home.department.noRollCall") : undefined,
+          },
+        ]}
+      />
+
       <DepartmentDashboardCharts departmentId={department.id} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Activity */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5" />
-              {t("departmentPortal.dashboard.recentActivity")}
-            </CardTitle>
-            <CardDescription>{t("departmentPortal.dashboard.recentActivityHint")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recent_activities.length === 0 ? (
-              <p className="text-center text-muted-foreground py-4">
-                {t("departmentPortal.dashboard.noActivity")}
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {recent_activities.map((activity, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-                    <div className="p-1.5 bg-blue-100 rounded">
-                      <BookOpen className="h-4 w-4 text-blue-600" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm">{activity.description}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(activity.time).toLocaleDateString(intlLocale(), {
-                          day: "numeric", month: "short",
-                          hour: "2-digit", minute: "2-digit"
-                        })}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Alerts */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5" />
-              {t("departmentPortal.dashboard.watch")}
-            </CardTitle>
-            <CardDescription>{t("departmentPortal.dashboard.watchHint")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {stats.attendanceRate < 80 && (
-                <div className="flex items-start gap-3 p-3 rounded-lg bg-orange-50 border border-orange-200">
-                  <AlertCircle className="h-5 w-5 text-orange-500 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium text-orange-800">{t("departmentPortal.dashboard.lowAttendance")}</p>
-                    <p className="text-xs text-orange-600">
-                      {t("departmentPortal.dashboard.lowAttendanceHint", { rate: stats.attendanceRate })}
-                    </p>
-                  </div>
-                </div>
-              )}
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-blue-50 border border-blue-200">
-                <Calendar className="h-5 w-5 text-blue-500 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-blue-800">{t("departmentPortal.dashboard.planning")}</p>
-                  <p className="text-xs text-blue-600">
-                    {t("departmentPortal.dashboard.planningHint")}
-                    {stats.upcomingExams > 0 && t("departmentPortal.dashboard.examsPlanned", { count: stats.upcomingExams })}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <HomeSection title={t("departmentPortal.dashboard.recentActivity")}>
+        {recent_activities.length === 0 ? (
+          <HomeEmpty icon={Activity}>{t("departmentPortal.dashboard.noActivity")}</HomeEmpty>
+        ) : (
+          <ul>
+            {recent_activities.map((activity) => (
+              <li key={`${activity.time}-${activity.description}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-3">
+                <p className="min-w-0 font-medium">{activity.description}</p>
+                {activity.time && <p className="text-sm text-muted-foreground">{moment.format(new Date(activity.time))}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </HomeSection>
     </div>
   );
 };
