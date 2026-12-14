@@ -38,9 +38,9 @@ Mis à jour le 14 décembre 2026. Les PR existantes sont conservées au lieu d'o
 | 9 | #768 | `automatic_reminders.py`, `tasks.py` | #759, #769, #766 |
 | 10 | #774 | migration des montants, `payments.py`, `parents.py`, `inventory.py` | #767, #768 et leurs dépendances |
 
-#769, #766, #767, #768 et #774 s'appuient l'une sur l'autre : les fusionner dans cet ordre avec « Create a merge commit ».
-Avec « Squash and merge », la suivante entre en conflit et doit d'abord être remise à jour. Vérifié par une simulation
-complète, sans conflit, sur `main` `29f23875`.
+`main` impose un historique linéaire et des branches à jour : « Create a merge commit » est refusé, et chaque fusion
+oblige à relancer la CI des autres PR. #764, #767 à #770 et #772 à #777 sont donc regroupées sur la branche
+`chore/final99-lot`, à fusionner en une fois avec « Squash and merge ». #766 et #771 sont déjà dans `main`.
 
 #775 (démonstration) et #776 (sauvegarde) sont indépendantes : elles peuvent être fusionnées à tout moment.
 
