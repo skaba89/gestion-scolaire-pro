@@ -1,7 +1,9 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from typing import Optional, List
 from uuid import UUID
 from datetime import date, datetime
+
+from app.schemas.date_order import check_date_order
 
 # --- Assessment Schemas ---
 
@@ -102,7 +104,7 @@ class SchoolEventBase(BaseModel):
     event_type: Optional[str] = None
 
 class SchoolEventCreate(SchoolEventBase):
-    pass
+    _dates = model_validator(mode="after")(check_date_order)
 
 class SchoolEventUpdate(BaseModel):
     title: Optional[str] = None
@@ -112,6 +114,8 @@ class SchoolEventUpdate(BaseModel):
     location: Optional[str] = None
     is_all_day: Optional[bool] = None
     event_type: Optional[str] = None
+
+    _dates = model_validator(mode="after")(check_date_order)
 
 class SchoolEvent(SchoolEventBase):
     id: UUID
