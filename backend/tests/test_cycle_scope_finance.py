@@ -64,6 +64,7 @@ FILTERED = [
     ("GET", "/invoices/"), ("POST", "/invoices/"),
     ("PUT", "/invoices/{invoice_id}/"), ("DELETE", "/invoices/{invoice_id}/"),
     ("GET", "/payments/payments/"), ("GET", "/payments/export/"), ("GET", "/payments/overview/"),
+    ("GET", "/payments/reminders/preview/"),
     ("GET", "/payments/{payment_id}/receipt/"),
     ("POST", "/payments/register/"), ("POST", "/payments/{payment_id}/reverse/"), ("POST", "/payments/intent/"),
     ("POST", "/payments/send-invoice-email/"), ("POST", "/payments/send-reminders/"),
@@ -86,7 +87,7 @@ DENIED = [
 
 
 def test_the_routes_of_the_lot_are_classified_as_decided():
-    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (27, 3, 12)
+    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (28, 3, 12)
     for routes, expected in ((FILTERED, Policy.FILTERED), (INDEPENDENT, Policy.INDEPENDENT), (DENIED, Policy.DENY)):
         for method, path in routes:
             assert policy_for(method, f"/api/v1{path}") is expected, (method, path)
@@ -478,7 +479,7 @@ def test_overview_totals_cover_only_the_scope(school, finance):
     for who in ("accountant_free", "admin_residual"):
         body = call(school, who, "GET", "/payments/overview/").json()
         assert body == {
-            "total_invoices": 5, "paid_invoices": 1, "overdue_invoices": 1, "outstanding_amount": 220000.0,
+            "total_invoices": 5, "paid_invoices": 1, "overdue_invoices": 3, "outstanding_amount": 220000.0,
             "completed_payments": 5, "received_amount": 71000.0,
         }, who
 
@@ -660,14 +661,31 @@ def test_reminders_for_all_unpaid_only_cover_the_scope(school, reminders):
     assert response.json()["sent"] == 1 and notification_count(t) == before + 1
     students = {c.kwargs["student_id"] for c in queue.await_args_list if c.args[0] == "send_whatsapp_notification"}
     assert students == {str(reminders["s_cp"])}
-    # Liste vide = « tous les impayés », même périmètre.
-    empty, _ = _send_reminders(school, "accountant", {"invoice_ids": []})
-    assert empty.json()["sent"] == 1
-    # Compte non restreint : tous les impayés échus de l'établissement (inchangé).
+    # Liste vide = « tous les impayés », même périmètre : même message le même jour, donc aucun second envoi.
+    empty, empty_queue = _send_reminders(school, "accountant", {"invoice_ids": []})
+    assert (empty.json()["sent"], empty.json()["already_sent"]) == (0, 1)
+    assert empty_queue.await_count == 0
+    # Compte non restreint : les trois enfants en retard, dans UN message au parent commun.
     free, free_queue = _send_reminders(school, "accountant_free", {})
-    assert free.json()["sent"] == 3
-    assert {c.kwargs["student_id"] for c in free_queue.await_args_list if c.args[0] == "send_whatsapp_notification"} == {
-        str(reminders["s_cp"]), str(reminders["s_6e"]), str(reminders["s_none"])}
+    assert (free.json()["sent"], free.json()["invoices"]) == (1, 3)
+    (sent,) = [c for c in free_queue.await_args_list if c.args[0] == "send_whatsapp_notification"]
+    assert "3 factures" in sent.kwargs["fallback_text"] and "189 000 GNF" in sent.kwargs["fallback_text"]
+
+
+@needs_postgres
+def test_reminder_preview_only_covers_the_scope(school, reminders):
+    t = school["tenant"]
+    with SessionLocal() as db:
+        switch_tenant_context(db, str(t))
+        db.execute(text("DELETE FROM notifications WHERE tenant_id = :t AND type = 'PAYMENT_REMINDER'"), {"t": str(t)})
+        db.commit()
+    before = notification_count(t)
+    for who, invoices, amount in (("accountant", 1, 100000.0), ("accountant_free", 3, 189000.0)):
+        body = call(school, who, "GET", "/payments/reminders/preview/").json()
+        assert (body["families"], body["invoices"]) == (1, invoices)
+        assert body["amounts"] == [{"currency": "GNF", "amount": amount}]
+        assert len(body["items"][0]["students"]) == invoices
+    assert notification_count(t) == before  # aperçu : aucune écriture
 
 
 # --- Échéanciers ----------------------------------------------------------------------------
@@ -898,6 +916,7 @@ FINANCE_ROUTE_TESTS = {
     ("GET", "/payments/payments/"): "test_payment_list_is_limited_to_the_cycle_with_exact_total",
     ("GET", "/payments/export/"): "test_export_has_no_line_outside_the_scope",
     ("GET", "/payments/overview/"): "test_overview_totals_cover_only_the_scope",
+    ("GET", "/payments/reminders/preview/"): "test_reminder_preview_only_covers_the_scope",
     ("GET", "/payments/{payment_id}/receipt/"): "test_payment_receipt_needs_the_student_in_scope",
     ("POST", "/payments/register/"): "test_register_payment_needs_the_invoice_in_scope_without_effect",
     ("POST", "/payments/{payment_id}/reverse/"): "test_reverse_payment_needs_payment_and_invoice_in_scope_without_effect",
