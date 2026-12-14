@@ -805,14 +805,14 @@ def test_schedule_delete_needs_the_invoice_student_in_scope_without_effect(schoo
 def test_financial_kpis_are_computed_on_the_scope_only(school, finance):
     for who in ("accountant", "secretary"):
         body = call(school, who, "GET", "/analytics/financial-kpis/").json()
-        assert (body["totalRevenue"], body["paidRevenue"], body["pendingRevenue"]) == (180000.0, 30000.0, 150000.0), who
-        assert body["collectionRate"] == 16.67
+        assert (body["totalRevenue"], body["paidRevenue"], body["pendingRevenue"]) == (180000.0, 50000.0, 130000.0), who
+        assert body["collectionRate"] == 27.78
         # Seule la classe du périmètre est ventilée (s_cp a une ancienne inscription au collège).
         # FIN-KPI-01 : reste à payer (100 000 + 50 000 − 20 000), plus le total facturé.
         assert [(row["class_name"], row["outstanding_amount"]) for row in body["outstandingByClass"]] == [("cls_cp", 130000.0)]
     for who in ("accountant_free", "admin_residual"):
         body = call(school, who, "GET", "/analytics/financial-kpis/").json()
-        assert (body["totalRevenue"], body["paidRevenue"], body["pendingRevenue"]) == (280000.0, 30000.0, 250000.0)
+        assert (body["totalRevenue"], body["paidRevenue"], body["pendingRevenue"]) == (280000.0, 60000.0, 220000.0)
         classes = {row["class_name"]: row["outstanding_amount"] for row in body["outstandingByClass"]}
         # FIN-KPI-01 : l'ancienne inscription de s_cp au collège ne compte plus ses factures en 6e
         # (220 000 auparavant = double comptage) ; reste à payer de inv_6e = 70 000 − 10 000.
@@ -824,13 +824,13 @@ def test_revenue_trend_and_category_are_computed_on_the_scope_only(school, finan
     for who in ("accountant", "secretary"):
         trend = call(school, who, "GET", "/analytics/revenue-trend/").json()
         assert (sum(r["revenue"] for r in trend), sum(r["paid"] for r in trend), sum(r["pending"] for r in trend)) == (
-            180000.0, 30000.0, 150000.0), who
+            180000.0, 50000.0, 130000.0), who
         assert call(school, who, "GET", "/analytics/revenue-by-category/").json() == [
-            {"category": "Scolarité", "total": 180000.0, "paid": 30000.0}]
+            {"category": "Scolarité", "total": 180000.0, "paid": 50000.0}]
     trend = call(school, "accountant_free", "GET", "/analytics/revenue-trend/").json()
     assert sum(r["revenue"] for r in trend) == 280000.0
     assert call(school, "admin_residual", "GET", "/analytics/revenue-by-category/").json() == [
-        {"category": "Scolarité", "total": 280000.0, "paid": 30000.0}]
+        {"category": "Scolarité", "total": 280000.0, "paid": 60000.0}]
 
 
 @needs_postgres
@@ -838,10 +838,32 @@ def test_debt_aging_is_computed_on_the_scope_only(school, finance):
     def buckets(who):
         return {row["bucket"]: (row["count"], row["amount"]) for row in call(school, who, "GET", "/analytics/debt-aging/").json()}
 
-    assert buckets("accountant") == {"current": (1, 50000.0), "31_60": (1, 100000.0)}
+    # Reste à payer, et non montant facturé.
+    assert buckets("accountant") == {"current": (1, 30000.0), "31_60": (1, 100000.0)}
     assert buckets("secretary") == buckets("accountant")
     assert buckets("accountant_free") == {
-        "current": (1, 50000.0), "31_60": (1, 100000.0), "1_30": (1, 70000.0), "over_90": (1, 30000.0)}
+        "current": (1, 30000.0), "31_60": (1, 100000.0), "1_30": (1, 60000.0), "over_90": (1, 30000.0)}
+
+
+@needs_postgres
+def test_cancelled_and_draft_invoices_never_change_the_indicators(school, finance):
+    """Elles gonflaient le chiffre d'affaires et la dette, et faisaient baisser le taux de recouvrement."""
+    def read():
+        return {url: call(school, "admin_residual", "GET", url).json() for url in (
+            "/analytics/financial-kpis/", "/analytics/revenue-trend/", "/analytics/debt-aging/",
+            "/analytics/revenue-by-category/", "/analytics/dashboard-kpis/", "/analytics/ministry-kpis/")}
+
+    before = read()
+    assert before["/analytics/financial-kpis/"]["totalRevenue"] == 280000.0
+    assert before["/analytics/ministry-kpis/"]["total_revenue_collected"] == 60000.0
+    with SessionLocal() as db:
+        switch_tenant_context(db, str(school["tenant"]))
+        for status in (InvoiceStatus.CANCELLED, InvoiceStatus.DRAFT):
+            db.add(Invoice(id=uuid4(), tenant_id=school["tenant"], student_id=finance["s_cp"],
+                           invoice_number=f"X-{uuid4().hex[:8]}", issue_date=TODAY, due_date=TODAY - timedelta(days=40),
+                           subtotal=900000.0, total_amount=900000.0, paid_amount=0.0, status=status))
+        db.commit()
+    assert read() == before
 
 
 @needs_postgres
