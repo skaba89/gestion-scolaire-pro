@@ -1,6 +1,7 @@
-from sqlalchemy import Column, String, Date, Float, ForeignKey, Boolean
+from sqlalchemy import Float, Column, String, Date, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from app.models.base import Base, GUID, TimestampMixin, UUIDMixin, TenantMixin
+from app.utils.money import MoneyColumn
 
 class Contract(Base, UUIDMixin, TimestampMixin, TenantMixin):
     __tablename__ = "employment_contracts"
@@ -11,7 +12,7 @@ class Contract(Base, UUIDMixin, TimestampMixin, TenantMixin):
     end_date = Column(Date)
     trial_period_end = Column(Date)
     job_title = Column(String(100), nullable=False)
-    gross_monthly_salary = Column(Float, nullable=False)
+    gross_monthly_salary = Column(MoneyColumn(), nullable=False)
     weekly_hours = Column(Float, default=35.0)
     notes = Column(String(1000))
     is_current = Column(Boolean, default=True)

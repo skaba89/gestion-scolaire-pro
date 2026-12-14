@@ -160,12 +160,12 @@ def register_family_payment(
             row = invoices[invoice_id]
             new_status = db.execute(text("""
                 UPDATE invoices
-                   SET paid_amount = COALESCE(paid_amount, 0) + :amount, updated_at = NOW(),
-                       status = CASE WHEN COALESCE(paid_amount, 0) + :amount >= total_amount THEN 'PAID'
+                   SET paid_amount = COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC), updated_at = NOW(),
+                       status = CASE WHEN COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC) >= total_amount THEN 'PAID'
                                      ELSE 'PARTIAL' END::invoicestatus
                  WHERE id = :id AND tenant_id = :tid
              RETURNING status
-            """), {"amount": float(amount), "id": invoice_id, "tid": tenant_id}).scalar()
+            """), {"amount": amount, "id": invoice_id, "tid": tenant_id}).scalar()
             payment_id = str(uuid.uuid4())
             # ``payments.reference`` est unique : numéro commun, suffixé par ligne s'il y en a plusieurs.
             reference = receipt if len(wanted) == 1 else f"{receipt}-{number}"

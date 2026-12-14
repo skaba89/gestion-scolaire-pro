@@ -73,7 +73,7 @@ RESOURCE_CONFIGS = {
         "label": "Paiement",
         "fields": ["reference", "notes"],
         "display": "COALESCE(reference, 'Paiement #' || SUBSTRING(id::text, 1, 8))",
-        "subtitle": "amount::text || ' GNF'",
+        "subtitle": "trim_scale(amount::numeric)::text || ' GNF'",
         "icon": "CreditCard",
         "route_template": "/{tenant}/admin/finances",
     },
