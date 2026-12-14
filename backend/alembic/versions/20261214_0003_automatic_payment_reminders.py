@@ -1,7 +1,7 @@
 """Relances automatiques : réglage par établissement et journal sans doublon.
 
-Revision ID: 20261214_0001
-Revises: 20261213_0002
+Revision ID: 20261214_0003
+Revises: 20261214_0002
 Create Date: 2026-12-14
 
 Deux tables additives, vides : aucune relance ne part tant qu'un établissement n'a pas de ligne
@@ -11,8 +11,8 @@ Plan approuvé : PR #764, lot 3.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "20261214_0001"
-down_revision = "20261213_0002"
+revision = "20261214_0003"
+down_revision = "20261214_0002"
 branch_labels = None
 depends_on = None
 backward_compatible = True
