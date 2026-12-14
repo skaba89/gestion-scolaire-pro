@@ -712,7 +712,7 @@ export default function SchoolFlowHomePage() {
       {/* ================================================================ */}
       <footer className="bg-gray-900 text-gray-400 py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-10 mb-12">
             {/* Brand */}
             <div className="flex flex-col gap-4">
               <div className="flex items-center gap-2.5">
@@ -730,27 +730,9 @@ export default function SchoolFlowHomePage() {
             <div>
               <h4 className="text-white font-semibold text-sm mb-4">Produit</h4>
               <ul className="flex flex-col gap-2.5">
-                {["Fonctionnalités", "Tarifs", "Sécurité", "Mises à jour"].map((item) => (
-                  <li key={item}>
-                    <a href="#" className="text-sm hover:text-white transition-colors">
-                      {item}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Ressources */}
-            <div>
-              <h4 className="text-white font-semibold text-sm mb-4">Ressources</h4>
-              <ul className="flex flex-col gap-2.5">
-                {["Documentation", "Guide de démarrage", "API Reference", "Statut"].map((item) => (
-                  <li key={item}>
-                    <a href="#" className="text-sm hover:text-white transition-colors">
-                      {item}
-                    </a>
-                  </li>
-                ))}
+                <li><a href="#fonctionnalites" className="text-sm hover:text-white transition-colors">Fonctionnalités</a></li>
+                <li><a href="#tarifs" className="text-sm hover:text-white transition-colors">Tarifs</a></li>
+                <li><a href="/annuaire" className="text-sm hover:text-white transition-colors">Annuaire des établissements</a></li>
               </ul>
             </div>
 
@@ -768,18 +750,13 @@ export default function SchoolFlowHomePage() {
                     Conditions d&apos;utilisation
                   </button>
                 </li>
-                <li>
-                  <a href="#" className="text-sm hover:text-white transition-colors">
-                    Mentions légales
-                  </a>
-                </li>
               </ul>
             </div>
           </div>
 
           <div className="border-t border-gray-800 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-sm">
-              &copy; 2025 Academy Guinéenne. Tous droits réservés.
+              &copy; {new Date().getFullYear()} Academy Guinéenne. Tous droits réservés.
             </p>
             <div className="flex items-center gap-2 text-xs">
               <Shield className="w-3.5 h-3.5 text-green-400" />
