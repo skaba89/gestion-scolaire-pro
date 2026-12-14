@@ -804,6 +804,22 @@ def list_parent_payment_schedules(
     }
 
 
+# --- GET /parents/family-account/ --- Solde de tous les enfants du parent connecté ---
+
+@router.get("/family-account/")
+def read_own_family_account(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("payments:read")),
+):
+    """Toujours le compte de l'utilisateur connecté : aucun identifiant de famille n'est accepté."""
+    from app.services.family_account import family_account
+
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    return family_account(db, tenant_id, current_user["id"]) or {
+        "parent_id": str(current_user["id"]), "children": [], "totals": []}
+
+
 # --- POST /parents/payments/create/ --- Create payment for an invoice ---
 
 ONLINE_METHODS = {"CINETPAY", "PAYTECH", "WAVE", "ORANGE_MONEY", "MOBILE_MONEY", "CARD", "STRIPE"}

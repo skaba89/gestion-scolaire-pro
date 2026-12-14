@@ -3669,6 +3669,12 @@
       "none": "No linked children",
       "noneHint": "Contact the administration to link your children to your account."
     },
+    "familyAccount": {
+        "title": "Family account",
+        "upToDate": "Up to date",
+        "total": "Total to pay",
+        "overdue": "including {{amount}} overdue"
+    },
     "invoiceStats": {
       "toPay": "To pay",
       "paid": "Paid",
