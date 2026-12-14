@@ -516,7 +516,7 @@ def get_parent_dashboard(
     # Fetch children IDs for this parent
     children_res = db.execute(text("""
         SELECT student_id, students.first_name, students.last_name, students.registration_number, students.photo_url,
-               students.date_of_birth
+               students.date_of_birth, students.gender
         FROM parent_students
         JOIN students ON parent_students.student_id = students.id AND students.tenant_id = parent_students.tenant_id
         WHERE parent_id = :parent_id AND parent_students.tenant_id = :tenant_id
