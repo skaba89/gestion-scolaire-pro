@@ -62,7 +62,8 @@ test.describe.serial('Frais, facture et paiement Mobile Money', () => {
 
     const row = page.locator('tr').filter({ hasText: matricule });
     await expect(row).toContainText('500 000');
-    await expect(row).toContainText('En attente');
+    // Échéance au 30/11/2024 dépassée, rien de payé : le retard se calcule, il n'est pas stocké.
+    await expect(row).toContainText('En retard');
     // Bug corrigé : l'année figurait deux fois (INV-2026-2026-…).
     await expect(row).not.toContainText(/INV-\d{4}-\d{4}-/);
   });
@@ -86,7 +87,9 @@ test.describe.serial('Frais, facture et paiement Mobile Money', () => {
     let resp = await paid;
     expect(resp.status()).toBe(201);
     expect((await resp.json()).status).toBe('PARTIAL');
-    await expect(row).toContainText('Partiel');
+    // Payée en partie mais échue : toujours en retard, avec le montant déjà versé.
+    await expect(row).toContainText('200 000');
+    await expect(row).toContainText('En retard');
 
     // 2. Le reste dû est proposé ; solde en espèces.
     await row.getByTitle('Enregistrer paiement').click();

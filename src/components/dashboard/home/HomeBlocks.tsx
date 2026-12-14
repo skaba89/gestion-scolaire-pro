@@ -43,7 +43,7 @@ export function HomeSection({ title, link, children, className }: HomeSectionPro
 
 export interface TodoItem {
   id: string;
-  count: number;
+  count: number | string;
   label: string;
   detail: string;
   action: string;
@@ -96,6 +96,26 @@ export function FigureStrip({ figures }: { figures: Figure[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Effectifs comparés sur une même échelle ; la valeur est toujours écrite, jamais portée par la seule barre. */
+export function BarList({ label, items }: { label: string; items: { label: string; value: number }[] }) {
+  const max = Math.max(1, ...items.map((item) => item.value));
+  return (
+    <ul aria-label={label} className="max-h-80 space-y-4 overflow-y-auto">
+      {items.map((item, index) => (
+        <li key={`${index}-${item.label}`}>
+          <div className="flex items-baseline justify-between gap-4 text-sm">
+            <span className="min-w-0 truncate">{item.label}</span>
+            <span className="font-semibold tabular-nums">{item.value}</span>
+          </div>
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${(item.value / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
