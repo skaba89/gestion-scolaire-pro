@@ -16,9 +16,12 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
   const { t } = useTranslation();
   const [isScanning, setIsScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastScan, setLastScan] = useState<{ data: string; time: number } | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const lastScanRef = useRef<{ data: string; time: number } | null>(null);
+  // La caméra garde la fonction reçue au démarrage : elle passe par cette
+  // référence, sinon le délai et le sens (entrée/sortie) restent figés.
+  const handleScanRef = useRef<(data: string) => void>(() => {});
   const containerRef = useRef<HTMLDivElement>(null);
 
   const startScanner = async () => {
@@ -49,7 +52,7 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
           aspectRatio: 1,
         },
         (decodedText) => {
-          handleScan(decodedText);
+          handleScanRef.current(decodedText);
         },
         () => {
           // Scanning...
@@ -70,12 +73,14 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
   const handleScan = useCallback((data: string) => {
     const now = Date.now();
 
-    // Throttle: ignore if it's the same code scanned within scanDelay
-    if (lastScan && lastScan.data === data && now - lastScan.time < scanDelay) {
+    // Le délai repart à chaque lecture du même code : un badge laissé devant
+    // la caméra ne compte qu'une fois, tant qu'il n'a pas été retiré.
+    const last = lastScanRef.current;
+    lastScanRef.current = { data, time: now };
+    if (last && last.data === data && now - last.time < scanDelay) {
       return;
     }
 
-    setLastScan({ data, time: now });
     setShowSuccess(true);
     onScan(data);
 
@@ -85,7 +90,11 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
     if (!continuous) {
       stopScanner();
     }
-  }, [continuous, lastScan, onScan, scanDelay]);
+  }, [continuous, onScan, scanDelay]);
+
+  useEffect(() => {
+    handleScanRef.current = handleScan;
+  }, [handleScan]);
 
   const stopScanner = async () => {
     if (scannerRef.current && isScanning) {
