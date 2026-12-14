@@ -216,6 +216,7 @@ const FamilyCollection = ({ parent, onBack }: { parent: FamilyMatch; onBack: () 
                             <SelectItem value="CASH">Espèces</SelectItem>
                             <SelectItem value="BANK_TRANSFER">Virement</SelectItem>
                             <SelectItem value="MOBILE_MONEY">Mobile Money (reçu)</SelectItem>
+                            <SelectItem value="CHECK">Chèque</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>

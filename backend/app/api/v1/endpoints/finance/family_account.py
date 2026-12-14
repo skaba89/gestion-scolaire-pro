@@ -35,8 +35,8 @@ class FamilyPaymentRequest(BaseModel):
     # Somme remise au guichet : doit être égale à la répartition, rien n'est ajusté en silence.
     amount: Decimal = Field(..., gt=0, max_digits=14, decimal_places=2)
     allocations: List[FamilyAllocation] = Field(..., min_length=1, max_length=100)
-    # Valeurs de l'énumération PostgreSQL ``paymentmethod`` (le chèque n'y figure pas).
-    method: Literal["CASH", "BANK_TRANSFER", "MOBILE_MONEY"]
+    # Valeurs de l'énumération PostgreSQL ``paymentmethod`` proposées au guichet.
+    method: Literal["CASH", "BANK_TRANSFER", "MOBILE_MONEY", "CHECK"]
     reference: Optional[str] = Field(None, max_length=80)
     notes: Optional[str] = Field(None, max_length=500)
     payment_date: Optional[date] = None
@@ -160,12 +160,12 @@ def register_family_payment(
             row = invoices[invoice_id]
             new_status = db.execute(text("""
                 UPDATE invoices
-                   SET paid_amount = COALESCE(paid_amount, 0) + :amount, updated_at = NOW(),
-                       status = CASE WHEN COALESCE(paid_amount, 0) + :amount >= total_amount THEN 'PAID'
+                   SET paid_amount = COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC), updated_at = NOW(),
+                       status = CASE WHEN COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC) >= total_amount THEN 'PAID'
                                      ELSE 'PARTIAL' END::invoicestatus
                  WHERE id = :id AND tenant_id = :tid
              RETURNING status
-            """), {"amount": float(amount), "id": invoice_id, "tid": tenant_id}).scalar()
+            """), {"amount": amount, "id": invoice_id, "tid": tenant_id}).scalar()
             payment_id = str(uuid.uuid4())
             # ``payments.reference`` est unique : numéro commun, suffixé par ligne s'il y en a plusieurs.
             reference = receipt if len(wanted) == 1 else f"{receipt}-{number}"

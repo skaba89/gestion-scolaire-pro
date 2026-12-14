@@ -15,6 +15,7 @@ from app.core.cycle_scope import (
 from app.core.parent_scope import parent_student_filter
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.utils.audit import log_audit
+from app.utils.money import Money
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -32,7 +33,7 @@ class PaymentScheduleCreate(BaseModel):
     # SECURITY: tenant_id removed — always derived from current_user to prevent cross-tenant injection
     invoice_id: str
     installment_number: int
-    amount: float = Field(0.0, ge=0, le=10_000_000)
+    amount: Money = Field(0.0, ge=0, le=10_000_000)
     due_date: str
     status: str = "PENDING"
     notes: Optional[str] = None
@@ -41,7 +42,7 @@ class PaymentScheduleCreate(BaseModel):
 
 class PaymentScheduleUpdate(BaseModel):
     installment_number: Optional[int] = None
-    amount: Optional[float] = Field(None, ge=0, le=10_000_000)
+    amount: Optional[Money] = Field(None, ge=0, le=10_000_000)
     due_date: Optional[str] = None
     status: Optional[str] = None
     notes: Optional[str] = None

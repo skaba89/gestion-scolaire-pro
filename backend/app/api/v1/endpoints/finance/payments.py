@@ -34,6 +34,7 @@ from app.services.debt_reminders import (
 )
 from app.services.payment_gateways import get_gateway
 from app.utils.audit import log_audit
+from app.utils.money import Money, to_cents
 from app.core.idempotency import get_idempotent_response_or_lock, new_idempotency_record
 from app.services.mobile_money_initiation import idempotency_key_from, initiate_mobile_money
 
@@ -103,7 +104,7 @@ def _method_value(method: Optional[str]) -> str:
 
 class RegisterPaymentRequest(BaseModel):
     invoice_id: str
-    amount: float = Field(..., gt=0, le=10_000_000)
+    amount: Money = Field(..., gt=0, le=10_000_000)
     method: str
     reference: Optional[str] = None
     notes: Optional[str] = None
@@ -134,12 +135,12 @@ class ReversePaymentRequest(BaseModel):
 class FeeCreate(BaseModel):
     name: str
     description: Optional[str] = None
-    amount: float = Field(..., gt=0, le=10_000_000)
+    amount: Money = Field(..., gt=0, le=10_000_000)
 
 class FeeUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
-    amount: Optional[float] = Field(None, gt=0, le=10_000_000)
+    amount: Optional[Money] = Field(None, gt=0, le=10_000_000)
 
 class InvoiceReminderRequest(BaseModel):
     # None = toutes les sommes en retard. Au-delà de 500 : refus explicite, jamais de coupe silencieuse.
@@ -500,11 +501,11 @@ def register_payment(
     # la condition sur la valeur à jour (PostgreSQL, READ COMMITTED).
     updated = db.execute(text("""
         UPDATE invoices
-           SET paid_amount = COALESCE(paid_amount, 0) + :amount,
+           SET paid_amount = COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC),
                updated_at = NOW()
          WHERE id = :invoice_id AND tenant_id = :tenant_id
            AND status NOT IN ('PAID', 'CANCELLED')
-           AND COALESCE(paid_amount, 0) + :amount <= total_amount""" + scope_sql + """
+           AND COALESCE(paid_amount, 0) + CAST(:amount AS NUMERIC) <= total_amount""" + scope_sql + """
      RETURNING student_id, paid_amount, total_amount
     """).bindparams(*scope_binds), {"amount": body.amount, "invoice_id": body.invoice_id, "tenant_id": tenant_id}).mappings().first()
 
@@ -666,8 +667,8 @@ def reverse_payment(
     if pay["invoice_id"]:
         inv = db.execute(text("""
             UPDATE invoices
-               SET paid_amount = CASE WHEN COALESCE(paid_amount, 0) - :amount < 0 THEN 0
-                                      ELSE COALESCE(paid_amount, 0) - :amount END,
+               SET paid_amount = CASE WHEN COALESCE(paid_amount, 0) - CAST(:amount AS NUMERIC) < 0 THEN 0
+                                      ELSE COALESCE(paid_amount, 0) - CAST(:amount AS NUMERIC) END,
                    updated_at = NOW()
              WHERE id = :inv_id AND tenant_id = :tenant_id
          RETURNING paid_amount, total_amount
@@ -781,7 +782,7 @@ def list_invoices(
 class InvoiceCreateBody(BaseModel):
     student_id: str
     invoice_number: Optional[str] = None
-    total_amount: float = Field(..., gt=0, le=10_000_000)
+    total_amount: Money = Field(..., gt=0, le=10_000_000)
     items: Optional[Any] = None
     due_date: Optional[str] = None
     notes: Optional[str] = None
@@ -1433,7 +1434,7 @@ def send_invoice_email(
 @router.post("/intent/")
 def create_payment_intent(
     request: Request,
-    amount: float = Query(..., gt=0, le=10_000_000),
+    amount: Money = Query(..., gt=0, le=10_000_000),
     method: str = Query(..., description="MOBILE_MONEY, CINETPAY, PAYTECH, WAVE, ORANGE_MONEY"),
     invoice_id: Optional[UUID] = None,
     db: Session = Depends(get_db),
@@ -1475,10 +1476,7 @@ def create_payment_intent(
     if str(invoice["status"]).upper().endswith("CANCELLED"):
         raise HTTPException(status_code=400, detail="Cette facture est annulée")
 
-    outstanding = max(
-        0.0,
-        float(invoice["total_amount"] or 0) - float(invoice["paid_amount"] or 0),
-    )
+    outstanding = float(to_cents(invoice["total_amount"]) - to_cents(invoice["paid_amount"]))
     if amount > outstanding:
         raise HTTPException(
             status_code=400,

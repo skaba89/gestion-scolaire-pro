@@ -7,10 +7,11 @@ billing and quota workflows.
 """
 from __future__ import annotations
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, GUID, TimestampMixin, UUIDMixin
+from app.utils.money import MoneyColumn
 
 
 class SubscriptionPlan(Base, UUIDMixin, TimestampMixin):
@@ -22,8 +23,8 @@ class SubscriptionPlan(Base, UUIDMixin, TimestampMixin):
     slug = Column(String(80), nullable=False, unique=True, index=True)
     description = Column(Text, nullable=True)
     currency = Column(String(3), nullable=False, default="USD")
-    price_monthly = Column(Float, nullable=False, default=0.0)
-    price_yearly = Column(Float, nullable=False, default=0.0)
+    price_monthly = Column(MoneyColumn(), nullable=False, default=0.0)
+    price_yearly = Column(MoneyColumn(), nullable=False, default=0.0)
 
     max_students = Column(Integer, nullable=True)
     max_users = Column(Integer, nullable=True)
