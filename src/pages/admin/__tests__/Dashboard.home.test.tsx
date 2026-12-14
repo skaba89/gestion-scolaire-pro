@@ -59,6 +59,7 @@ it("ne propose pas à un comptable les actions hors de ses droits", async () => 
   show(home, null);
   const todo = within((await screen.findByRole("heading", { name: "home.admin.todo" })).closest("section")!);
   expect(todo.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/uls/admin/finances"]);
+  expect(get).not.toHaveBeenCalledWith("/admissions/stats/");
   expect(screen.queryByText(/home.admin.addStudent/)).not.toBeInTheDocument();
 });
 

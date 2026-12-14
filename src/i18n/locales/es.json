@@ -3819,7 +3819,8 @@
     "recent": {
       "title": "Últimas notas",
       "seeAll": "Ver todo",
-      "none": "No hay notas recientes"
+      "none": "No hay notas recientes",
+      "grade": "Nota"
     },
     "gradeTable": {
       "title": "Boletín de notas",
@@ -5748,6 +5749,31 @@
       "invoices": "Facturas: {{count}}",
       "pay": "Pagar",
       "seeAll": "Ver todo"
+    },
+    "student": {
+      "absences": "Ausencias: {{count}}",
+      "room": "Aula {{room}}"
+    },
+    "department": {
+      "rate": "Asistencia en 30 días",
+      "noRollCall": "Ninguna lista registrada",
+      "examsToCome": "Próximos exámenes",
+      "examsDetail": "Programados en su departamento",
+      "seeExams": "Ver los exámenes",
+      "nothing": "Nada en particular por ahora.",
+      "noStudents": "Nadie está inscrito en las clases del departamento.",
+      "noAttendance": "Ninguna lista registrada en los últimos 7 días.",
+      "noGrades": "Aún no hay notas.",
+      "noExams": "Ningún examen este mes.",
+      "late": "Retrasos",
+      "scheduled": "Programados",
+      "completed": "Terminados",
+      "cancelled": "Cancelados",
+      "grade16": "De 16 a 20",
+      "grade14": "De 14 a 16",
+      "grade12": "De 12 a 14",
+      "grade10": "De 10 a 12",
+      "grade0": "Menos de 10"
     }
   },
   "settingsHub": {
