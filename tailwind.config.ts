@@ -100,6 +100,12 @@ export default {
         purple: "hsl(var(--purple))",
         rose: "hsl(var(--rose))",
       },
+      textColor: {
+        warning: {
+          DEFAULT: "hsl(var(--warning-text))",
+          foreground: "hsl(var(--warning-foreground))",
+        },
+      },
       borderRadius: {
         "2xl": "1rem",
         "3xl": "1.5rem",

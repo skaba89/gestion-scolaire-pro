@@ -252,7 +252,7 @@ export const AIAuditButton = ({
                 <Button
                   size="sm"
                   onClick={() => setOpen(false)}
-                  className="bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white border-0"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground border-0"
                 >
                   Fermer
                 </Button>

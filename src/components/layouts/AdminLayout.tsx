@@ -40,10 +40,6 @@ import {
   UsersIcon,
   Briefcase,
   Receipt,
-  ChevronDown,
-  ChevronRight,
-  LayoutDashboard,
-  UserCog,
   Wallet,
   ClipboardList,
   Megaphone,
@@ -59,11 +55,11 @@ import {
   Upload,
   Inbox,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  ClipboardCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { activeHref } from "@/lib/nav-active";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -75,34 +71,17 @@ import { TenantSwitcher } from "@/components/layouts/TenantSwitcher";
 import { MobileBottomNav } from "@/components/layouts/MobileBottomNav";
 import { PageTransition } from "@/components/layouts/PageTransition";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { useSettings } from "@/hooks/useSettings";
 import { useTenantUrl } from "@/hooks/useTenantUrl";
 import { Permission, hasPermission } from "@/lib/permissions";
+import { areaPages, currentPlace, visibleAreas, type MenuConfig, type NavArea } from "@/lib/admin-nav";
+import { SectionTabs } from "@/components/layouts/SectionTabs";
+import { SidebarLink } from "@/components/layouts/SidebarLink";
 import { useTerminology } from "@/hooks/useTerminology";
 import { sidebarWidthClass, useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { OfflineBanner, OfflineStatusDot } from "@/components/offline/OfflineBanner";
 // AIChatWidget rendered globally in App.tsx
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: any;
-  permission?: Permission; // Added Permission check
-}
-
-interface NavSection {
-  id: string;
-  title: string;
-  icon: any;
-  items: NavItem[];
-  defaultOpen?: boolean;
-}
 
 export const AdminLayout = () => {
   const { isPathEnabled } = useEducationModules();
@@ -124,7 +103,6 @@ export const AdminLayout = () => {
 
   const isLeft = settings?.sidebar_position !== "right";
   const isCompact = settings?.sidebar_layout === "compact";
-  const menuConfig = settings?.menu_config || {};
 
   const isSuperAdmin = hasRole("SUPER_ADMIN");
 
@@ -166,179 +144,190 @@ export const AdminLayout = () => {
     }
   }, [isTenantLoading, tenantId, onboardingCompleted, tenantSlug, location.pathname, navigate]);
 
-  // Define all sections with permissions (memoized to prevent infinite re-renders)
-  const allNavSections: NavSection[] = useMemo(() => [
+  // Sept rubriques ; leurs pages s'affichent en onglets (SectionTabs). `configId` garde les réglages
+  // « Configuration du menu » déjà enregistrés par les écoles.
+  const allNavAreas: NavArea[] = useMemo(() => [
     {
-      id: "overview",
-      title: t("nav.overview"),
-      icon: LayoutDashboard,
-      defaultOpen: true,
-      items: [
-        { href: getTenantUrl("/admin"), label: t("nav.dashboard"), icon: Home, permission: "dashboard:admin" },
-        { href: getTenantUrl("/admin/analytics"), label: t("nav.analytics"), icon: BarChart3, permission: "dashboard:admin" },
-        { href: getTenantUrl("/admin/ai-insights"), label: t("nav.aiInsights"), icon: Brain, permission: "ai:read" },
-        { href: getTenantUrl("/admin/decision-support"), label: isUniversity ? t("nav.strategicAnalysis") : t("nav.decisionBoard"), icon: Target, permission: "dashboard:admin" },
-        { href: getTenantUrl("/admin/ministry-reporting"), label: isUniversity ? t("nav.higherEdReporting") : t("nav.institutionalReporting"), icon: Shield, permission: "dashboard:admin" },
-        ...(isSuperAdmin ? [{ href: getTenantUrl("/admin/tenants"), label: t("nav.tenants"), icon: Building2 }] : []),
+      id: "home", title: t("nav.home"), icon: Home, titleConfigId: "overview",
+      groups: [
+        {
+          id: "overview", configId: "overview", title: t("nav.overview"), asTabs: true,
+          items: [
+            { href: getTenantUrl("/admin"), label: t("nav.dashboard"), icon: Home, permission: "dashboard:admin" },
+            { href: getTenantUrl("/admin/analytics"), label: t("nav.analytics"), icon: BarChart3, permission: "dashboard:admin" },
+            { href: getTenantUrl("/admin/decision-support"), label: isUniversity ? t("nav.strategicAnalysis") : t("nav.decisionBoard"), icon: Target, permission: "dashboard:admin" },
+            { href: getTenantUrl("/admin/ministry-reporting"), label: isUniversity ? t("nav.higherEdReporting") : t("nav.institutionalReporting"), icon: Shield, permission: "dashboard:admin" },
+            { href: getTenantUrl("/admin/ai-insights"), label: t("nav.aiInsights"), icon: Brain, permission: "ai:read" },
+            ...(isSuperAdmin ? [{ href: getTenantUrl("/admin/tenants"), label: t("nav.tenants"), icon: Building2 }] : []),
+          ],
+        },
       ],
     },
     {
-      id: "guides",
-      title: t("nav.guides"),
-      icon: BookOpen,
-      items: [
-        { href: getTenantUrl("/admin/testing-guide"), label: t("nav.testingGuide"), icon: TestTube2, permission: "guides:read" },
-        { href: getTenantUrl("/admin/university-guide"), label: isUniversity ? t("nav.universityGuide") : t("nav.schoolGuide"), icon: BookOpen, permission: "guides:read" },
-        { href: getTenantUrl("/admin/documentation"), label: t("nav.documentation"), icon: BookOpen, permission: "guides:read" },
+      id: "students", title: StudentsLabel, icon: Users,
+      groups: [
+        {
+          id: "studentRecords", configId: "academicManagement", title: t("nav.academicManagement"), asTabs: true,
+          items: [
+            { href: getTenantUrl("/admin/students"), label: StudentsLabel, icon: Users, permission: "students:read" },
+            { href: getTenantUrl("/admin/admissions"), label: t("nav.admissions"), icon: BookOpen, permission: "admissions:read" },
+            { href: getTenantUrl("/admin/enrollments"), label: t("nav.enrollments"), icon: UserCheck, permission: "enrollments:read" },
+            { href: getTenantUrl("/admin/class-lists"), label: isUniversity ? t("nav.enrollmentLists") : t("nav.classLists"), icon: ClipboardList, permission: "enrollments:read" },
+            { href: getTenantUrl("/admin/certificates"), label: t("nav.certificates"), icon: Award, permission: "certificates:read" },
+          ],
+        },
+        {
+          id: "studentLife", configId: "studentLife", title: t("nav.studentLife"),
+          items: [
+            { href: getTenantUrl("/admin/clubs"), label: t("nav.clubs"), icon: UsersIcon, permission: "events:read" },
+            { href: getTenantUrl("/admin/careers"), label: t("nav.careers"), icon: GraduationCap, permission: "users:read" },
+            { href: getTenantUrl("/admin/alumni-mentors"), label: t("nav.alumniMentors"), icon: Users, permission: "users:read" },
+            { href: getTenantUrl("/admin/alumni-requests"), label: t("nav.alumniRequests"), icon: FileText, permission: "users:read" },
+            // Sensitive nominative alerts: visible only to roles accepted by the API,
+            // never to teachers, students or parents with broad read permissions.
+            ...(roles.some(role => ["TENANT_ADMIN", "DIRECTOR", "SUPER_ADMIN"].includes(role))
+              ? [{ href: getTenantUrl("/admin/early-warnings"), label: t("nav.earlyWarnings"), icon: Brain, permission: "students:read" as Permission }]
+              : []),
+          ],
+        },
       ],
     },
     {
-      id: "academicManagement",
-      title: t("nav.academicManagement"),
-      icon: GraduationCap,
-      items: [
-        { href: getTenantUrl("/admin/admissions"), label: t("nav.admissions"), icon: BookOpen, permission: "admissions:read" },
-        { href: getTenantUrl("/admin/students"), label: StudentsLabel, icon: Users, permission: "students:read" },
-        { href: getTenantUrl("/admin/class-lists"), label: isUniversity ? t("nav.enrollmentLists") : t("nav.classLists"), icon: ClipboardList, permission: "enrollments:read" },
-        { href: getTenantUrl("/admin/enrollments"), label: t("nav.enrollments"), icon: UserCheck, permission: "enrollments:read" },
-        { href: getTenantUrl("/admin/teachers"), label: t("nav.teachers"), icon: GraduationCap, permission: "teachers:read" },
-        { href: getTenantUrl("/admin/grades"), label: t("nav.grades"), icon: BarChart3, permission: "grades:read" },
-        { href: getTenantUrl("/admin/report-cards"), label: t("nav.reportCards"), icon: FileText, permission: "report_cards:read" },
-        { href: getTenantUrl("/admin/certificates"), label: t("nav.certificates"), icon: Award, permission: "certificates:read" },
-        { href: getTenantUrl("/admin/scan"), label: t("nav.attendanceScan"), icon: ScanLine, permission: "attendance:read" },
-        { href: getTenantUrl("/admin/kiosk-devices"), label: t("nav.kioskDevices"), icon: ScanLine, permission: "settings:read" },
+      id: "teaching", title: t("nav.teaching"), icon: BookOpen,
+      groups: [
+        {
+          id: "teachingRecords", configId: "academicManagement", title: t("nav.academicManagement"), asTabs: true,
+          items: [
+            { href: getTenantUrl("/admin/teachers"), label: t("nav.teachers"), icon: GraduationCap, permission: "teachers:read" },
+            { href: getTenantUrl("/admin/grades"), label: t("nav.grades"), icon: BarChart3, permission: "grades:read" },
+            { href: getTenantUrl("/admin/report-cards"), label: t("nav.reportCards"), icon: FileText, permission: "report_cards:read" },
+          ],
+        },
+        {
+          id: "planning", configId: "planning", title: t("nav.planning"),
+          items: [
+            { href: getTenantUrl("/admin/schedule"), label: t("nav.schedule"), icon: Clock, permission: "schedule:read" },
+            { href: getTenantUrl("/admin/calendar"), label: t("nav.calendar"), icon: CalendarDays, permission: "settings:read" }, // Calendar often global
+            { href: getTenantUrl("/admin/bookings"), label: t("nav.bookings"), icon: CalendarCheck, permission: "rooms:read" },
+            { href: getTenantUrl("/admin/events"), label: t("nav.events"), icon: PartyPopper, permission: "events:read" },
+          ],
+        },
+        {
+          id: "structure", configId: "structure", title: t("nav.structure"),
+          items: [
+            { href: getTenantUrl("/admin/classrooms"), label: classroomLabel, icon: School, permission: "classrooms:manage" },
+            { href: getTenantUrl("/admin/subjects"), label: subjectsLabel, icon: FileText, permission: "subjects:manage" },
+            { href: getTenantUrl("/admin/levels"), label: levelLabel, icon: Layers, permission: "levels:manage" },
+            { href: getTenantUrl("/admin/programs"), label: t("nav.programs"), icon: GraduationCap, permission: "classrooms:manage" },
+            { href: getTenantUrl("/admin/departments"), label: t("nav.departments"), icon: Building2, permission: "departments:read" },
+            { href: getTenantUrl("/admin/faculties"), label: t("nav.faculties"), icon: Landmark, permission: "faculties:manage" },
+            { href: getTenantUrl("/admin/campuses"), label: t("nav.campuses"), icon: Home, permission: "settings:manage" },
+            { href: getTenantUrl("/admin/academic-years"), label: t("nav.academicYears"), icon: Calendar, permission: "academic_years:manage" },
+            { href: getTenantUrl("/admin/terms"), label: isUniversity ? t("nav.evaluationPeriods") : termsLabel, icon: CalendarDays, permission: "terms:manage" },
+            { href: getTenantUrl("/admin/semesters"), label: t("nav.semesters"), icon: CalendarDays, permission: "terms:manage" },
+            { href: getTenantUrl("/admin/teaching-units"), label: t("nav.teachingUnits"), icon: BookOpen, permission: "subjects:manage" },
+            { href: getTenantUrl("/admin/academic-rules"), label: t("nav.academicRules"), icon: ClipboardList, permission: "settings:manage" },
+          ],
+        },
+        {
+          id: "learning", configId: "learning", title: t("nav.learning"),
+          items: [
+            { href: getTenantUrl("/admin/elearning"), label: t("nav.elearning"), icon: Monitor, permission: "homework:read" },
+            { href: getTenantUrl("/admin/library"), label: t("nav.library"), icon: Library, permission: "homework:read" }, // Loose permission mapping
+            { href: getTenantUrl("/admin/gamification"), label: t("nav.gamification"), icon: Award, permission: "school_life:read" },
+          ],
+        },
       ],
     },
     {
-      id: "structure",
-      title: t("nav.structure"),
-      icon: Building2,
-      items: [
-        { href: getTenantUrl("/admin/academic-years"), label: t("nav.academicYears"), icon: Calendar, permission: "academic_years:manage" },
-        { href: getTenantUrl("/admin/terms"), label: isUniversity ? t("nav.evaluationPeriods") : termsLabel, icon: CalendarDays, permission: "terms:manage" },
-        { href: getTenantUrl("/admin/semesters"), label: t("nav.semesters"), icon: CalendarDays, permission: "terms:manage" },
-        { href: getTenantUrl("/admin/teaching-units"), label: t("nav.teachingUnits"), icon: BookOpen, permission: "subjects:manage" },
-        { href: getTenantUrl("/admin/levels"), label: levelLabel, icon: Layers, permission: "levels:manage" },
-        { href: getTenantUrl("/admin/classrooms"), label: classroomLabel, icon: School, permission: "classrooms:manage" },
-        { href: getTenantUrl("/admin/subjects"), label: subjectsLabel, icon: FileText, permission: "subjects:manage" },
-        { href: getTenantUrl("/admin/academic-rules"), label: t("nav.academicRules"), icon: ClipboardList, permission: "settings:manage" },
-        { href: getTenantUrl("/admin/campuses"), label: t("nav.campuses"), icon: Home, permission: "settings:manage" },
-        { href: getTenantUrl("/admin/faculties"), label: t("nav.faculties"), icon: Landmark, permission: "faculties:manage" },
-        { href: getTenantUrl("/admin/departments"), label: t("nav.departments"), icon: Building2, permission: "departments:read" },
-        { href: getTenantUrl("/admin/programs"), label: t("nav.programs"), icon: GraduationCap, permission: "classrooms:manage" },
+      id: "attendance", title: t("nav.attendance"), icon: ClipboardCheck, titleConfigId: "attendance",
+      groups: [
+        {
+          id: "attendance", configId: "attendance", title: t("nav.attendance"), asTabs: true,
+          items: [
+            { href: getTenantUrl("/admin/live-attendance"), label: t("nav.liveAttendance"), icon: Activity, permission: "attendance:read" },
+            { href: getTenantUrl("/admin/badges"), label: t("nav.badges"), icon: QrCode, permission: "attendance:manage" },
+            { href: getTenantUrl("/admin/teacher-hours"), label: t("nav.teacherHours"), icon: Clock, permission: "teacher_progress:read" },
+          ],
+        },
+        {
+          id: "attendanceDevices", configId: "academicManagement", title: t("nav.attendance"), asTabs: true,
+          items: [
+            { href: getTenantUrl("/admin/scan"), label: t("nav.attendanceScan"), icon: ScanLine, permission: "attendance:read" },
+            { href: getTenantUrl("/admin/kiosk-devices"), label: t("nav.kioskDevices"), icon: ScanLine, permission: "settings:read" },
+          ],
+        },
       ],
     },
     {
-      id: "planning",
-      title: t("nav.planning"),
-      icon: Calendar,
-      items: [
-        { href: getTenantUrl("/admin/schedule"), label: t("nav.schedule"), icon: Clock, permission: "schedule:read" },
-        { href: getTenantUrl("/admin/calendar"), label: t("nav.calendar"), icon: CalendarDays, permission: "settings:read" }, // Calendar often global
-        { href: getTenantUrl("/admin/bookings"), label: t("nav.bookings"), icon: CalendarCheck, permission: "rooms:read" },
-        { href: getTenantUrl("/admin/events"), label: t("nav.events"), icon: PartyPopper, permission: "events:read" },
+      id: "finances", title: t("nav.financesSection"), icon: Wallet, titleConfigId: "financesSection",
+      groups: [
+        {
+          id: "financesSection", configId: "financesSection", title: t("nav.financesSection"), asTabs: true,
+          items: [
+            { href: getTenantUrl("/admin/finances"), label: t("nav.finances"), icon: CreditCard, permission: "fees:read" },
+            { href: getTenantUrl("/admin/inventory"), label: t("nav.inventory"), icon: Package, permission: "invoices:read" },
+            { href: getTenantUrl("/admin/orders"), label: t("nav.orderReception"), icon: ShoppingCart, permission: "invoices:read" },
+            { href: getTenantUrl("/admin/accounting-exports"), label: t("nav.accountingExports"), icon: Receipt, permission: "fees:manage" },
+          ],
+        },
       ],
     },
     {
-      id: "attendance",
-      title: t("nav.attendance"),
-      icon: Activity,
-      items: [
-        { href: getTenantUrl("/admin/badges"), label: t("nav.badges"), icon: QrCode, permission: "attendance:manage" },
-        { href: getTenantUrl("/admin/live-attendance"), label: t("nav.liveAttendance"), icon: Activity, permission: "attendance:read" },
-        { href: getTenantUrl("/admin/teacher-hours"), label: t("nav.teacherHours"), icon: Clock, permission: "teacher_progress:read" },
+      id: "communication", title: t("nav.communication"), icon: MessageSquare, titleConfigId: "communication",
+      groups: [
+        {
+          id: "communication", configId: "communication", title: t("nav.communication"), asTabs: true,
+          items: [
+            { href: getTenantUrl("/admin/messages"), label: t("nav.messages"), icon: MessageSquare, permission: "messages:read" },
+            { href: getTenantUrl("/admin/announcements"), label: t("nav.announcements"), icon: Megaphone, permission: "messages:admin" },
+            { href: getTenantUrl("/admin/surveys"), label: t("nav.surveys"), icon: ClipboardList, permission: "tenant:manage" },
+            { href: getTenantUrl("/admin/forums"), label: t("nav.forums"), icon: MessageSquare, permission: "tenant:manage" },
+          ],
+        },
       ],
     },
     {
-      id: "financesSection",
-      title: t("nav.financesSection"),
-      icon: Wallet,
-      items: [
-        { href: getTenantUrl("/admin/finances"), label: t("nav.finances"), icon: CreditCard, permission: "fees:read" },
-        { href: getTenantUrl("/admin/inventory"), label: t("nav.inventory"), icon: Package, permission: "invoices:read" },
-        { href: getTenantUrl("/admin/orders"), label: t("nav.orderReception"), icon: ShoppingCart, permission: "invoices:read" },
-        { href: getTenantUrl("/admin/accounting-exports"), label: t("nav.accountingExports"), icon: Receipt, permission: "fees:manage" },
-      ],
-    },
-    {
-      id: "learning",
-      title: t("nav.learning"),
-      icon: Monitor,
-      items: [
-        { href: getTenantUrl("/admin/elearning"), label: t("nav.elearning"), icon: Monitor, permission: "homework:read" },
-        { href: getTenantUrl("/admin/library"), label: t("nav.library"), icon: Library, permission: "homework:read" }, // Loose permission mapping
-        { href: getTenantUrl("/admin/gamification"), label: t("nav.gamification"), icon: Award, permission: "school_life:read" },
-      ],
-    },
-    {
-      id: "studentLife",
-      title: t("nav.studentLife"),
-      icon: UsersIcon,
-      items: [
-        { href: getTenantUrl("/admin/clubs"), label: t("nav.clubs"), icon: UsersIcon, permission: "events:read" },
-        { href: getTenantUrl("/admin/careers"), label: t("nav.careers"), icon: GraduationCap, permission: "users:read" },
-        { href: getTenantUrl("/admin/alumni-mentors"), label: t("nav.alumniMentors"), icon: Users, permission: "users:read" },
-        { href: getTenantUrl("/admin/alumni-requests"), label: t("nav.alumniRequests"), icon: FileText, permission: "users:read" },
-        // Sensitive nominative alerts: visible only to roles accepted by the API,
-        // never to teachers, students or parents with broad read permissions.
-        ...(roles.some(role => ["TENANT_ADMIN", "DIRECTOR", "SUPER_ADMIN"].includes(role))
-          ? [{ href: getTenantUrl("/admin/early-warnings"), label: t("nav.earlyWarnings"), icon: Brain, permission: "students:read" as Permission }]
-          : []),
-      ],
-    },
-    {
-      id: "communication",
-      title: t("nav.communication"),
-      icon: Megaphone,
-      items: [
-        { href: getTenantUrl("/admin/messages"), label: t("nav.messages"), icon: MessageSquare, permission: "messages:read" },
-        { href: getTenantUrl("/admin/announcements"), label: t("nav.announcements"), icon: Megaphone, permission: "messages:admin" },
-        { href: getTenantUrl("/admin/surveys"), label: t("nav.surveys"), icon: ClipboardList, permission: "tenant:manage" },
-        { href: getTenantUrl("/admin/forums"), label: t("nav.forums"), icon: MessageSquare, permission: "tenant:manage" },
-      ],
-    },
-    {
-      id: "administration",
-      title: t("nav.administration"),
-      icon: Cog,
-      items: [
-        { href: getTenantUrl("/admin/users"), label: t("nav.users"), icon: UsersRound, permission: "users:read" },
-        { href: getTenantUrl("/admin/hr"), label: t("nav.hr"), icon: Briefcase, permission: "hr_directory:read" }, // onglets filtrés par hr_leave / hr_contracts / hr_payroll
-        { href: getTenantUrl("/admin/security"), label: t("nav.security"), icon: Shield, permission: "tenant:manage" },
-        { href: getTenantUrl("/admin/exports"), label: t("nav.exports"), icon: Download, permission: "students:export" },
-        { href: getTenantUrl("/admin/data-import"), label: t("nav.dataImport"), icon: Upload, permission: "students:import" },
-        { href: getTenantUrl("/admin/audit-logs"), label: t("nav.auditLogs"), icon: Activity, permission: "tenant:manage" },
-        { href: getTenantUrl("/admin/incidents"), label: t("nav.incidents"), icon: Shield, permission: "tenant:manage" },
-        { href: getTenantUrl("/admin/data-quality"), label: t("nav.dataQuality"), icon: Activity, permission: "settings:manage" },
-        { href: getTenantUrl("/admin/public-pages"), label: t("nav.publicPages"), icon: Globe, permission: "settings:manage" },
-        { href: getTenantUrl("/admin/public-pages/messages"), label: t("nav.receivedMessages"), icon: Inbox, permission: "settings:manage" },
-        { href: getTenantUrl("/admin/settings"), label: t("nav.settings"), icon: Settings, permission: "settings:read" },
+      id: "administration", title: t("nav.administration"), icon: Cog, titleConfigId: "administration",
+      groups: [
+        {
+          id: "administration", configId: "administration", title: t("nav.administration"), asTabs: true,
+          items: [
+            { href: getTenantUrl("/admin/users"), label: t("nav.users"), icon: UsersRound, permission: "users:read" },
+            { href: getTenantUrl("/admin/hr"), label: t("nav.hr"), icon: Briefcase, permission: "hr_directory:read" }, // onglets filtrés par hr_leave / hr_contracts / hr_payroll
+            { href: getTenantUrl("/admin/settings"), label: t("nav.settings"), icon: Settings, permission: "settings:read" },
+            { href: getTenantUrl("/admin/public-pages"), label: t("nav.publicPages"), icon: Globe, permission: "settings:manage" },
+            { href: getTenantUrl("/admin/public-pages/messages"), label: t("nav.receivedMessages"), icon: Inbox, permission: "settings:manage" },
+          ],
+        },
+        {
+          id: "dataTracking", configId: "administration", title: t("nav.dataTracking"),
+          items: [
+            { href: getTenantUrl("/admin/security"), label: t("nav.security"), icon: Shield, permission: "tenant:manage" },
+            { href: getTenantUrl("/admin/audit-logs"), label: t("nav.auditLogs"), icon: Activity, permission: "tenant:manage" },
+            { href: getTenantUrl("/admin/incidents"), label: t("nav.incidents"), icon: Shield, permission: "tenant:manage" },
+            { href: getTenantUrl("/admin/data-quality"), label: t("nav.dataQuality"), icon: Activity, permission: "settings:manage" },
+            { href: getTenantUrl("/admin/data-import"), label: t("nav.dataImport"), icon: Upload, permission: "students:import" },
+            { href: getTenantUrl("/admin/exports"), label: t("nav.exports"), icon: Download, permission: "students:export" },
+          ],
+        },
+        {
+          id: "guides", configId: "guides", title: t("nav.guides"),
+          items: [
+            { href: getTenantUrl("/admin/documentation"), label: t("nav.documentation"), icon: BookOpen, permission: "guides:read" },
+            { href: getTenantUrl("/admin/university-guide"), label: isUniversity ? t("nav.universityGuide") : t("nav.schoolGuide"), icon: BookOpen, permission: "guides:read" },
+            { href: getTenantUrl("/admin/testing-guide"), label: t("nav.testingGuide"), icon: TestTube2, permission: "guides:read" },
+          ],
+        },
       ],
     },
   ], [t, getTenantUrl, isSuperAdmin, roles, StudentsLabel, termsLabel, levelLabel, classroomLabel, subjectsLabel, isUniversity]);
 
-  // Filter sections and items based on permissions
-  const navSections = useMemo(() => {
-    return allNavSections
-      .map(section => {
-        // Filter items based on permission
-        const filteredItems = section.items.filter(item => {
-          if (!isPathEnabled(item.href)) return false;
-          if (!item.permission) return true; // Show if no permission required (public/basic)
-          return hasPermission(roles, item.permission);
-        });
-
-        return {
-          ...section,
-          items: filteredItems,
-          title: menuConfig[section.id]?.label || section.title
-        };
-      })
-      .filter(section => {
-        // Only show section if it has items and is enabled in config
-        return section.items.length > 0 && menuConfig[section.id]?.enabled !== false;
-      });
-  }, [allNavSections, roles, menuConfig, isPathEnabled]); // Recalculate when roles change
+  const menuConfig = settings?.menu_config as MenuConfig | undefined;
+  const navAreas = useMemo(
+    () => visibleAreas(allNavAreas, { roles, menuConfig: menuConfig ?? {}, isPathEnabled }),
+    [allNavAreas, roles, menuConfig, isPathEnabled],
+  );
 
   // Mobile bottom nav items - most used actions (memoized to prevent infinite re-renders)
   const mobileNavItems = useMemo(() => [
@@ -357,15 +346,10 @@ export const AdminLayout = () => {
     return true; // Dashboard always visible usually
   }), [t, getTenantUrl, StudentsLabel, roles]);
 
-  const currentHref = activeHref(location.pathname, navSections.flatMap(section => section.items.map(item => item.href)));
-  const isItemActive = (href: string) => href === currentHref;
-
-  const isSectionActive = (section: NavSection) => {
-    return section.items.some(item => isItemActive(item.href));
-  };
+  const { href: currentHref, area: currentArea } = currentPlace(location.pathname, navAreas, getTenantUrl("/admin"));
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="min-h-screen bg-background">
       <ScrollProgress />
       <OfflineBanner />
       {/* Mobile Header */}
@@ -392,7 +376,7 @@ export const AdminLayout = () => {
         {/* Desktop: sticky, full viewport height, scrolls on its own — the
             page height is the content's, not the (long) menu's. */}
         <aside className={cn(
-          "fixed inset-y-0 left-0 z-50 bg-card border-r border-border transform transition-[transform,width] duration-200 ease-in-out",
+          "sidebar-surface fixed inset-y-0 left-0 z-50 transform transition-[transform,width] duration-200 ease-in-out",
           "lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0",
           sidebarWidthClass(collapsed),
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
@@ -429,36 +413,29 @@ export const AdminLayout = () => {
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 p-2 overflow-y-auto no-scrollbar">
-              {rail
-                ? navSections.map((section, index) => (
-                  <RailSection
-                    key={index}
-                    section={section}
-                    isItemActive={isItemActive}
-                    divider={index > 0}
-                  />
-                ))
-                : navSections.map((section, index) => (
-                  <NavSectionComponent
-                    key={index}
-                    section={section}
-                    isActive={isSectionActive(section)}
-                    isItemActive={isItemActive}
-                    onItemClick={() => setSidebarOpen(false)}
-                    isCompact={isCompact}
-                  />
-                ))}
+            <nav aria-label={t("nav.mainMenu")} className={cn("flex-1 space-y-1 overflow-y-auto no-scrollbar", rail ? "p-2" : "p-3")}>
+              {navAreas.map((area) => (
+                <SidebarLink
+                  key={area.id}
+                  to={areaPages(area)[0].href}
+                  label={area.title}
+                  icon={area.icon}
+                  active={area === currentArea}
+                  rail={rail}
+                  compact={isCompact}
+                  onClick={() => setSidebarOpen(false)}
+                />
+              ))}
             </nav>
 
             {/* User Section */}
             {rail ? (
-              <div className="p-2 border-t border-border bg-muted/30 flex flex-col items-center gap-1">
+              <div className="p-2 border-t border-border flex flex-col items-center gap-1">
                 <Link
                   to={getTenantUrl("/admin/profile")}
                   title={t("nav.profile")}
                   aria-label={t("nav.profile")}
-                  className="w-10 h-10 rounded-xl bg-gradient-primary flex items-center justify-center text-white font-semibold shadow-colored"
+                  className="sidebar-avatar"
                 >
                   {profile?.first_name?.[0]}{profile?.last_name?.[0]}
                 </Link>
@@ -468,18 +445,21 @@ export const AdminLayout = () => {
                 </Button>
               </div>
             ) : (
-            <div className="p-3 border-t border-border bg-muted/30">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-primary flex items-center justify-center text-white font-semibold shadow-colored">
-                  {profile?.first_name?.[0]}{profile?.last_name?.[0]}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">
+            <div className="p-3 border-t border-border">
+              <Link
+                to={getTenantUrl("/admin/profile")}
+                onClick={() => setSidebarOpen(false)}
+                aria-label={t("nav.profile")}
+                className="mb-2 flex items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-muted"
+              >
+                <span className="sidebar-avatar">{profile?.first_name?.[0]}{profile?.last_name?.[0]}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-foreground">
                     {profile?.first_name} {profile?.last_name}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate">{profile?.email}</p>
-                </div>
-              </div>
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">{t("nav.profile")}</span>
+                </span>
+              </Link>
               <div className="hidden lg:flex items-center justify-between mb-2">
                   <Button
                     variant="ghost"
@@ -497,18 +477,9 @@ export const AdminLayout = () => {
                     <OfflineStatusDot />
                   </div>
               </div>
-              <Link to={getTenantUrl("/admin/profile")} onClick={() => setSidebarOpen(false)}>
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start gap-2 rounded-xl h-11 mb-2 text-muted-foreground hover:text-foreground hover:bg-muted"
-                >
-                  <UserCog className="w-4 h-4" />
-                  {t("nav.profile")}
-                </Button>
-              </Link>
               <Button
-                variant="outline"
-                className="w-full justify-start gap-2 rounded-xl h-11"
+                variant="ghost"
+                className="h-11 w-full justify-start gap-2 text-muted-foreground"
                 onClick={signOut}
               >
                 <LogOut className="w-4 h-4" />
@@ -535,6 +506,7 @@ export const AdminLayout = () => {
 
         {/* Main Content */}
         <main className="flex-1 min-w-0 pt-14 lg:pt-0 pb-20 lg:pb-0 min-h-screen w-full overflow-x-hidden">
+          {currentArea && <SectionTabs area={currentArea} currentHref={currentHref} />}
           <AnimatePresence mode="wait">
             <PageTransition key={location.pathname}>
               <div className="page-container">
@@ -555,109 +527,3 @@ export const AdminLayout = () => {
     </div>
   );
 };
-
-interface NavSectionComponentProps {
-  section: NavSection;
-  isActive: boolean;
-  isItemActive: (href: string) => boolean;
-  onItemClick: () => void;
-  isCompact?: boolean;
-}
-
-const NavSectionComponent = ({ section, isActive, isItemActive, onItemClick, isCompact }: NavSectionComponentProps) => {
-  const [isOpen, setIsOpen] = useState(section.defaultOpen || isActive);
-
-  useEffect(() => {
-    if (isActive) setIsOpen(true);
-  }, [isActive]);
-
-  return (
-    <Collapsible open={isOpen} onOpenChange={setIsOpen} className="mb-1">
-      <CollapsibleTrigger asChild>
-        <button
-          className={cn(
-            "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-            isActive
-              ? "bg-primary/10 text-primary"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            isCompact && "py-1.5"
-          )}
-        >
-          <div className="flex items-center gap-2">
-            <section.icon className="w-4 h-4" />
-            <span>{section.title}</span>
-          </div>
-          {isOpen ? (
-            <ChevronDown className="w-4 h-4" />
-          ) : (
-            <ChevronRight className="w-4 h-4" />
-          )}
-        </button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="pl-4 mt-1 space-y-0.5">
-        {section.items.map((item) => {
-          const active = isItemActive(item.href);
-          return (
-            <Link
-              key={item.href}
-              to={item.href}
-              onClick={onItemClick}
-              className={cn(
-                "flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all duration-200 group relative",
-                active
-                  ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 font-medium"
-                  : "text-muted-foreground hover:bg-primary/10 hover:text-primary",
-                isCompact && "py-1"
-              )}
-            >
-              <item.icon className={cn(
-                "w-4 h-4 transition-transform group-hover:scale-110",
-                active ? "text-primary-foreground" : "text-muted-foreground group-hover:text-primary"
-              )} />
-              <span className="truncate">{item.label}</span>
-              {active && (
-                <motion.div
-                  layoutId="active-nav"
-                  className="absolute left-0 w-1 h-4 bg-primary-foreground rounded-r-full"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                />
-              )}
-            </Link>
-          );
-        })}
-      </CollapsibleContent>
-    </Collapsible>
-  );
-};
-
-interface RailSectionProps {
-  section: NavSection;
-  isItemActive: (href: string) => boolean;
-  divider: boolean;
-}
-
-/** Collapsed desktop sidebar: one icon per page, label as tooltip. */
-const RailSection = ({ section, isItemActive, divider }: RailSectionProps) => (
-  <div className={cn("flex flex-col items-center gap-1", divider && "mt-2 pt-2 border-t border-border")}>
-    {section.items.map((item) => {
-      const active = isItemActive(item.href);
-      return (
-        <Link
-          key={item.href}
-          to={item.href}
-          title={item.label}
-          aria-label={item.label}
-          className={cn(
-            "flex items-center justify-center w-10 h-10 rounded-lg transition-colors",
-            active
-              ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-              : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-          )}
-        >
-          <item.icon className="w-5 h-5" />
-        </Link>
-      );
-    })}
-  </div>
-);

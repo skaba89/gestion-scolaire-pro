@@ -136,6 +136,10 @@
         "later": "Plus tard"
     },
     "nav": {
+        "teaching": "Enseignement",
+        "dataTracking": "Données et suivi",
+        "mainMenu": "Menu principal",
+        "sectionPages": "Pages : {{section}}",
         "evaluationPeriods": "Périodes d'évaluation",
         "collapseSidebar": "Réduire le menu",
         "expandSidebar": "Agrandir le menu",

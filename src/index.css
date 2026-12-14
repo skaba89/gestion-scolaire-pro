@@ -11,80 +11,82 @@
 
 @layer base {
   :root {
-    /* ── Core Brand — Refined Slate-Blue (institutional, trustworthy) ── */
-    --background: 220 20% 97.5%;
-    --foreground: 222 47% 11%;
+    /* ── Palette du lot 3 (2026-12) : bleu nuit, bleu, ocre, vert, rouge. Voir src/lib/palette.ts ── */
+    --background: 210 33% 98%;
+    --foreground: 212 39% 13%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 212 39% 13%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 212 39% 13%;
 
-    /* Primary — Deep Sapphire (authoritative, modern) */
-    --primary: 224 76% 48%;
+    /* Primary — bleu nuit : menu et bouton principal */
+    --primary: 211 55% 20%;
     --primary-foreground: 0 0% 100%;
 
-    /* Secondary — Cool Slate */
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 222 47% 11%;
+    /* Secondary — fond doux */
+    --secondary: 210 28% 93%;
+    --secondary-foreground: 212 39% 13%;
 
-    /* Muted — Subtle Cool Gray */
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;
+    /* Muted — zones secondaires */
+    --muted: 210 33% 96%;
+    --muted-foreground: 215 14% 39%;
 
-    /* Accent — Vivid Teal */
-    --accent: 173 80% 40%;
+    /* Accent — bleu : liens et graphiques */
+    --accent: 212 69% 39%;
     --accent-foreground: 0 0% 100%;
 
-    /* Semantic Colors — vibrant but accessible */
-    --destructive: 0 72% 51%;
+    /* États — ocre : seulement ce qui attend une action */
+    --destructive: 3 71% 41%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 152 69% 41%;
+    --success: 150 62% 30%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
+    --warning: 40 89% 60%;
+    --warning-foreground: 212 39% 13%;
+    /* Texte ocre lisible sur fond clair : l'ocre lui-même est réservé aux fonds. */
+    --warning-text: 41 100% 21%;
 
-    --info: 205 84% 50%;
+    --info: 212 69% 39%;
     --info-foreground: 0 0% 100%;
 
     /* UI Chrome */
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 224 76% 48%;
+    --border: 213 21% 90%;
+    --input: 213 19% 77%;
+    --ring: 212 69% 39%;
 
     --radius: 0.625rem;
 
-    /* Sidebar — Dark Charcoal (refined, less blue-heavy) */
-    --sidebar-background: 222 47% 11%;
-    --sidebar-foreground: 220 20% 88%;
+    /* Sidebar — bleu nuit */
+    --sidebar-background: 211 55% 20%;
+    --sidebar-foreground: 210 32% 84%;
     --sidebar-primary: 0 0% 100%;
-    --sidebar-primary-foreground: 222 47% 11%;
-    --sidebar-accent: 224 76% 48%;
+    --sidebar-primary-foreground: 211 55% 20%;
+    --sidebar-accent: 210 45% 31%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 222 30% 18%;
-    --sidebar-ring: 224 76% 48%;
+    --sidebar-border: 210 40% 30%;
+    --sidebar-ring: 40 89% 60%;
 
     /* Theme Palette */
-    --navy: 222 47% 11%;
-    --navy-light: 222 30% 22%;
-    --slate-blue: 224 76% 48%;
-    --sky: 205 84% 50%;
+    --navy: 211 55% 20%;
+    --navy-light: 210 45% 31%;
+    --slate-blue: 212 69% 39%;
+    --sky: 212 69% 39%;
     --teal: 173 80% 40%;
-    --emerald: 152 69% 41%;
-    --amber: 38 92% 50%;
+    --emerald: 150 62% 30%;
+    --amber: 40 89% 60%;
     --coral: 11 80% 56%;
     --purple: 263 70% 55%;
     --rose: 350 65% 50%;
 
-    /* Premium Gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(224 76% 48%) 0%, hsl(263 70% 55%) 100%);
-    --gradient-hero: linear-gradient(135deg, hsl(222 47% 11%) 0%, hsl(222 30% 18%) 100%);
-    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(220 20% 98%) 100%);
-    --gradient-success: linear-gradient(135deg, hsl(152 69% 41%) 0%, hsl(173 80% 40%) 100%);
-    --gradient-warm: linear-gradient(135deg, hsl(38 92% 50%) 0%, hsl(11 80% 56%) 100%);
+    /* Aplats (les dégradés décoratifs ont été retirés, lot 3) */
+    --gradient-primary: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
+    --gradient-hero: linear-gradient(hsl(var(--navy)), hsl(var(--navy)));
+    --gradient-card: linear-gradient(hsl(var(--card)), hsl(var(--card)));
+    --gradient-success: linear-gradient(hsl(var(--success)), hsl(var(--success)));
+    --gradient-warm: linear-gradient(hsl(var(--warning)), hsl(var(--warning)));
     --gradient-glass: linear-gradient(135deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.15) 100%);
 
     /* Elevation Shadows (softer, more natural) */
@@ -93,51 +95,55 @@
     --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -2px rgba(0,0,0,0.05);
     --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.05);
     --shadow-xl: 0 20px 25px -5px rgba(0,0,0,0.08), 0 8px 10px -6px rgba(0,0,0,0.04);
-    --shadow-glow: 0 0 24px hsl(224 76% 48% / 0.15);
-    --shadow-glow-accent: 0 0 32px hsl(173 80% 40% / 0.18);
-    --shadow-colored: 0 4px 14px -3px hsl(224 76% 48% / 0.25);
+    --shadow-glow: 0 0 24px hsl(var(--primary) / 0.12);
+    --shadow-glow-accent: 0 0 32px hsl(var(--accent) / 0.14);
+    --shadow-colored: 0 2px 8px -2px hsl(var(--primary) / 0.25);
   }
 
   .dark {
-    --background: 222 47% 5%;
+    --background: 212 48% 7%;
     --foreground: 220 20% 95%;
 
-    --card: 222 40% 9%;
+    --card: 212 42% 11%;
     --card-foreground: 220 20% 95%;
 
-    --popover: 222 40% 9%;
+    --popover: 212 42% 11%;
     --popover-foreground: 220 20% 95%;
 
-    --primary: 224 76% 60%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 211 68% 66%;
+    --primary-foreground: 212 48% 11%;
 
-    --secondary: 222 30% 15%;
+    --secondary: 212 32% 18%;
     --secondary-foreground: 220 20% 95%;
 
-    --muted: 222 30% 15%;
-    --muted-foreground: 220 14% 58%;
+    --muted: 212 32% 16%;
+    --muted-foreground: 213 19% 68%;
 
-    --accent: 173 70% 45%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 211 68% 62%;
+    --accent-foreground: 212 48% 11%;
 
-    --destructive: 0 62% 50%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 3 78% 66%;
+    --destructive-foreground: 212 48% 11%;
 
-    --success: 152 69% 38%;
-    --success-foreground: 0 0% 100%;
+    --success: 150 50% 45%;
+    --success-foreground: 212 48% 11%;
 
-    --border: 222 25% 16%;
-    --input: 222 25% 16%;
-    --ring: 224 76% 60%;
+    --warning-text: 40 89% 66%;
+    --info: 211 68% 62%;
+    --info-foreground: 212 48% 11%;
 
-    --sidebar-background: 222 47% 4%;
+    --border: 212 30% 20%;
+    --input: 212 26% 30%;
+    --ring: 211 68% 66%;
+
+    --sidebar-background: 212 52% 10%;
     --sidebar-foreground: 220 20% 88%;
-    --sidebar-primary: 224 76% 60%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 30% 15%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 211 55% 20%;
+    --sidebar-accent: 212 38% 22%;
     --sidebar-accent-foreground: 220 20% 95%;
-    --sidebar-border: 222 25% 14%;
-    --sidebar-ring: 224 76% 60%;
+    --sidebar-border: 212 35% 18%;
+    --sidebar-ring: 40 89% 60%;
 
     --gradient-glass: linear-gradient(135deg, hsl(222 40% 9% / 0.95) 0%, hsl(222 40% 9% / 0.8) 100%);
   }
@@ -223,9 +229,9 @@
 
   .hero-pattern {
     background-image: 
-      radial-gradient(circle at 20% 30%, hsl(243 75% 59% / 0.15) 0%, transparent 40%),
-      radial-gradient(circle at 80% 70%, hsl(199 89% 48% / 0.1) 0%, transparent 40%),
-      radial-gradient(circle at 50% 50%, hsl(262 83% 58% / 0.08) 0%, transparent 60%);
+      radial-gradient(circle at 20% 30%, hsl(var(--info) / 0.25) 0%, transparent 40%),
+      radial-gradient(circle at 80% 70%, hsl(var(--info) / 0.15) 0%, transparent 40%),
+      radial-gradient(circle at 50% 50%, hsl(var(--info) / 0.1) 0%, transparent 60%);
   }
 
   /* Glass Effect */
@@ -282,13 +288,6 @@
     box-shadow: var(--shadow);
   }
 
-  .stat-card::after {
-    content: '';
-    @apply absolute top-0 right-0 w-32 h-32 rounded-full blur-3xl opacity-10;
-    background: hsl(var(--primary));
-    transform: translate(30%, -30%);
-  }
-
   .stat-card:hover {
     box-shadow: var(--shadow-md);
     @apply -translate-y-0.5;
@@ -302,6 +301,31 @@
 
   .nav-link.active {
     @apply text-primary bg-primary/10;
+  }
+
+  /* Menu latéral de tous les portails : les variables sont redéfinies ici pour que les composants
+     posés dessus (boutons, logo, cloche) s'adaptent sans style particulier. Les menus déroulants
+     sortent de ce bloc (portail) et gardent les couleurs de la page. */
+  .sidebar-surface {
+    --background: var(--sidebar-background);
+    --card: var(--sidebar-background);
+    --foreground: 0 0% 100%;
+    --card-foreground: 0 0% 100%;
+    --muted: var(--sidebar-accent);
+    --muted-foreground: var(--sidebar-foreground);
+    --secondary: var(--sidebar-accent);
+    --secondary-foreground: 0 0% 100%;
+    --primary: var(--sidebar-primary);
+    --primary-foreground: var(--sidebar-primary-foreground);
+    --border: var(--sidebar-border);
+    --input: var(--sidebar-border);
+    --ring: var(--sidebar-ring);
+    --gradient-primary: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
+    @apply bg-background text-foreground;
+  }
+
+  .sidebar-avatar {
+    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground;
   }
 
   /* Sidebar Styles - Enhanced */
@@ -392,7 +416,7 @@
 
   .btn-gradient:hover {
     @apply -translate-y-0.5;
-    box-shadow: 0 8px 24px -4px hsl(243 75% 59% / 0.4);
+    box-shadow: 0 8px 24px -4px hsl(var(--primary) / 0.3);
   }
 
   .btn-gradient:active {

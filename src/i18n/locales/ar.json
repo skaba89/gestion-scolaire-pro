@@ -125,6 +125,10 @@
     "later": "لاحقًا"
   },
   "nav": {
+    "teaching": "التدريس",
+    "dataTracking": "البيانات والمتابعة",
+    "mainMenu": "القائمة الرئيسية",
+    "sectionPages": "الصفحات: {{section}}",
     "evaluationPeriods": "فترات التقييم",
     "dashboard": "لوحة التحكم",
     "students": "الطلاب",

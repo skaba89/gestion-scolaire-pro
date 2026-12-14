@@ -125,6 +125,10 @@
     "later": "Más tarde"
   },
   "nav": {
+    "teaching": "Enseñanza",
+    "dataTracking": "Datos y seguimiento",
+    "mainMenu": "Menú principal",
+    "sectionPages": "Páginas: {{section}}",
     "evaluationPeriods": "Períodos de evaluación",
     "dashboard": "Panel",
     "students": "Estudiantes",

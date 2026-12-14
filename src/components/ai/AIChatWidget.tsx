@@ -198,7 +198,7 @@ export const AIChatWidget = () => {
         onClick={toggleChat}
         className={cn(
           "fixed bottom-20 lg:bottom-6 right-4 z-50 h-14 w-14 rounded-full shadow-lg",
-          "bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500",
+          "bg-primary hover:bg-primary/90",
           "text-white border-0",
           "transition-all duration-300 hover:scale-105",
           isOpen && "rotate-0",
@@ -230,7 +230,7 @@ export const AIChatWidget = () => {
           )}
         >
           {/* ── Header ── */}
-          <CardHeader className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-t-lg py-3 px-4 flex flex-row items-center justify-between">
+          <CardHeader className="bg-primary text-primary-foreground rounded-t-lg py-3 px-4 flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-base font-medium">
               <Sparkles className="h-5 w-5" />
               <span>{t("aiChat.title")}</span>
@@ -310,7 +310,7 @@ export const AIChatWidget = () => {
                         className={cn(
                           "max-w-[80%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-line leading-relaxed",
                           message.role === "user"
-                            ? "bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-br-md"
+                            ? "bg-primary text-primary-foreground rounded-br-md"
                             : message.isError
                               ? "bg-destructive/10 text-destructive border border-destructive/20 rounded-bl-md"
                               : "bg-muted text-foreground rounded-bl-md",
@@ -438,7 +438,7 @@ export const AIChatWidget = () => {
                     onClick={handleSend}
                     disabled={isLoading || !input.trim()}
                     size="icon"
-                    className="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white border-0"
+                    className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground border-0"
                     aria-label={t("aiChat.send")}
                   >
                     <MessageSquare className="h-4 w-4" />

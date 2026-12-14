@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ConsoleMessage, type Page, type Response } from '@playwright/test';
-import { API, api, credentials, stateFile, ulsUrl, type UlsRole } from './helpers';
+import { API, api, credentials, stateFile, ulsUrl, type UlsRole, collectMenuLinks } from './helpers';
 
 /**
  * Parcours 9 — recette des portails par rôle (B7).
@@ -122,24 +122,7 @@ async function textAnomalies(page: Page): Promise<string[]> {
 }
 
 async function menuLinks(page: Page, prefix: string): Promise<string[]> {
-  const collect = async () =>
-    page.locator('aside a[href], nav a[href]').evaluateAll((links) =>
-      links.map((a) => (a.getAttribute('href') ?? '').split(/[?#]/)[0]),
-    );
-  const hrefs = new Set(await collect());
-  // Sections repliables (éventuellement en accordéon) : ouvrir chacune une
-  // fois, avec un délai borné, et cumuler les liens visibles après chaque
-  // ouverture.
-  const triggers = page.locator('aside nav button[aria-expanded]');
-  const count = await triggers.count();
-  for (let i = 0; i < count; i++) {
-    const trigger = triggers.nth(i);
-    if ((await trigger.getAttribute('aria-expanded')) === 'false') {
-      await trigger.click({ timeout: 3_000 }).catch(() => undefined);
-    }
-    for (const h of await collect()) hrefs.add(h);
-  }
-  return [...hrefs].filter((h) => h.startsWith(prefix)).sort();
+  return (await collectMenuLinks(page)).filter((h) => h.startsWith(prefix)).sort();
 }
 
 async function inspect(page: Page, href: string, prefix: string, slug: string): Promise<string[]> {

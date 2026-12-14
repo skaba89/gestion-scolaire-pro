@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
-import { API, api, credentials, loginThroughUi, ulsUrl } from './helpers';
+import { API, api, credentials, loginThroughUi, ulsUrl, collectMenuLinks } from './helpers';
 
 /**
  * Parcours 23 — lot B3 : un compte limité à un cycle ne voit que ses écrans.
@@ -103,18 +103,7 @@ test.describe('Lot B3 — menus d\'un compte limité à un cycle', () => {
 });
 
 async function menuLinks(page: Page, prefix: string): Promise<string[]> {
-  const collect = async () => page.locator('aside a[href], nav a[href]').evaluateAll((links) =>
-    links.map((a) => (a.getAttribute('href') ?? '').split(/[?#]/)[0]));
-  const hrefs = new Set(await collect());
-  const triggers = page.locator('aside nav button[aria-expanded]');
-  for (let i = 0; i < await triggers.count(); i++) {
-    const trigger = triggers.nth(i);
-    if ((await trigger.getAttribute('aria-expanded')) === 'false') {
-      await trigger.click({ timeout: 3_000 }).catch(() => undefined);
-    }
-    for (const h of await collect()) hrefs.add(h);
-  }
-  return [...hrefs].filter((h) => h === prefix || h.startsWith(`${prefix}/`)).sort();
+  return (await collectMenuLinks(page)).filter((h) => h === prefix || h.startsWith(`${prefix}/`)).sort();
 }
 
 /** Ouvre un écran par navigation interne et renvoie les refus 403 de l'API (méthode + chemin). */

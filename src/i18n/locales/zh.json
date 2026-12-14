@@ -125,6 +125,10 @@
     "later": "稍后"
   },
   "nav": {
+    "teaching": "教学",
+    "dataTracking": "数据与监控",
+    "mainMenu": "主菜单",
+    "sectionPages": "页面：{{section}}",
     "evaluationPeriods": "评估周期",
     "dashboard": "仪表板",
     "students": "学生",

@@ -20,9 +20,10 @@ test.describe.serial('Alertes précoces — direction scolaire', () => {
     };
 
     await page.goto(ulsUrl('/admin'));
-    // The student-life section is collapsed by default on desktop.
-    await page.getByRole('button', { name: /Vie Étudiante|Vie scolaire/i }).click();
-    const link = page.getByRole('link', { name: 'Alertes précoces' });
+    // Menu « Étudiants », puis liste « Vie étudiante » parmi ses onglets.
+    await page.locator('aside nav').getByRole('link', { name: /^(Étudiants|Élèves)$/ }).click();
+    await page.locator('main nav').getByRole('button', { name: /Vie Étudiante|Vie scolaire/i }).click();
+    const link = page.getByRole('menuitem', { name: 'Alertes précoces' });
     await expect(link).toBeVisible();
     const summaryLoaded = page.waitForResponse(resp =>
       resp.url().includes('/school-life/early-warnings/summary/') &&

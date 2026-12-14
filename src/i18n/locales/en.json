@@ -136,6 +136,10 @@
     "later": "Later"
   },
   "nav": {
+    "teaching": "Teaching",
+    "dataTracking": "Data and monitoring",
+    "mainMenu": "Main menu",
+    "sectionPages": "Pages: {{section}}",
     "evaluationPeriods": "Grading periods",
     "overview": "Overview",
     "dashboard": "Dashboard",

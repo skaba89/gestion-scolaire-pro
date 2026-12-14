@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import i18n, { getUserLanguage } from "@/i18n/config";
 import { apiClient } from "@/api/client";
+import { DEFAULT_PALETTE } from "@/lib/palette";
 
 // Types from existing useSettings
 export interface TenantSettingsSchema {
@@ -34,9 +35,7 @@ export interface TenantSettingsSchema {
 }
 
 export const DEFAULT_SETTINGS: TenantSettingsSchema = {
-    primary_color: "#3b82f6",
-    secondary_color: "#64748b",
-    accent_color: "#f59e0b",
+    ...DEFAULT_PALETTE,
     name: "École",
     show_logo_text: true,
     theme_mode: "auto",
@@ -44,9 +43,6 @@ export const DEFAULT_SETTINGS: TenantSettingsSchema = {
     sidebar_layout: "standard",
     sidebar_variant: "sidebar",
     font_family: "Inter",
-    menu_active_color: "#3b82f6",
-    menu_bg_color: "#ffffff",
-    tab_active_color: "#3b82f6",
     student_label_mode: "automatic",
     language: "fr",
 };
