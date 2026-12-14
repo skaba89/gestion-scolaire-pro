@@ -1,9 +1,8 @@
 """POST /payments/send-reminders/ — WhatsApp business-event wiring.
 
 Verifies the endpoint enqueues a tracked send_whatsapp_notification job per
-overdue invoice with a phone number, with a stable per-invoice idempotency
-key (so calling this endpoint twice for the same invoice never double-sends
-via the Arq queue's own de-duplication — see app/core/jobs.py:enqueue_job).
+family with a phone number, with a stable per-family, per-day idempotency key
+(see app/services/debt_reminders.py — cas détaillés dans test_debt_reminders.py).
 
 Postgres-only: invoices/students are RLS-scoped tables, exercised against
 Postgres elsewhere in this suite (see test_payment_sequential_reference.py).
@@ -87,12 +86,14 @@ def _as_tenant_admin(tenant_id: str) -> dict:
 
 @pytest.fixture(autouse=True)
 def _clear_overrides():
+    from app.api.v1.endpoints.finance import payments
+    payments.limiter.reset()  # 3 envois par minute et par adresse, partagés avec les autres modules
     yield
     app.dependency_overrides.pop(get_current_user, None)
 
 
 class TestWhatsAppReminderEnqueue:
-    def test_enqueues_one_whatsapp_job_per_invoice_with_phone(self):
+    def test_enqueues_one_whatsapp_job_per_family_with_phone(self):
         tenant_id = _make_tenant()
         invoice_id, student_id = _make_overdue_invoice_with_parent(tenant_id)
         headers = _as_tenant_admin(tenant_id)
@@ -111,7 +112,8 @@ class TestWhatsAppReminderEnqueue:
         assert wa_call.kwargs["event_type"] == "payment_reminder"
         assert wa_call.kwargs["to_phone"] == "+224623456789"
         assert wa_call.kwargs["student_id"] == student_id
-        assert wa_call.kwargs["_job_id"] == f"wa:payment_reminder:{invoice_id}"
+        assert wa_call.kwargs["_job_id"] .startswith(
+            f"wa:payment_reminder:{wa_call.kwargs['parent_id']}:{date.today().isoformat()}:")
 
         reminder_call = next(c for c in mock_enqueue.await_args_list if c.args[0] == "deliver_payment_reminders")
         assert len(reminder_call.kwargs["deliveries"]) == 1

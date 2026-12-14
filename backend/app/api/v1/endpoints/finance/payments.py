@@ -6,6 +6,7 @@ import json
 import logging
 from typing import Optional, List, Any
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -28,6 +29,9 @@ from app.core.parent_scope import parent_student_filter
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_refs import ensure_refs_in_tenant
 from app.core.tenant_resolution import resolve_current_tenant_id
+from app.services.debt_reminders import (
+    OVERDUE_AMOUNT_SQL, SCHEDULE_JOIN_SQL, ReminderPlan, build_reminder_plan,
+)
 from app.services.payment_gateways import get_gateway
 from app.utils.audit import log_audit
 from app.core.idempotency import get_idempotent_response_or_lock, new_idempotency_record
@@ -121,7 +125,8 @@ class FeeUpdate(BaseModel):
     amount: Optional[float] = Field(None, gt=0, le=10_000_000)
 
 class InvoiceReminderRequest(BaseModel):
-    invoice_ids: Optional[List[str]] = None  # None = tous les impayés
+    # None = toutes les sommes en retard. Au-delà de 500 : refus explicite, jamais de coupe silencieuse.
+    invoice_ids: Optional[List[str]] = Field(None, max_length=500)
 
 
 # ─── Payment endpoints ────────────────────────────────────────────────────────
@@ -168,13 +173,13 @@ def finance_overview(
     invoices = db.execute(text(f"""
         SELECT COUNT(*) AS total_invoices,
                COUNT(*) FILTER (WHERE i.status = 'PAID') AS paid_invoices,
-               COUNT(*) FILTER (WHERE i.status = 'OVERDUE') AS overdue_invoices,
+               COUNT(*) FILTER (WHERE {OVERDUE_AMOUNT_SQL} > 0) AS overdue_invoices,
                COALESCE(SUM(
                    CASE WHEN i.status NOT IN ('PAID', 'CANCELLED')
                         THEN GREATEST(i.total_amount - COALESCE(i.paid_amount, 0), 0)
                         ELSE 0 END
                ), 0) AS outstanding_amount
-        FROM invoices i
+        FROM invoices i{SCHEDULE_JOIN_SQL}
         WHERE i.tenant_id = :tenant_id {invoice_filter}{inv_scope_sql}
     """).bindparams(*inv_scope_binds), {"tenant_id": tenant_id, **invoice_scope}).mappings().one()
     payments = db.execute(text(f"""
@@ -995,12 +1000,12 @@ def _deliver_reminders_background(svc, deliveries: list) -> None:
     """Send push/email (and WhatsApp as a fallback — see below) reminders
     outside the request path.
 
-    Up to 200 invoices × several external calls each can take minutes;
-    the HTTP worker must not be held for that.
+    Several external calls per family can take minutes; the HTTP worker
+    must not be held for that (REMINDER_BATCH_SIZE families per job).
 
     WhatsApp is normally sent separately via the tracked Arq pipeline
     (send_payment_reminders() enqueues send_whatsapp_notification per
-    invoice, logged in notification_events with retry/webhook-status
+    family, logged in notification_events with retry/webhook-status
     tracking) — each delivery dict here carries a "_skip_whatsapp" flag
     set to True when that enqueue succeeded, so this path doesn't send
     WhatsApp a second time. If the enqueue failed (e.g. Redis down),
@@ -1008,7 +1013,7 @@ def _deliver_reminders_background(svc, deliveries: list) -> None:
     untracked path instead, same as before this pipeline existed —
     push/email are unaffected either way.
     """
-    results = {"whatsapp": 0, "push": 0, "email": 0, "errors": 0}
+    results = {"whatsapp": 0, "push": 0, "sms": 0, "email": 0, "errors": 0}
     original_whatsapp = getattr(svc, "whatsapp", None)
     for delivery in deliveries:
         skip_whatsapp = delivery.pop("_skip_whatsapp", False)
@@ -1019,6 +1024,8 @@ def _deliver_reminders_background(svc, deliveries: list) -> None:
                 results["whatsapp"] += 1
             if result.push:
                 results["push"] += 1
+            if result.sms:
+                results["sms"] += 1
             if result.email:
                 results["email"] += 1
             if not result.any_sent:
@@ -1033,6 +1040,104 @@ def _deliver_reminders_background(svc, deliveries: list) -> None:
     logger.info("Reminder delivery finished: %s", results)
 
 
+# Familles par tâche d'envoi : chaque tâche doit finir avant job_timeout (300 s) du worker.
+REMINDER_BATCH_SIZE = 25
+REMINDER_PREVIEW_FAMILIES = 100
+
+
+def _reminder_plan(db: Session, tenant_id, current_user: dict, invoice_ids: Optional[List[str]] = None) -> ReminderPlan:
+    """Périmètre par cycle (B2d). Liste explicite : TOUTES les factures doivent être dans le périmètre
+    (une seule hors périmètre, inexistante ou mal formée = 404, rien n'est envoyé). Sans liste : seuls
+    les élèves du périmètre sont relancés."""
+    require_invoices_in_scope(db, tenant_id, current_user, invoice_ids or [])
+    try:
+        ids = [_uuid.UUID(str(value)) for value in invoice_ids or []]
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Facture introuvable")
+    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "s.id", tag="frem")
+    return build_reminder_plan(db, tenant_id, scope_sql=scope_sql, scope_binds=scope_binds, invoice_ids=ids)
+
+
+@router.get("/reminders/preview/")
+def preview_payment_reminders(
+    request: Request,
+    db: Session = Depends(get_db),
+    # Même droit que l'envoi : ``payments:read`` est aussi celui des parents.
+    current_user: dict = Depends(require_permission("payments:write")),
+):
+    """Ce que « relancer toutes les sommes en retard » enverrait maintenant. Aucun envoi, aucune écriture."""
+    plan = _reminder_plan(db, _get_tenant_id(request, current_user, db), current_user)
+    pending = plan.to_send
+    return {
+        "families": len(pending),
+        "already_sent": len(plan.families) - len(pending),
+        "invoices": len(plan.invoices),
+        "amounts": [{"currency": currency, "amount": amount} for currency, amount in plan.totals.items()],
+        "students_without_parent": plan.students_without_parent,
+        "opted_out": sum(family.opted_out for family in pending),
+        "items": [
+            {
+                "parent_id": family.parent_id, "parent_name": family.parent_name,
+                "students": list(family.students.values()), "invoices": len(family.invoices),
+                "amount_label": family.amount_label, "oldest_due_date": family.invoices[0].due_date,
+            }
+            for family in pending[:REMINDER_PREVIEW_FAMILIES]
+        ],
+    }
+
+
+def _insert_reminder_notifications(db: Session, rows: list) -> bool:
+    try:
+        with db.begin_nested():
+            db.execute(text("""
+                INSERT INTO notifications (id, tenant_id, user_id, type, title, message, is_read, created_at)
+                VALUES (:nid, :tid, :uid, 'PAYMENT_REMINDER', 'Rappel de paiement', :msg, false, NOW())
+            """), rows)
+        return True
+    except Exception as exc:
+        logger.warning("Payment reminder notification batch of %d failed: %s", len(rows), type(exc).__name__)
+        return False
+
+
+def _record_reminders(db: Session, tenant_id, current_user: dict, invoice_ids: Optional[List[str]]):
+    """Partie base de données de l'envoi : plan, notifications dans l'application, audit, validation."""
+    # Deux clics simultanés liraient tous deux « rien d'envoyé » : un seul envoi à la fois par établissement.
+    if not db.execute(text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key, 0))"),
+                      {"key": f"payment_reminders:{tenant_id}"}).scalar():
+        raise HTTPException(status_code=409, detail="Un envoi de relances est déjà en cours. Réessayez dans un instant.")
+    from app.services.notifications import build_service_from_db
+
+    plan = _reminder_plan(db, tenant_id, current_user, invoice_ids)
+    svc = build_service_from_db(db, tenant_id)
+    results = {"in_app": 0, "in_app_failed": 0}
+    rows = [{"nid": str(_uuid.uuid4()), "tid": tenant_id, "uid": family.parent_id, "msg": family.message}
+            for family in plan.to_send]
+    for start in range(0, len(rows), 200):
+        batch = rows[start:start + 200]
+        if _insert_reminder_notifications(db, batch):
+            results["in_app"] += len(batch)
+            continue
+        # FIN-REMIND-01 : un échec n'annule ni la transaction ni les autres relances ; le lot est
+        # repris une par une, l'échec est journalisé et compté.
+        for row in batch:
+            done = _insert_reminder_notifications(db, [row])
+            results["in_app" if done else "in_app_failed"] += 1
+            if not done:
+                logger.error("Payment reminder in-app notification failed (tenant=%s parent=%s)", tenant_id, row["uid"])
+    log_audit(
+        db, user_id=current_user.get("id"), tenant_id=tenant_id, action="SEND_REMINDERS", resource_type="INVOICE",
+        details={
+            "family_count": len(plan.to_send), "invoice_count": len(plan.invoices),
+            "already_sent": len(plan.families) - len(plan.to_send),
+            "students_without_parent": plan.students_without_parent,
+            **results, "specific_ids": invoice_ids,
+        },
+    )
+    # Validé AVANT les envois externes : la trace du jour empêche un second message identique.
+    db.commit()
+    return plan, svc, results
+
+
 @router.post("/send-reminders/")
 @limiter.limit("3/minute")
 async def send_payment_reminders(
@@ -1042,162 +1147,74 @@ async def send_payment_reminders(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("payments:write")),
 ):
-    """
-    Send payment reminders via WhatsApp, push and email.
-    Fetches unpaid/overdue invoices with parent contact info.
-    External delivery runs as a background task after the response.
+    """Relance les familles : un seul message par parent, quel que soit le nombre de factures.
+
+    Une relance identique n'est pas renvoyée le même jour. La notification dans l'application est
+    toujours créée ; WhatsApp, push, SMS et e-mail respectent la préférence « paiements » du parent.
     """
     from app.core.jobs import enqueue_job
-    from app.services.notifications import build_service_from_db
 
     tenant_id = _get_tenant_id(request, current_user, db)
+    # Hors de la boucle asynchrone : des centaines d'écritures ne doivent pas bloquer les autres requêtes.
+    plan, svc, results = await run_in_threadpool(_record_reminders, db, tenant_id, current_user, body.invoice_ids)
 
-    # Périmètre par cycle (B2d). Liste explicite : TOUTES les factures doivent être dans le périmètre
-    # (une seule hors périmètre ou inexistante = 404, rien n'est envoyé, aucune tâche ni notification).
-    # Sans liste (« tous les impayés ») : seuls les élèves du périmètre sont relancés.
-    require_invoices_in_scope(db, tenant_id, current_user, body.invoice_ids or [])
-    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "s.id", tag="frem")
-
-    # Fetch invoices with parent contact details (phone + email)
-    base_query = """
-        SELECT
-            i.id, i.invoice_number, i.total_amount, i.paid_amount, i.due_date,
-            s.id AS student_id, s.first_name AS student_first, s.last_name AS student_last,
-            -- Parent contact info via parent_students
-            u.email AS parent_email,
-            u.phone AS parent_phone,
-            u.first_name AS parent_first, u.last_name AS parent_last,
-            u.id AS parent_user_id
-        FROM invoices i
-        JOIN students s ON s.id = i.student_id
-        -- FIN-REMIND-01 : le lien parent-élève est lu dans l'établissement courant uniquement.
-        LEFT JOIN parent_students ps ON ps.student_id = s.id AND ps.tenant_id = :tenant_id
-        LEFT JOIN users u ON u.id = ps.parent_id AND u.tenant_id = :tenant_id
-        WHERE i.tenant_id = :tenant_id AND i.status IN ('PENDING', 'OVERDUE')
-    """ + scope_sql
-
-    if body.invoice_ids:
-        overdue = db.execute(text(base_query + " AND i.id = ANY(:ids) LIMIT 200").bindparams(*scope_binds),
-                             {"tenant_id": tenant_id, "ids": body.invoice_ids}).fetchall()
-    else:
-        overdue = db.execute(text(base_query + " AND i.due_date < CURRENT_DATE LIMIT 100").bindparams(*scope_binds),
-                             {"tenant_id": tenant_id}).fetchall()
-
-    # Build notification service from tenant settings
-    svc = build_service_from_db(db, tenant_id)
-
-    results: dict = {"in_app": 0, "in_app_failed": 0}
+    school_name = svc.school_name if svc else "Academy Guinéenne"
     deliveries: list = []
-    count = 0
-
-    for inv in overdue:
-        student_name = f"{inv.student_first} {inv.student_last}".strip()
-        parent_name = f"{inv.parent_first or ''} {inv.parent_last or ''}".strip() or "Parent"
-        remaining = float(inv.total_amount or 0) - float(inv.paid_amount or 0)
-        amount_str = f"{remaining:,.0f}".replace(",", " ")
-        due_str = str(inv.due_date) if inv.due_date else "—"
-
-        invoice_number = inv.invoice_number or str(inv.id)[:8]
-
-        # ── WhatsApp: tracked pipeline (notification_events + retry + webhook
-        # status), one job per invoice, idempotent on invoice id so calling
-        # this endpoint twice for the same invoice never double-sends.
+    queue_available = True
+    for family in plan.to_send:
+        if family.opted_out:
+            continue
+        # WhatsApp : envoi suivi (notification_events, nouvel essai, statut du webhook).
         whatsapp_queued = False
-        if inv.parent_phone:
+        if family.phone and queue_available:
             job_id = await enqueue_job(
                 "send_whatsapp_notification",
                 tenant_id=str(tenant_id),
                 event_type="payment_reminder",
-                to_phone=inv.parent_phone,
+                to_phone=family.phone,
                 template_key="payment_reminder",
-                body_vars=[parent_name, invoice_number, amount_str, due_str, (svc.school_name if svc else "Academy Guinéenne")],
-                fallback_text=(
-                    f"Rappel de paiement : la facture {invoice_number} de {amount_str} "
-                    f"est en attente (échéance : {due_str})."
-                ),
-                student_id=str(inv.student_id) if inv.student_id else None,
-                parent_id=str(inv.parent_user_id) if inv.parent_user_id else None,
-                _job_id=f"wa:payment_reminder:{inv.id}",
+                body_vars=[family.parent_name, family.invoice_label, family.amount_label, family.due_label, school_name],
+                fallback_text=f"Rappel de paiement : {family.message}",
+                student_id=family.invoices[0].student_id,
+                parent_id=family.parent_id,
+                _job_id=family.job_id(date.today()),
             )
             whatsapp_queued = job_id is not None
-
-        # ── Push + Email (+ WhatsApp fallback if the enqueue above failed) —
-        # queued for background via the older untracked path.
-        if svc and (inv.parent_phone or inv.parent_email):
+            # File injoignable : ne pas attendre le délai de connexion pour chaque famille suivante.
+            queue_available = whatsapp_queued
+        # Push, SMS et e-mail (et WhatsApp si la mise en file ci-dessus a échoué).
+        if svc and (family.phone or family.email):
             deliveries.append({
-                "to_phone": inv.parent_phone,
-                "to_email": inv.parent_email,
-                "onesignal_user_id": str(inv.parent_user_id) if inv.parent_user_id else None,
-                "parent_name": parent_name,
-                "student_name": student_name,
-                "invoice_number": invoice_number,
-                "amount": amount_str,
-                "due_date": due_str,
+                "to_phone": family.phone,
+                "to_email": family.email,
+                "onesignal_user_id": family.parent_id,
+                "parent_name": family.parent_name,
+                "student_name": family.student_label,
+                "invoice_number": family.invoice_label,
+                "amount": family.amount_label,
+                "due_date": family.due_label,
+                "details": family.details if len(family.invoices) > 1 else None,
                 "_skip_whatsapp": whatsapp_queued,
             })
 
-        # ── Always insert in-app notification ────────────────────────────────
-        # FIN-REMIND-01 : point de sauvegarde par notification — un échec n'invalide plus la
-        # transaction (PostgreSQL) ni les autres relances ; il est journalisé et compté.
-        if inv.parent_user_id:
-            try:
-                with db.begin_nested():
-                    db.execute(text("""
-                        INSERT INTO notifications (id, tenant_id, user_id, type, title, message, is_read, created_at)
-                        VALUES (:nid, :tid, :uid, 'PAYMENT_REMINDER', :title, :msg, false, NOW())
-                        ON CONFLICT DO NOTHING
-                    """), {
-                        "nid": str(_uuid.uuid4()),
-                        "tid": tenant_id,
-                        "uid": str(inv.parent_user_id),
-                        "title": "Rappel de paiement",
-                        "msg": f"La facture {inv.invoice_number} de {amount_str} est en attente (échéance: {due_str}).",
-                    })
-                results["in_app"] += 1
-            except Exception as exc:
-                results["in_app_failed"] += 1
-                logger.error(
-                    "Payment reminder in-app notification failed (tenant=%s invoice=%s): %s",
-                    tenant_id, inv.id, type(exc).__name__,
-                )
+    # File persistante Arq/Redis : un redémarrage ne perd pas un lot en cours. Repli en mémoire
+    # seulement si la mise en file échoue.
+    for start in range(0, len(deliveries), REMINDER_BATCH_SIZE):
+        batch = deliveries[start:start + REMINDER_BATCH_SIZE]
+        if await enqueue_job("deliver_payment_reminders", tenant_id=str(tenant_id), deliveries=batch) is None:
+            background_tasks.add_task(_deliver_reminders_background, svc, deliveries[start:])
+            break
 
-        count += 1
-
-    log_audit(
-        db,
-        user_id=current_user.get("id"),
-        tenant_id=tenant_id,
-        action="SEND_REMINDERS",
-        resource_type="INVOICE",
-        details={
-            "invoice_count": count,
-            "queued_deliveries": len(deliveries),
-            "in_app": results["in_app"],
-            "in_app_failed": results["in_app_failed"],
-            "specific_ids": body.invoice_ids,
-        }
-    )
-    db.commit()
-
-    if deliveries:
-        # Persistent Arq/Redis queue (national audit Phase 5) so a restart
-        # or a second API replica doesn't lose an in-flight batch of
-        # push/email sends. Falls back to the old in-process BackgroundTasks
-        # path only if enqueueing itself fails (e.g. Redis unreachable) —
-        # same pattern as send_welcome_email's caller in auth.py.
-        job_id = await enqueue_job("deliver_payment_reminders", tenant_id=str(tenant_id), deliveries=deliveries)
-        if job_id is None:
-            background_tasks.add_task(_deliver_reminders_background, svc, deliveries)
-
-    summary = (
-        f"{count} rappel(s) — In-app: {results['in_app']}, "
-        f"WhatsApp/Push/Email: {len(deliveries)} envoi(s) en cours en arrière-plan"
-    )
+    sent, already_sent = len(plan.to_send), len(plan.families) - len(plan.to_send)
     return {
-        "sent": count,
+        "sent": sent,
         "queued": len(deliveries),
+        "invoices": len(plan.invoices),
+        "already_sent": already_sent,
+        "students_without_parent": plan.students_without_parent,
         "channels": results,
-        "message": summary,
+        "message": f"{sent} famille(s) relancée(s), {already_sent} déjà relancée(s) aujourd'hui, "
+                   f"{plan.students_without_parent} élève(s) sans parent lié",
     }
 
 
