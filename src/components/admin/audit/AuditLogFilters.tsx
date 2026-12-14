@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ export const AuditLogFilters = ({
     getActionInfo,
     totalEntries
 }: AuditLogFiltersProps) => {
+    const { t } = useTranslation();
     return (
         <div className="space-y-6">
             <Card>
@@ -95,7 +97,7 @@ export const AuditLogFilters = ({
                             Tout afficher
                         </Button>
                         <div className="ml-auto text-sm text-muted-foreground">
-                            {totalEntries} entrées (max 1000)
+                            {t("auditLogs.entries", { count: totalEntries })}
                         </div>
                     </div>
                 </CardContent>

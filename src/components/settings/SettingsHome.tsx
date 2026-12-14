@@ -86,7 +86,7 @@ export const SettingsHome = ({ tenantName }: { tenantName?: string }) => {
 
       {!searching && (
         <section aria-labelledby="settings-setup" className="rounded-xl bg-muted/50 p-5">
-          <h2 id="settings-setup" className="font-semibold">{t("settingsHub.setupTitle")}</h2>
+          <h2 id="settings-setup" className="font-display text-lg font-semibold">{t("settingsHub.setupTitle")}</h2>
           <p className="text-sm text-muted-foreground">{t("settingsHub.setupHint")}</p>
           <ol className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
             {SETUP_STEPS.map((id, index) => (
