@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const camera = vi.hoisted(() => ({ decode: null as null | ((text: string) => void) }));
+const camera = vi.hoisted(() => ({ decode: null as null | ((text: string) => void), started: [] as string[] }));
 
 vi.mock("html5-qrcode", () => ({
   Html5Qrcode: class {
-    static getCameras = async () => [{ id: "cam", label: "back" }];
+    static getCameras = async () => [{ id: "avant", label: "facing front" }, { id: "arriere", label: "facing back" }];
     isScanning = false;
-    start = async (_id: string, _config: unknown, onDecode: (text: string) => void) => {
+    start = async (id: string, _config: unknown, onDecode: (text: string) => void) => {
+      camera.started.push(id);
       camera.decode = onDecode;
     };
     stop = async () => {};
@@ -28,6 +29,10 @@ describe("QRScanner", () => {
   let now = 1_000_000;
   beforeEach(() => {
     camera.decode = null;
+    camera.started = [];
+    const store = new Map<string, string>();
+    vi.mocked(localStorage.getItem).mockImplementation((key) => store.get(key) ?? null);
+    vi.mocked(localStorage.setItem).mockImplementation((key, value) => void store.set(key, value));
     now = 1_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => now);
   });
@@ -62,5 +67,16 @@ describe("QRScanner", () => {
     decode("REG-1", 0);
     expect(entree).not.toHaveBeenCalled();
     expect(sortie).toHaveBeenCalledWith("REG-1");
+  });
+
+  it("permet la caméra avant et garde ce choix sur l'appareil", async () => {
+    const { unmount } = await startScanner(vi.fn());
+    expect(camera.started).toEqual(["arriere"]);
+    fireEvent.click(await screen.findByRole("button", { name: "qrScanner.switchCamera" }));
+    await waitFor(() => expect(camera.started).toEqual(["arriere", "avant"]));
+    unmount();
+    camera.decode = null;
+    await startScanner(vi.fn());
+    expect(camera.started).toEqual(["arriere", "avant", "avant"]);
   });
 });

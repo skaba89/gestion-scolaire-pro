@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Camera, CameraOff, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Camera, CameraOff, AlertTriangle, CheckCircle2, SwitchCamera } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 interface QRScannerProps {
@@ -12,11 +12,33 @@ interface QRScannerProps {
   scanDelay?: number; // Delay between scans of the SAME code in ms
 }
 
+// Choix gardé sur l'appareil : une tablette fixée au mur utilise sa caméra avant.
+const CAMERA_STORAGE_KEY = "qr-scanner-camera";
+
+function readSavedCamera(): string | null {
+  try {
+    return localStorage.getItem(CAMERA_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveCamera(id: string) {
+  try {
+    localStorage.setItem(CAMERA_STORAGE_KEY, id);
+  } catch {
+    // Stockage indisponible : le choix vaut jusqu'au rechargement de la page.
+  }
+}
+
 export default function QRScanner({ onScan, onClose, continuous = false, scanDelay = 3000 }: QRScannerProps) {
   const { t } = useTranslation();
   const [isScanning, setIsScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [cameraIds, setCameraIds] = useState<string[]>([]);
+  const [activeCamera, setActiveCamera] = useState<string | null>(null);
+  const [isSwitching, setIsSwitching] = useState(false);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const lastScanRef = useRef<{ data: string; time: number } | null>(null);
   // La caméra garde la fonction reçue au démarrage : elle passe par cette
@@ -24,7 +46,7 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
   const handleScanRef = useRef<(data: string) => void>(() => {});
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const startScanner = async () => {
+  const startScanner = async (requestedId?: string) => {
     try {
       setError(null);
 
@@ -39,7 +61,10 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
         return;
       }
 
-      const preferredCamera = cameras.find(c =>
+      setCameraIds(cameras.map(c => c.id));
+
+      const wantedId = requestedId ?? readSavedCamera();
+      const preferredCamera = cameras.find(c => c.id === wantedId) || cameras.find(c =>
         c.label.toLowerCase().includes("back") ||
         c.label.toLowerCase().includes("arrière")
       ) || cameras[0];
@@ -59,6 +84,7 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
         }
       );
 
+      setActiveCamera(preferredCamera.id);
       setIsScanning(true);
     } catch (err: any) {
       console.error("Error starting scanner:", err);
@@ -107,6 +133,18 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
     }
   };
 
+  const switchCamera = async () => {
+    const next = cameraIds[(cameraIds.indexOf(activeCamera ?? "") + 1) % cameraIds.length];
+    setIsSwitching(true);
+    try {
+      await stopScanner();
+      saveCamera(next);
+      await startScanner(next);
+    } finally {
+      setIsSwitching(false);
+    }
+  };
+
   useEffect(() => {
     return () => {
       if (scannerRef.current?.isScanning) {
@@ -148,7 +186,7 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
 
       <div className="flex gap-2">
         {!isScanning ? (
-          <Button onClick={startScanner} className="flex-1 h-12 text-lg">
+          <Button onClick={() => startScanner()} className="flex-1 h-12 text-lg">
             <Camera className="h-5 w-5 mr-2" />
             {t("qrScanner.start")}
           </Button>
@@ -156,6 +194,19 @@ export default function QRScanner({ onScan, onClose, continuous = false, scanDel
           <Button onClick={stopScanner} variant="outline" className="flex-1 h-12 text-lg">
             <CameraOff className="h-5 w-5 mr-2" />
             {t("qrScanner.pause")}
+          </Button>
+        )}
+        {isScanning && cameraIds.length > 1 && (
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-12 w-12"
+            aria-label={t("qrScanner.switchCamera")}
+            title={t("qrScanner.switchCamera")}
+            disabled={isSwitching}
+            onClick={switchCamera}
+          >
+            <SwitchCamera className="h-5 w-5" />
           </Button>
         )}
         <Button variant="ghost" onClick={onClose} className="h-12">
