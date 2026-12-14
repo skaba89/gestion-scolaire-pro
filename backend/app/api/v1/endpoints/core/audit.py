@@ -1,5 +1,5 @@
 from typing import List, Optional, Dict, Any
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -17,49 +17,93 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _naive_utc(value: datetime) -> datetime:
+    """created_at est stocké en UTC sans fuseau."""
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
+def _like(value: str) -> str:
+    """Échappe les jokers de LIKE."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.get("/", response_model=List[AuditLog])
 def list_audit_logs(
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("audit:read")),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
     user_id: Optional[str] = None,
     action: Optional[str] = None,
+    action_prefix: Optional[str] = Query(None, max_length=50, description="CREATE : CREATE et CREATE_*"),
     resource_type: Optional[str] = None,
     severity: Optional[str] = None,
+    start_date: Optional[datetime] = None,
+    end_date: Optional[datetime] = None,
+    search: Optional[str] = Query(None, max_length=100, description="Action, type, nom ou e-mail de l'auteur"),
 ):
-    """List audit logs for the current tenant with filtering and pagination."""
+    """Journal de l'établissement. Le total filtré est dans l'en-tête X-Total-Count."""
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
-    offset = (page - 1) * page_size
 
-    where_clauses = ["tenant_id = :tenant_id"]
-    params = {"tenant_id": tenant_id, "limit": page_size, "offset": offset}
+    where_clauses = ["a.tenant_id = :tenant_id"]
+    params: Dict[str, Any] = {"tenant_id": tenant_id}
 
     if user_id:
-        where_clauses.append("user_id = :user_id")
+        where_clauses.append("a.user_id = :user_id")
         params["user_id"] = user_id
     if action:
-        where_clauses.append("action = :action")
+        where_clauses.append("a.action = :action")
         params["action"] = action
+    if action_prefix:
+        where_clauses.append("(a.action = :prefix OR a.action LIKE :prefix_like ESCAPE '\\')")
+        params["prefix"] = action_prefix
+        params["prefix_like"] = _like(action_prefix + "_") + "%"
     if resource_type:
-        where_clauses.append("resource_type = :resource_type")
+        where_clauses.append("a.resource_type = :resource_type")
         params["resource_type"] = resource_type
     if severity:
-        where_clauses.append("severity = :severity")
+        where_clauses.append("a.severity = :severity")
         params["severity"] = severity.upper()
+    if start_date:
+        where_clauses.append("a.created_at >= :start_date")
+        params["start_date"] = _naive_utc(start_date)
+    if end_date:
+        where_clauses.append("a.created_at <= :end_date")
+        params["end_date"] = _naive_utc(end_date)
+    if search and search.strip():
+        where_clauses.append("""(
+            LOWER(a.action) LIKE :search ESCAPE '\\' OR LOWER(a.resource_type) LIKE :search ESCAPE '\\'
+            OR a.user_id IN (
+                SELECT CAST(s.id AS VARCHAR(36)) FROM users s
+                WHERE s.tenant_id = :tenant_id
+                  AND LOWER(COALESCE(s.first_name, '') || ' ' || COALESCE(s.last_name, '') || ' ' || s.email)
+                      LIKE :search ESCAPE '\\'
+            )
+        )""")
+        params["search"] = f"%{_like(search.strip().lower())}%"
 
     where_sql = " AND ".join(where_clauses)
-    sql = text(f"""
-        SELECT id, tenant_id, user_id, action, COALESCE(severity, 'INFO') as severity,
-               resource_type, resource_id, details, ip_address, user_agent, created_at
-        FROM audit_logs
-        WHERE {where_sql}
-        ORDER BY created_at DESC
-        LIMIT :limit OFFSET :offset
-    """)
+    total = db.execute(text(f"SELECT COUNT(*) FROM audit_logs a WHERE {where_sql}"), params).scalar() or 0
+    response.headers["X-Total-Count"] = str(total)
 
-    rows = db.execute(sql, params).mappings().all()
+    # Auteur joint après la pagination, et seulement s'il appartient à l'établissement : un compte
+    # supprimé ou de la plateforme garde son user_id, sans nom.
+    rows = db.execute(text(f"""
+        SELECT l.*, u.email AS user_email,
+               NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS user_name
+        FROM (
+            SELECT a.id, a.tenant_id, a.user_id, a.action, COALESCE(a.severity, 'INFO') AS severity,
+                   a.resource_type, a.resource_id, a.details, a.ip_address, a.user_agent, a.created_at
+            FROM audit_logs a
+            WHERE {where_sql}
+            ORDER BY a.created_at DESC, a.id
+            LIMIT :limit OFFSET :offset
+        ) l
+        LEFT JOIN users u ON CAST(u.id AS VARCHAR(36)) = l.user_id AND u.tenant_id = l.tenant_id
+        ORDER BY l.created_at DESC, l.id
+    """), {**params, "limit": page_size, "offset": (page - 1) * page_size}).mappings().all()
     return rows
 
 

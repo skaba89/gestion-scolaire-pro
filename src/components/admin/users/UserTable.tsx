@@ -1,6 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { useRef } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import {
     Table,
     TableBody,
@@ -75,7 +73,7 @@ interface UserTableProps {
     isSuperAdmin: boolean;
 }
 
-const ROLE_COLORS: Record<AppRole, string> = {
+const ROLE_COLORS: Partial<Record<AppRole, string>> = {
     SUPER_ADMIN: "bg-red-500",
     TENANT_ADMIN: "bg-purple-500",
     DIRECTOR: "bg-blue-500",
@@ -104,16 +102,8 @@ export const UserTable = ({
     isSuperAdmin
 }: UserTableProps) => {
     const { t } = useTranslation();
-    const parentRef = useRef<HTMLDivElement>(null);
     const { StudentLabel } = useStudentLabel();
     const totalPages = Math.ceil(totalCount / pageSize);
-
-    const rowVirtualizer = useVirtualizer({
-        count: users.length,
-        getScrollElement: () => parentRef.current,
-        estimateSize: () => 72, // Hauteur moyenne d'une ligne utilisateur
-        overscan: 5,
-    });
 
     const getRoleLabel = (role: AppRole) => {
         return getRoleLabelBase(role, StudentLabel);
@@ -149,12 +139,9 @@ export const UserTable = ({
                     Export CSV
                 </Button>
             </div>
-            <div
-                ref={parentRef}
-                className="rounded-md border h-[600px] overflow-auto relative"
-            >
+            <div className="rounded-md border">
                 <Table role="grid" aria-label="Tableau des utilisateurs">
-                    <TableHeader className="sticky top-0 bg-background z-20 shadow-sm">
+                    <TableHeader className="bg-background">
                         <TableRow>
                             <TableHead className="bg-background" role="columnheader">Nom</TableHead>
                             <TableHead className="bg-background" role="columnheader">Email</TableHead>
@@ -163,7 +150,7 @@ export const UserTable = ({
                             <TableHead className="text-right bg-background" role="columnheader">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
-                    <TableBody style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
+                    <TableBody>
                         {users.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
@@ -171,18 +158,10 @@ export const UserTable = ({
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                                const user = users[virtualRow.index];
-                                return (
+                            users.map((user) => (
                                     <TableRow
                                         key={user.id}
                                         role="row"
-                                        aria-rowindex={virtualRow.index + 1}
-                                        className="border-b transition-colors data-[state=selected]:bg-muted hover:bg-muted/50 absolute w-full left-0"
-                                        style={{
-                                            height: `${virtualRow.size}px`,
-                                            transform: `translateY(${virtualRow.start}px)`,
-                                        }}
                                     >
                                         <TableCell className="font-medium">
                                             <div className="flex items-center gap-3">
@@ -298,8 +277,7 @@ export const UserTable = ({
                                             </DropdownMenu>
                                         </TableCell>
                                     </TableRow>
-                                );
-                            })
+                            ))
                         )}
                     </TableBody>
                 </Table>
