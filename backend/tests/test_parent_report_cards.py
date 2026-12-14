@@ -236,6 +236,7 @@ def test_foreign_term_and_inconsistent_parent_link_never_expose_foreign_student(
         assert dashboard.status_code == 200, dashboard.text
         assert sid not in {row["student_id"] for row in dashboard.json()["children"]}
         assert all(row["date_of_birth"] == "2012-01-01" for row in dashboard.json()["children"])
+        assert all(row["gender"] in {"MALE", "FEMALE"} for row in dashboard.json()["children"])
 
 
 @pytest.mark.skipif(engine.dialect.name != "postgresql", reason="Rendu PDF commun avec requêtes UUID PostgreSQL réelles")
