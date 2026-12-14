@@ -2947,7 +2947,8 @@
     "deleteConfirm": "Are you sure you want to delete this user?",
     "configuration": "Configuration",
     "teacherEditInfo": "Editable from the teacher record",
-    "badgeNew": "New"
+    "badgeNew": "New",
+    "byRole": "Accounts by role"
   },
   "planRequired": {
     "aiAssistant": "The AI assistant is included in your institution's subscription. It is unavailable until the subscription is active.",

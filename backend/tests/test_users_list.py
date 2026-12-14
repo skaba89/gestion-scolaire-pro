@@ -122,3 +122,16 @@ class TestListUsersAsSuperAdmin:
     def test_super_admin_without_header_gets_400_not_empty_page(self):
         resp = client.get(USERS_URL, headers=_as({"id": str(uuid.uuid4()), "roles": ["SUPER_ADMIN"], "tenant_id": None}))
         assert resp.status_code == 400, resp.text
+
+
+class TestListUsersRoleCounts:
+    def test_counts_cover_the_whole_tenant_not_the_page_or_the_filters(self):
+        tenant_id, other_tenant = _make_tenant(), _make_tenant()
+        for role in ("TEACHER", "TEACHER", "SECRETARY", "SUPER_ADMIN"):
+            _make_user(tenant_id, role=role)
+        _make_user(other_tenant, role="TEACHER")
+
+        for query in ("?page_size=1", "?role=SECRETARY", "?search=introuvable"):
+            resp = client.get(USERS_URL + query, headers=_admin_headers(tenant_id))
+            assert resp.status_code == 200, resp.text
+            assert resp.json()["role_counts"] == {"TEACHER": 2, "SECRETARY": 1}
