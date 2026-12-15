@@ -456,7 +456,7 @@ const StudentCareers = () => {
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4 text-muted-foreground" />
                       <span>
-                        {format(new Date(event.start_datetime), "PPp", { locale: dateFnsLocale() })}
+                        {event.start_datetime ? format(new Date(event.start_datetime), "PPp", { locale: dateFnsLocale() }) : "—"}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">

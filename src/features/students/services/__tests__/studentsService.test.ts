@@ -220,4 +220,12 @@ describe("studentsService", () => {
       expect(mocks.get).not.toHaveBeenCalled();
     });
   });
+  describe("getCareerEvents", () => {
+    it("lit les événements carrière, ceux que l'élève peut rejoindre", async () => {
+      const event = { id: "e1", title: "Forum des métiers", start_datetime: "2027-01-12T09:00:00+00:00" };
+      mocks.get.mockResolvedValue({ data: [event] });
+      await expect(studentsService.getCareerEvents("t1")).resolves.toEqual([event]);
+      expect(mocks.get).toHaveBeenCalledWith("/alumni/careers/events/");
+    });
+  });
 });
