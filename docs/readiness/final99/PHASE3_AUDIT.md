@@ -55,8 +55,8 @@ Les estimations de score sont marquées comme telles.
 
 ## Charge HTTP en recette (accord du propriétaire, 2026-12-15, 19 h 25 à 20 h 05 UTC)
 
-Recette en `d9d24f96` (2 processus API, pool de 5 + 10 connexions par processus,
-données fictives). Outil `load_journeys.py` : chaque utilisateur virtuel a son propre
+Recette en `d9d24f96` (4 processus API comme en production, pool de 5 + 10 connexions par
+processus, soit 60 connexions ; données fictives). Outil `load_journeys.py` : chaque utilisateur virtuel a son propre
 jeton et sa propre adresse ; pause de 0,2 à 0,6 s entre deux requêtes
 (6,5 à 7,5 s pour les inscriptions et la facturation). C'est bien plus intense qu'un utilisateur réel.
 Seuils d'arrêt automatique : erreurs > 1 %, p95 > 5 s, mémoire disponible < 1 Gio,
@@ -76,8 +76,9 @@ production lente 3 fois de suite.
   le p95 dépassait 1 s dès 25 utilisateurs ; il le tient maintenant à 25, sauf pour les exports.
 - Production surveillée pendant toute la campagne : 393 contrôles, tous 200, maximum 0,13 s.
   Mémoire disponible de l'hôte toujours ≥ 2,9 Gio.
-- Production : 4 processus API, soit 60 connexions possibles pour 100 autorisées par
-  PostgreSQL. Sa capacité n'est **pas** mesurée ici, et aucun test de charge ne doit la viser.
+- La recette a la **même configuration** que la production (4 processus, 60 connexions) :
+  la production saturerait donc de la même façon sous une charge comparable. Cela reste une
+  déduction, pas une mesure : aucun test de charge ne doit viser la production.
 
 Pistes, à mesurer avant toute décision :
 1. dimensionner le nombre de processus × la taille du pool, en restant sous `max_connections` ;
