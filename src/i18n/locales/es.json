@@ -242,7 +242,10 @@
     "logout": "Cerrar sesión",
     "institution": "Centro",
     "availableInstitutions": "Centros disponibles",
-    "loadingInstitutions": "Cargando o ningún centro..."
+    "loadingInstitutions": "Cargando o ningún centro...",
+    "pageDeniedTitle": "Acceso denegado",
+    "pageDeniedBody": "Su rol no da acceso a «{{page}}». Pídalo a la dirección si lo necesita.",
+    "pageDeniedBack": "Volver al inicio"
   },
   "dashboard": {
     "hello": "Hola, {{name}} 👋",

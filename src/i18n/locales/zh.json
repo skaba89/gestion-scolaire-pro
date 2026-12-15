@@ -242,7 +242,10 @@
     "logout": "退出登录",
     "institution": "院校",
     "availableInstitutions": "可用院校",
-    "loadingInstitutions": "加载中或没有院校…"
+    "loadingInstitutions": "加载中或没有院校…",
+    "pageDeniedTitle": "拒绝访问",
+    "pageDeniedBody": "您的角色无权访问“{{page}}”。如有需要，请联系学校管理层。",
+    "pageDeniedBack": "返回首页"
   },
   "dashboard": {
     "hello": "您好，{{name}} 👋",

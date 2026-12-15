@@ -253,7 +253,10 @@
     "logout": "Log out",
     "institution": "Institution",
     "availableInstitutions": "Available institutions",
-    "loadingInstitutions": "Loading, or no institution..."
+    "loadingInstitutions": "Loading, or no institution...",
+    "pageDeniedTitle": "Access denied",
+    "pageDeniedBody": "Your role does not give access to “{{page}}”. Ask the school administration if you need it.",
+    "pageDeniedBack": "Back to home"
   },
   "portal": {
     "adminSpace": "Admin Portal",
