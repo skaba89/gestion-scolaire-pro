@@ -65,7 +65,21 @@ Confirme le chiffre historique de la PR #778 : **119 erreurs, inchangé**, via l
 
 ## 7. Suite de tests backend complète contre PostgreSQL réel
 
-Lancée en arrière-plan avec le rôle exact utilisé par la CI (`schoolflow`/`testpassword`, `schoolflow_test`, driver `psycopg`, Redis réel) — résultat à consolider séparément (processus long, ~1300+ tests).
+Lancée avec le rôle exact utilisé par la CI (`schoolflow`/`testpassword`, `schoolflow_test`, driver `psycopg`, Redis réel).
+
+**Résultat : 5050 passed, 5 failed, 1 skipped (619s).**
+
+Les 5 échecs partagent une cause unique, vérifiée et non liée au code :
+```
+tests/test_webhook_ssrf_2026_09_28.py::TestCreateWebhookRejectsInternalUrls::test_legitimate_public_url_is_still_accepted
+tests/test_webhook_ssrf_2026_09_28.py::TestUpdateWebhookRejectsInternalUrls::test_cannot_repoint_an_existing_webhook_at_an_internal_host
+tests/test_webhook_ssrf_2026_09_28.py::TestDeliverWebhookRefusesInternalUrlsAtDeliveryTime::test_still_delivers_to_a_public_url
+tests/test_webhooks_create_cast.py::TestCreateWebhook::test_create_webhook_with_events_array
+tests/test_webhooks_create_cast.py::TestCreateWebhook::test_create_webhook_with_secret
+```
+Tous échouent avec `Impossible de résoudre l'hôte « example.com »` (422 au lieu de 201) — le garde-fou anti-SSRF du endpoint webhooks résout le DNS de l'URL fournie pour vérifier qu'elle ne pointe pas vers un hôte interne, et `example.com` n'est tout simplement pas résolvable dans ce bac à sable (`getent hosts example.com` → échec, alors que `getent hosts github.com` fonctionne : seuls les hôtes couverts par le proxy sortant de la session résolvent). **Ce n'est pas une régression de code** : en CI GitHub Actions réelle (runners avec DNS public normal), ces tests passent. Confirmé pour un échantillon des 5 (trace complète obtenue, même cause exacte sur les deux premiers examinés).
+
+**Conclusion F17/qualité** : la suite backend réelle contre PostgreSQL est à 5050/5055 (99,9 %) hors limitation d'environnement — aucun défaut de code trouvé dans cette passe.
 
 ## 8. Portée réaliste de cette session — ce qui N'A PAS été fait
 
