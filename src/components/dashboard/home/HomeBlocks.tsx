@@ -16,7 +16,8 @@ export function HomeHeader({ title, subtitle, children }: { title: string; subti
           <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
           <p className="mt-1 text-sm text-white/80 first-letter:uppercase">{subtitle}</p>
         </div>
-        {children && <div className="flex flex-wrap gap-3">{children}</div>}
+        {/* Les boutons gardent les couleurs de la page : texte foncé sur fond clair. */}
+        {children && <div className="flex flex-wrap gap-3 text-foreground">{children}</div>}
       </div>
     </div>
   );
