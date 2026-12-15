@@ -124,3 +124,29 @@ Lecture :
 - **Banc de la recherche de route seule** (sans base, 300 appels par adresse) : 0,5 ms
   (`/auth/me/`) à 3,3 ms (`/parents/dashboard/`), 5,2 ms pour une adresse inconnue (404).
   Sous concurrence, ce coût s'ajoute à chaque requête.
+
+### Coût en calcul par requête (mesuré, 2026-12-15, 21 h 30 UTC)
+
+Compteur processeur du conteneur API (cgroup), 60 requêtes séquentielles par adresse,
+recette au repos (bruit de fond déduit, environ 2 ms par requête) :
+
+| Adresse | Temps de calcul API par requête |
+|---|---|
+| `/auth/me/` (presque rien à faire) | **20 ms** |
+| pages courantes (listes, tableaux de bord, parents) | 33 à 64 ms |
+| `/payments/export/` (CSV de 529 Ko) | 122 ms |
+
+Les 20 ms de `/auth/me/` sont un **surcoût fixe** payé par chaque requête. Décomposition
+mesurée sur banc (1 CPU, même image) :
+
+| Poste | Coût par requête | Remède possible |
+|---|---|---|
+| 7 couches intermédiaires de type `BaseHTTPMiddleware` | 3,2 à 4,7 ms | réécriture en ASGI pur (même comportement) |
+| recherche de route FastAPI 0.139 | 0,6 à 3,9 ms | gel du calcul de version : gain mesuré de **0,3 à 1 ms** seulement |
+| authentification en base (utilisateur, rôles, établissement, contexte RLS) | 2,8 ms | regrouper utilisateur et rôles : environ 0,7 ms ; **écarté** (gain trop faible pour toucher à l'authentification) |
+
+- Le surcoût est réparti, sans point chaud unique.
+- Le profilage par échantillonnage surestimait la recherche de route : 9 % de temps propre pour
+  `_get_routes_version` dans le profil, mais seulement 0,3 à 1 ms sur banc.
+- La même fonction existe dans la dernière version de FastAPI (0.168.1, vérifié dans le paquet) :
+  une mise à jour de FastAPI ne la corrigerait pas.
