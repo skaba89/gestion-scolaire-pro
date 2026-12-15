@@ -5,7 +5,7 @@ import { DEFAULT_PALETTE, chosenColor } from "@/lib/palette";
 
 describe("chosenColor", () => {
   it("laisse la palette s'appliquer pour les valeurs par défaut, nouvelles ou anciennes", () => {
-    for (const value of [undefined, null, "", DEFAULT_PALETTE.primary_color, "#3B82F6"]) {
+    for (const value of [undefined, null, "", DEFAULT_PALETTE.primary_color, "#3B82F6", "#17324F"]) {
       expect(chosenColor("primary_color", value)).toBeNull();
     }
   });

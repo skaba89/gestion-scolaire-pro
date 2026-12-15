@@ -28,8 +28,8 @@ export const SidebarLink = ({ to, label, icon: Icon, active, rail, compact, tour
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       rail ? "mx-auto h-11 w-11 justify-center" : cn("gap-3 px-3.5", compact ? "h-9" : "h-11"),
       active
-        ? "bg-muted font-semibold text-foreground"
-        : "font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+        ? "bg-primary font-semibold text-primary-foreground shadow-colored"
+        : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
     )}
   >
     <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />

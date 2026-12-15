@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
 import { ScrollProgress } from "@/components/ui/scroll-progress";
 import {
+  ChevronDown,
   GraduationCap,
   Users,
   BookOpen,
@@ -348,6 +349,16 @@ export const AdminLayout = () => {
 
   const { href: currentHref, area: currentArea } = currentPlace(location.pathname, navAreas, getTenantUrl("/admin"));
 
+  // Menu déplié comme en production : chaque rubrique montre toutes ses pages ; celle de la page
+  // courante s'ouvre d'elle-même, les autres se déplient au clic.
+  const [openAreas, setOpenAreas] = useState<string[]>([]);
+  const currentAreaId = currentArea?.id;
+  useEffect(() => {
+    if (currentAreaId) setOpenAreas((open) => (open.includes(currentAreaId) ? open : [...open, currentAreaId]));
+  }, [currentAreaId]);
+  const toggleArea = (id: string) =>
+    setOpenAreas((open) => (open.includes(id) ? open.filter((x) => x !== id) : [...open, id]));
+
   return (
     <div className="min-h-screen bg-background">
       <ScrollProgress />
@@ -414,18 +425,73 @@ export const AdminLayout = () => {
 
             {/* Navigation */}
             <nav aria-label={t("nav.mainMenu")} className={cn("flex-1 space-y-1 overflow-y-auto no-scrollbar", rail ? "p-2" : "p-3")}>
-              {navAreas.map((area) => (
-                <SidebarLink
-                  key={area.id}
-                  to={areaPages(area)[0].href}
-                  label={area.title}
-                  icon={area.icon}
-                  active={area === currentArea}
-                  rail={rail}
-                  compact={isCompact}
-                  onClick={() => setSidebarOpen(false)}
-                />
-              ))}
+              {navAreas.map((area) => {
+                const pages = areaPages(area);
+                // Menu réduit aux icônes, ou rubrique d'une seule page : un lien direct.
+                if (rail || pages.length === 1) {
+                  return (
+                    <SidebarLink
+                      key={area.id}
+                      to={pages[0].href}
+                      label={area.title}
+                      icon={area.icon}
+                      active={area === currentArea}
+                      rail={rail}
+                      compact={isCompact}
+                      onClick={() => setSidebarOpen(false)}
+                    />
+                  );
+                }
+                const open = openAreas.includes(area.id);
+                const panelId = `nav-area-${area.id}`;
+                const AreaIcon = area.icon;
+                return (
+                  <div key={area.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggleArea(area.id)}
+                      aria-expanded={open}
+                      aria-controls={panelId}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-lg px-3.5 text-sm transition-colors",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isCompact ? "h-9" : "h-11",
+                        area === currentArea
+                          ? "font-semibold text-primary"
+                          : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      <AreaIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span className="flex-1 truncate text-start">{area.title}</span>
+                      <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden="true" />
+                    </button>
+                    {open && (
+                      <div id={panelId} className="mb-1 ms-[1.4rem] mt-0.5 space-y-0.5 border-s border-border ps-2.5">
+                        {area.groups.map((group) => (
+                          <div key={group.id}>
+                            {area.groups.length > 1 && (
+                              <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                {group.title}
+                              </p>
+                            )}
+                            {group.items.map((item) => (
+                              <SidebarLink
+                                key={item.href}
+                                to={item.href}
+                                label={item.label}
+                                icon={item.icon}
+                                active={item.href === currentHref}
+                                compact
+                                onClick={() => setSidebarOpen(false)}
+                              />
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </nav>
 
             {/* User Section */}

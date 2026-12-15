@@ -21,8 +21,8 @@
     --popover: 0 0% 100%;
     --popover-foreground: 212 39% 13%;
 
-    /* Primary — bleu nuit : menu et bouton principal */
-    --primary: 211 55% 20%;
+    /* Primary — saphir (couleur de la production, conservée) : boutons et menu actif */
+    --primary: 224 76% 48%;
     --primary-foreground: 0 0% 100%;
 
     /* Secondary — fond doux */
@@ -55,7 +55,7 @@
     /* UI Chrome */
     --border: 213 21% 90%;
     --input: 213 19% 77%;
-    --ring: 212 69% 39%;
+    --ring: 224 76% 48%;
 
     --radius: 0.625rem;
 
@@ -70,14 +70,15 @@
     --chart-7: #7a7a1f;
     --chart-8: #b8568f;
 
-    --sidebar-background: 211 55% 20%;
-    --sidebar-foreground: 210 32% 84%;
-    --sidebar-primary: 0 0% 100%;
-    --sidebar-primary-foreground: 211 55% 20%;
-    --sidebar-accent: 210 45% 31%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 210 40% 30%;
-    --sidebar-ring: 40 89% 60%;
+    /* Menu clair (style de la production) : l'entrée active est en saphir plein. */
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 215 14% 39%;
+    --sidebar-primary: 224 76% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 95%;
+    --sidebar-accent-foreground: 212 39% 13%;
+    --sidebar-border: 213 21% 90%;
+    --sidebar-ring: 224 76% 48%;
 
     /* Theme Palette */
     --navy: 211 55% 20%;
@@ -91,9 +92,9 @@
     --purple: 263 70% 55%;
     --rose: 350 65% 50%;
 
-    /* Aplats (les dégradés décoratifs ont été retirés, lot 3) */
-    --gradient-primary: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
-    --gradient-hero: linear-gradient(hsl(var(--navy)), hsl(var(--navy)));
+    /* Dégradés de la production, réservés au bandeau d'accueil et aux grands boutons */
+    --gradient-primary: linear-gradient(135deg, hsl(224 76% 48%) 0%, hsl(263 70% 55%) 100%);
+    --gradient-hero: linear-gradient(135deg, hsl(222 47% 11%) 0%, hsl(224 60% 24%) 100%);
     --gradient-card: linear-gradient(hsl(var(--card)), hsl(var(--card)));
     --gradient-success: linear-gradient(hsl(var(--success)), hsl(var(--success)));
     --gradient-warm: linear-gradient(hsl(var(--warning)), hsl(var(--warning)));
@@ -328,19 +329,24 @@
   .sidebar-surface {
     --background: var(--sidebar-background);
     --card: var(--sidebar-background);
-    --foreground: 0 0% 100%;
-    --card-foreground: 0 0% 100%;
+    --foreground: var(--sidebar-accent-foreground);
+    --card-foreground: var(--sidebar-accent-foreground);
     --muted: var(--sidebar-accent);
     --muted-foreground: var(--sidebar-foreground);
     --secondary: var(--sidebar-accent);
-    --secondary-foreground: 0 0% 100%;
+    --secondary-foreground: var(--sidebar-accent-foreground);
     --primary: var(--sidebar-primary);
     --primary-foreground: var(--sidebar-primary-foreground);
     --border: var(--sidebar-border);
     --input: var(--sidebar-border);
     --ring: var(--sidebar-ring);
     --gradient-primary: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground border-e border-border;
+  }
+
+  /* Bandeau d'accueil des tableaux de bord : toujours sombre, en clair comme en sombre. */
+  .home-hero {
+    background-image: var(--gradient-hero);
   }
 
   .sidebar-avatar {

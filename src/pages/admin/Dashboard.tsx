@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Calendar, CheckCircle2, Wallet } from "lucide-react";
+import { Building2, Calendar, CheckCircle2, ClipboardCheck, CreditCard, Users, Wallet } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { Button } from "@/components/ui/button";
@@ -155,24 +155,24 @@ const Dashboard = () => {
           <FigureStrip
             figures={[
               {
-                label: t("dashboard.statStudents", { label: StudentsLabel }),
+                icon: Users, label: t("dashboard.statStudents", { label: StudentsLabel }),
                 value: new Intl.NumberFormat(intlLocale()).format(stats.totalStudents),
                 hint: currentAcademicYear ? t("home.admin.year", { year: currentAcademicYear }) : undefined,
               },
               {
-                label: t("home.admin.attendanceToday"), value: percent(stats.attendanceToday),
+                icon: ClipboardCheck, label: t("home.admin.attendanceToday"), value: percent(stats.attendanceToday),
                 hint: stats.attendanceToday == null
                   ? t("home.admin.noRollCallYet")
                   : missing.length > 0 ? t("home.admin.missingRollCalls", { count: missing.length }) : undefined,
               },
               {
-                label: t("home.admin.collected"), value: formatCurrencyCompact(stats.finance.collected),
+                icon: Wallet, label: t("home.admin.collected"), value: formatCurrencyCompact(stats.finance.collected),
                 hint: stats.finance.invoiced > 0
                   ? t("home.admin.shareOfInvoiced", { share: percent((stats.finance.collected / stats.finance.invoiced) * 100) })
                   : undefined,
               },
               {
-                label: t("dashboard.statPendingInvoices"), value: formatCurrencyCompact(stats.finance.outstanding),
+                icon: CreditCard, label: t("dashboard.statPendingInvoices"), value: formatCurrencyCompact(stats.finance.outstanding),
                 hint: stats.finance.overdueAmount > 0
                   ? t("home.admin.ofWhichOverdue", {
                     amount: formatCurrencyCompact(stats.finance.overdueAmount), days: stats.finance.overdueDays,

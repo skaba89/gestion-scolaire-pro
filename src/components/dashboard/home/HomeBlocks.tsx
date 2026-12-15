@@ -6,13 +6,18 @@ import { cn } from "@/lib/utils";
 /** Briques communes aux tableaux de bord : peu de cadres, les chiffres et les actions d'abord. */
 
 export function HomeHeader({ title, subtitle, children }: { title: string; subtitle: string; children?: ReactNode }) {
+  // Bandeau d'accueil (style de la production) : fond nuit en dégradé, texte blanc, actions à droite.
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">{subtitle}</p>
+    <div className="home-hero relative overflow-hidden rounded-2xl p-6 text-white shadow-lg sm:p-8">
+      <div aria-hidden="true" className="pointer-events-none absolute -end-16 -top-20 h-56 w-56 rounded-full bg-white/10" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 end-24 h-44 w-44 rounded-full bg-white/5" />
+      <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+          <p className="mt-1 text-sm text-white/80 first-letter:uppercase">{subtitle}</p>
+        </div>
+        {children && <div className="flex flex-wrap gap-3">{children}</div>}
       </div>
-      {children && <div className="flex flex-wrap gap-3">{children}</div>}
     </div>
   );
 }
@@ -27,7 +32,7 @@ interface HomeSectionProps {
 export function HomeSection({ title, link, children, className }: HomeSectionProps) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={cn("min-w-0", className)}>
+    <section aria-labelledby={id} className={cn("min-w-0 rounded-xl border border-border bg-card p-5 shadow-sm", className)}>
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <h2 id={id} className="font-display text-lg font-bold">{title}</h2>
         {link && (
@@ -83,18 +88,36 @@ export function TodoPanel({ title, empty, items }: { title: string; empty: strin
   );
 }
 
-export interface Figure { label: string; value: string; hint?: string }
+export interface Figure { label: string; value: string; hint?: string; icon?: LucideIcon }
+
+/** Teintes des cartes de chiffres, dans l'ordre : chaque carte garde la sienne d'un écran à l'autre. */
+const FIGURE_TONES = [
+  "bg-primary text-primary-foreground",
+  "bg-success text-success-foreground",
+  "bg-warning text-warning-foreground",
+  "bg-accent text-accent-foreground",
+];
 
 export function FigureStrip({ figures }: { figures: Figure[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-6 border-t-2 border-foreground pt-5 lg:grid-cols-4">
-      {figures.map((figure) => (
-        <div key={figure.label} className="flex flex-col">
-          <dt className="text-sm text-muted-foreground">{figure.label}</dt>
-          <dd className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{figure.value}</dd>
-          {figure.hint && <dd className="mt-1 text-sm text-muted-foreground">{figure.hint}</dd>}
-        </div>
-      ))}
+    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {figures.map((figure, index) => {
+        const Icon = figure.icon;
+        return (
+          <div key={figure.label} className="flex items-start gap-4 rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
+            {Icon && (
+              <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", FIGURE_TONES[index % FIGURE_TONES.length])}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+            )}
+            <div className="flex min-w-0 flex-col">
+              <dt className="text-sm text-muted-foreground">{figure.label}</dt>
+              <dd className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{figure.value}</dd>
+              {figure.hint && <dd className="mt-1 text-sm text-muted-foreground">{figure.hint}</dd>}
+            </div>
+          </div>
+        );
+      })}
     </dl>
   );
 }

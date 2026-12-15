@@ -1,4 +1,4 @@
-import { Activity, Building2 } from "lucide-react";
+import { Activity, BookOpen, Building2, CalendarCheck, GraduationCap, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
 import { DepartmentDashboardCharts } from "@/components/dashboard/DepartmentDashboardCharts";
@@ -68,11 +68,11 @@ const DepartmentDashboard = () => {
 
       <FigureStrip
         figures={[
-          { label: StudentsLabel, value: String(stats.totalStudents) },
-          { label: t("departmentPortal.dashboard.teachers"), value: String(stats.totalTeachers) },
-          { label: t("departmentPortal.dashboard.subjects"), value: String(stats.totalSubjects) },
+          { icon: Users, label: StudentsLabel, value: String(stats.totalStudents) },
+          { icon: GraduationCap, label: t("departmentPortal.dashboard.teachers"), value: String(stats.totalTeachers) },
+          { icon: BookOpen, label: t("departmentPortal.dashboard.subjects"), value: String(stats.totalSubjects) },
           {
-            label: t("home.department.rate"),
+            icon: CalendarCheck, label: t("home.department.rate"),
             value: rate === null ? "—" : percent(rate),
             hint: rate === null ? t("home.department.noRollCall") : undefined,
           },
