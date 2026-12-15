@@ -84,3 +84,28 @@ Pistes, à mesurer avant toute décision :
 1. dimensionner le nombre de processus × la taille du pool, en restant sous `max_connections` ;
 2. réduire la durée pendant laquelle une requête garde sa connexion (exports, tableaux de bord) ;
 3. rejouer les paliers 50 et 100 après chaque changement.
+
+### Essai de dimensionnement (accord du propriétaire, 2026-12-15, 20 h 22 UTC)
+
+Réglage B : 4 processus × (10 + 10) = 80 connexions (A = configuration de production, 60).
+Mêmes parcours, paliers 50 et 100 ; la recette a ensuite été remise en configuration A.
+
+| Palier | A (60 connexions) | B (80 connexions) |
+|---|---|---|
+| 50 : erreurs | 0 % | 0 % |
+| 50 : p95 hors exports | 0,96 à 1,25 s | 0,94 à 1,28 s |
+| 50 : p95 exports | 2,14 s | 2,32 s |
+| 100 : parcours au-delà des seuils | 4 sur 6 (jusqu'à 10,2 % d'erreurs) | **1 sur 6** (accès parents, 4,6 % d'erreurs) |
+| 100 : p95 des autres parcours | 1,8 s à 30 s | 2,1 à 4,7 s |
+| Saturations du pool dans les journaux | 1 873 | 325 |
+
+Charge processeur relevée toutes les 5 s pendant B : API en moyenne 152 %, **maximum 307 %
+pour un plafond de 3 CPU** ; PostgreSQL en moyenne 66 %, maximum 210 %. Production : 193
+contrôles, tous 200, au plus 0,16 s. Mémoire disponible de l'hôte toujours ≥ 3,3 Gio.
+
+Lecture :
+- plus de connexions supprime la plupart des délais dépassés à 100, mais pas la lenteur ;
+- à 100 utilisateurs, c'est le **processeur de l'API** qui plafonne ; un pool plus grand ne peut pas aller plus loin ;
+- à 50 utilisateurs, B n'apporte rien : il n'est pas utile de changer la production pour ce palier ;
+- la vraie marge est dans le coût de chaque requête, côté Python, en priorité sur
+  les exports/tableaux de bord et les accès parents. Il faut le mesurer par profilage avant d'optimiser.
