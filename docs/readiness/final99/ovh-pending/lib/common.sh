@@ -22,10 +22,15 @@ SCRIPT_NAME="${SCRIPT_NAME:-$(basename "${0:-script}")}"
 # (migration, déploiement, retour arrière, remise en route) :
 #   OVH_CONFIRM_DESTRUCTIVE=1   + argument --yes-i-understand sur la ligne de commande
 
+# Code de sortie réservé à « non exécuté » : 3, jamais 0. Un script qui n'a
+# rien fait ne doit pas pouvoir être lu comme une réussite par un enchaînement
+# (`&&`, CI, boucle). 0 = exécuté et réussi ; 1 = exécuté et en échec.
+PENDING_EXIT_CODE=3
+
 pending() {
   echo "PENDING_OVH_ACCESS: ${SCRIPT_NAME} — $1" >&2
-  echo "Aucune action n'a été tentée (ni connexion réseau, ni modification locale)." >&2
-  exit 0
+  echo "Aucune action n'a été tentée (ni connexion réseau, ni modification locale). Code de sortie ${PENDING_EXIT_CODE} : NON EXÉCUTÉ, pas une réussite." >&2
+  exit "${PENDING_EXIT_CODE}"
 }
 
 require_ssh_access() {

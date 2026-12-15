@@ -1,6 +1,6 @@
 # Pack de préparation OVH (F19) — guide d'exécution
 
-**Statut à la date de ce document (2026-12-15) : aucun des 15 scripts n'a été exécuté avec un accès VPS OVH réel.** Cette session (conteneur cloud éphémère, sans SSH/VPS) ne peut qu'écrire et tester la logique de ces scripts à vide ; elle ne peut pas les exécuter contre la production. Chaque opération qui nécessiterait un accès réel absent s'arrête d'elle-même en affichant `PENDING_OVH_ACCESS` et un code de sortie `0`, sans tenter la moindre connexion réseau.
+**Statut à la date de ce document (2026-12-15) : aucun des 15 scripts n'a été exécuté avec un accès VPS OVH réel.** Cette session (conteneur cloud éphémère, sans SSH/VPS) ne peut qu'écrire et tester la logique de ces scripts à vide ; elle ne peut pas les exécuter contre la production. Chaque opération qui nécessiterait un accès réel absent s'arrête d'elle-même en affichant `PENDING_OVH_ACCESS` et un code de sortie `3` (« non exécuté », jamais `0`), sans tenter la moindre connexion réseau.
 
 Ce dossier **ne réimplémente aucune logique de déploiement** : chaque script n'est qu'un déclencheur, documenté et garde-fou, autour de l'outillage réel déjà présent dans `deploy/vps/` (`deploy.sh`, `scripts/images-rollback.sh`, `scripts/exercice-restauration.sh`, etc.) et de `deploy/vps/README.md`, qui reste la référence technique. Si ce README change, mettre ces scripts à jour en conséquence plutôt que de les laisser diverger.
 
@@ -16,7 +16,7 @@ Ces trois lacunes, plus l'ensemble du cycle préflight → sauvegarde → migrat
 ## Règles non négociables
 
 - **Aucun secret dans ce dépôt.** Tout ce dont un script a besoin (hôte, utilisateur, clé SSH, SHA de rollback, identifiants de compte de test…) vient de variables d'environnement fournies par l'opérateur au moment de l'exécution, jamais écrites ici.
-- **Rien ne s'exécute automatiquement.** Chaque script exige explicitement les variables d'accès ; sans elles, il s'arrête en `PENDING_OVH_ACCESS`, code de sortie `0`. Aucun de ces scripts n'est appelé depuis la CI ni depuis un déclencheur planifié.
+- **Rien ne s'exécute automatiquement.** Chaque script exige explicitement les variables d'accès ; sans elles, il s'arrête en `PENDING_OVH_ACCESS`, code de sortie `3` (un `0` signifie « exécuté et réussi », rien d'autre). Aucun de ces scripts n'est appelé depuis la CI ni depuis un déclencheur planifié.
 - **Les opérations qui modifient un état réel** (migrations, déploiement, retour arrière, remise en route) exigent en plus `OVH_CONFIRM_DESTRUCTIVE=1` **et** l'argument `--yes-i-understand` sur la ligne de commande — les deux, décidés par l'opérateur humain pour cette exécution précise, jamais mémorisés.
 - **14 (remise en route sur serveur neuf)** utilise des variables `OVH_DISPOSABLE_SSH_*` **distinctes** de `OVH_SSH_*` (production), justement pour qu'une erreur de copier-coller ne puisse pas viser la production par accident.
 - **Aucun de ces scripts ne doit jamais tourner sur REC/recette en se faisant passer pour une exécution OVH réelle.** La différence entre « qualifié en recette » et « qualifié en production réelle » doit rester visible dans les rapports finaux (F20) — ne jamais fusionner les deux colonnes.
