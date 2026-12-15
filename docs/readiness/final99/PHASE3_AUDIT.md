@@ -52,3 +52,34 @@ Les estimations de score sont marquées comme telles.
    - 06 restaurait sans confirmation ;
    - 15 comptait comme « fait » n'importe quel fichier, même la trace d'un échec.
 4. **CI rouge** sur 5 PR de la phase 2 (cause unique, déjà corrigée dans `main`).
+
+## Charge HTTP en recette (accord du propriétaire, 2026-12-15, 19 h 25 à 20 h 05 UTC)
+
+Recette en `d9d24f96` (2 processus API, pool de 5 + 10 connexions par processus,
+données fictives). Outil `load_journeys.py` : chaque utilisateur virtuel a son propre
+jeton et sa propre adresse ; pause de 0,2 à 0,6 s entre deux requêtes
+(6,5 à 7,5 s pour les inscriptions et la facturation). C'est bien plus intense qu'un utilisateur réel.
+Seuils d'arrêt automatique : erreurs > 1 %, p95 > 5 s, mémoire disponible < 1 Gio,
+production lente 3 fois de suite.
+
+| Palier | Erreurs | p95 (plage des 6 parcours) | Détail |
+|---|---|---|---|
+| 10 | 0 % | 162 à 415 ms | ≤ 1 s partout |
+| 25 | 0 % | 419 à 633 ms ; exports/tableaux de bord 1 207 ms | ≤ 1 s sauf exports |
+| 50 | 0 % | 963 à 1 254 ms ; exports 2 143 ms | objectif de 1 s **non tenu** (dépassé de peu) |
+| 100 | 0 à 10,2 % | 1,8 s à 30 s | **arrêt automatique** : 4 parcours sur 6 au-delà des seuils |
+
+- Cause à 100 : `QueuePool limit of size 5 overflow 10 reached` (1 873 fois dans les
+  journaux de l'API). Les requêtes attendent une connexion à la base pendant 30 s, puis échouent.
+  C'est la même cause que celle relevée dans #794.
+- Comparaison avec la vague du 13/12 (même outil, recette en `11b5a1d4`) :
+  le p95 dépassait 1 s dès 25 utilisateurs ; il le tient maintenant à 25, sauf pour les exports.
+- Production surveillée pendant toute la campagne : 393 contrôles, tous 200, maximum 0,13 s.
+  Mémoire disponible de l'hôte toujours ≥ 2,9 Gio.
+- Production : 4 processus API, soit 60 connexions possibles pour 100 autorisées par
+  PostgreSQL. Sa capacité n'est **pas** mesurée ici, et aucun test de charge ne doit la viser.
+
+Pistes, à mesurer avant toute décision :
+1. dimensionner le nombre de processus × la taille du pool, en restant sous `max_connections` ;
+2. réduire la durée pendant laquelle une requête garde sa connexion (exports, tableaux de bord) ;
+3. rejouer les paliers 50 et 100 après chaque changement.
