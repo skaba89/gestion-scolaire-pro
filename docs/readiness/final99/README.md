@@ -23,7 +23,7 @@ colonne « Où » y renvoie. **« À faire » veut dire qu'aucune preuve n'exist
 | 19 | TEST_EVIDENCE_MATRIX | `../2026-12-26/EVIDENCE-MATRIX.md` | à actualiser sur la version candidate |
 | 20 | DEMO_SCENARIOS | `../2026-12-26/DEMO-SCRIPT.md`, `DEMO_SCENARIOS.md` (#775) | fait ; répétition à l'écran à faire |
 | 21 | DEMO_PRESENTATION | — | à faire |
-| 22 | RELEASE_NOTES | — | à faire au gel |
+| 22 | RELEASE_NOTES | [`RELEASE_NOTES.md`](../../../RELEASE_NOTES.md) | fait (F18) ; PR listées de la campagne, 14 sur 15 encore ouvertes, à mettre à jour à chaque fusion |
 | 23 | ROLLBACK_PLAN | `../../../deploy/vps/` | à vérifier sur la version candidate |
 | — | OVH_PENDING_TASKS, OVH_EXECUTION_GUIDE (F19) | [OVH_PENDING_TASKS.md](OVH_PENDING_TASKS.md), [ovh-pending/OVH_EXECUTION_GUIDE.md](ovh-pending/OVH_EXECUTION_GUIDE.md) | scripts écrits et testés à vide (15/15 ; garde-fou `PENDING_OVH_ACCESS` vérifié) ; aucune exécution réelle, pas d'accès VPS depuis cette session |
 | 24 | RISK_REGISTER | `../REGISTRE-RISQUES.md` et [AUDIT_INITIAL.md](AUDIT_INITIAL.md), section 4 | à fusionner |
