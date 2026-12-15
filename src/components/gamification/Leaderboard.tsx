@@ -31,7 +31,7 @@ const getRankBadge = (rank: number) => {
     case 2:
       return "bg-gradient-to-r from-slate-300 via-slate-400 to-slate-500 text-white border-none shadow-sm";
     case 3:
-      return "bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white border-none shadow-sm";
+      return "bg-warning text-warning-foreground border-none shadow-sm";
     default:
       return "bg-muted text-muted-foreground border-none";
   }

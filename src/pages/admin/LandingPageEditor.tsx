@@ -1142,7 +1142,7 @@ export default function LandingPageEditor() {
                 <button
                   onClick={handleSave}
                   disabled={saveMutation.isPending}
-                  className="flex items-center gap-2 px-4 py-2 bg-amber-600 text-white text-sm font-semibold rounded-lg hover:bg-amber-700 transition-all"
+                  className="flex items-center gap-2 px-4 py-2 bg-warning text-warning-foreground text-sm font-semibold rounded-lg hover:bg-warning/90 transition-all"
                 >
                   {saveMutation.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

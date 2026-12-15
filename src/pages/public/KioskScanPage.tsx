@@ -204,9 +204,9 @@ export default function KioskScanPage() {
                     <div
                         className={`rounded-lg shadow-lg p-4 flex items-center gap-3 ${
                             lastResult.status === "success"
-                                ? "bg-emerald-600 text-white"
+                                ? "bg-success text-success-foreground"
                                 : lastResult.status === "pending"
-                                    ? "bg-amber-500 text-amber-950"
+                                    ? "bg-warning text-warning-foreground"
                                     : "bg-destructive text-destructive-foreground"
                         }`}
                     >
@@ -220,7 +220,7 @@ export default function KioskScanPage() {
                         <span className="font-medium">{lastResult.message}</span>
                     </div>
                     {!!lastResult.libraryOverdueTitles?.length && (
-                        <div className="rounded-lg shadow-lg p-4 flex items-start gap-3 bg-amber-500 text-amber-950">
+                        <div className="rounded-lg shadow-lg p-4 flex items-start gap-3 bg-warning text-warning-foreground">
                             <BookX className="h-6 w-6 shrink-0 mt-0.5" />
                             <div>
                                 <p className="font-semibold">Livre(s) en retard à la bibliothèque :</p>

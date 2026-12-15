@@ -38,7 +38,7 @@ const OfflineIndicator = () => {
       <div
         className={cn(
           "flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg backdrop-blur-md",
-          isOnline ? "bg-green-500/90 text-white" : "bg-amber-500/90 text-white"
+          isOnline ? "bg-green-500/90 text-white" : "bg-warning text-warning-foreground"
         )}
       >
         {isOnline ? (
