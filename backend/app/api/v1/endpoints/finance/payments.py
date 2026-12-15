@@ -779,6 +779,89 @@ def list_invoices(
             "pages": math.ceil(float(total or 0) / page_size) if total and total > 0 else 1}
 
 
+@router.get("/invoices/export/")
+def export_invoices_csv(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("payments:read")),
+    student_id: Optional[str] = None,
+    status_filter: Optional[str] = Query(None, alias="status"),
+):
+    """Export CSV des factures (F03 — industrialisation des exports).
+
+    Jusqu'ici, seule la liste des PAIEMENTS était exportable (`/export/`
+    ci-dessus) : aucun moyen d'obtenir d'un coup la liste des FACTURES, en
+    particulier des impayés (`status=OVERDUE`) — un besoin métier à fort
+    enjeu (relance, comptabilité) resté sans export alors que
+    `list_invoices` existait déjà avec le même filtre `status`. Même
+    périmètre tenant/parent/cycle, même neutralisation de formules, même
+    plafond de lignes que `export_payments_csv` : changement ciblé, aucune
+    nouvelle logique de portée introduite.
+    """
+    tenant_id = _get_tenant_id(request, current_user, db)
+    params: dict = {"tenant_id": tenant_id}
+    # Un PARENT n'exporte que les factures de SES enfants.
+    extra, scope_params = parent_student_filter(db, tenant_id=tenant_id, user=current_user,
+                                                column="i.student_id", requested_student_id=student_id)
+    params.update(scope_params)
+    if student_id:
+        extra += " AND i.student_id = :student_id"
+        params["student_id"] = student_id
+    if status_filter:
+        extra += " AND i.status = :status_filter"
+        params["status_filter"] = status_filter
+    # Périmètre par cycle (B2d) : aucune ligne d'un élève hors périmètre dans le fichier.
+    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "i.student_id", tag="fiexp")
+    extra += scope_sql
+
+    rows = db.execute(text(f"""
+        SELECT i.invoice_number, i.issue_date, i.due_date, i.total_amount, i.paid_amount,
+               i.currency, i.status,
+               s.first_name, s.last_name, s.registration_number
+        FROM invoices i
+        LEFT JOIN students s ON s.id = i.student_id
+        WHERE i.tenant_id = :tenant_id {extra}
+        ORDER BY i.due_date ASC
+        LIMIT 5000
+    """).bindparams(*scope_binds), params).fetchall()
+
+    from app.utils.csv_safety import csv_safe
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow([
+        "facture", "date_emission", "echeance", "eleve", "matricule",
+        "montant_total", "montant_paye", "solde_du", "devise", "statut",
+    ])
+    writer.writerows(
+        (
+            csv_safe(invoice_number), issue_date.isoformat() if issue_date else "",
+            due_date.isoformat() if due_date else "",
+            csv_safe(f"{first_name or ''} {last_name or ''}".strip()), csv_safe(registration_number),
+            total_amount, paid_amount, (total_amount or 0) - (paid_amount or 0),
+            csv_safe(currency or "GNF"), inv_status,
+        )
+        for (invoice_number, issue_date, due_date, total_amount, paid_amount, currency, inv_status,
+             first_name, last_name, registration_number) in rows
+    )
+    buffer.seek(0)
+    content = buffer.getvalue()
+
+    log_audit(
+        db, user_id=current_user.get("id"), tenant_id=tenant_id,
+        action="EXPORT_INVOICES", resource_type="INVOICE",
+        details={"count": len(rows), "student_id": student_id, "status": status_filter},
+    )
+    db.commit()
+
+    date_str = datetime.now().strftime("%Y%m%d")
+    return StreamingResponse(
+        iter([content.encode("utf-8-sig")]),  # BOM attendu par Excel
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="factures_{date_str}.csv"'},
+    )
+
+
 class InvoiceCreateBody(BaseModel):
     student_id: str
     invoice_number: Optional[str] = None
