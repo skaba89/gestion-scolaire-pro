@@ -195,13 +195,16 @@ export async function cacheSubjects(
 export async function queueAttendance(
   data: Omit<PendingAttendance, "id" | "createdAt" | "synced" | "retries" | "syncStatus">
 ): Promise<number> {
-  return offlineDb.pendingAttendance.add({
+  // Dexie infère la clé générée comme `number | undefined` (PK optionnelle sur le type),
+  // mais l'auto-incrément garantit toujours un nombre réel ici.
+  const id = await offlineDb.pendingAttendance.add({
     ...data,
     createdAt: Date.now(),
     synced: 0,
     syncStatus: "PENDING",
     retries: 0,
   });
+  return id as number;
 }
 
 // ── Helper: add offline grade ──────────────────────────────────────────────────
@@ -209,13 +212,14 @@ export async function queueAttendance(
 export async function queueGrade(
   data: Omit<PendingGrade, "id" | "createdAt" | "synced" | "retries" | "syncStatus">
 ): Promise<number> {
-  return offlineDb.pendingGrades.add({
+  const id = await offlineDb.pendingGrades.add({
     ...data,
     createdAt: Date.now(),
     synced: 0,
     syncStatus: "PENDING",
     retries: 0,
   });
+  return id as number;
 }
 
 // ── Helper: pending counts ─────────────────────────────────────────────────────
