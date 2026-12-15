@@ -32,10 +32,27 @@ interface Session {
   subjects?: { name: string };
 }
 
+interface TeacherAssignment {
+  class_id: string;
+  subject_id: string;
+  classrooms?: { name: string };
+  subjects?: { name: string };
+}
+
 interface CheckIn {
   id: string;
   student_id: string;
   checked_at: string;
+  students?: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    registration_number: string | null;
+  };
+}
+
+interface EnrolledStudent {
+  student_id: string;
   students?: {
     id: string;
     first_name: string;
@@ -63,8 +80,8 @@ export default function ClassSessionAttendance() {
   // rapport, sur les affectations de check-in par session).
   const { data: assignments } = useQuery({
     queryKey: ['teacher-assignments', user?.id, tenant?.id],
-    queryFn: async () => {
-      const { data } = await apiClient.get("/teachers/dashboard/", {
+    queryFn: async (): Promise<TeacherAssignment[]> => {
+      const { data } = await apiClient.get<{ assignments?: TeacherAssignment[] }>("/teachers/dashboard/", {
         params: { teacher_id: user?.id },
       });
       return data?.assignments || [];
@@ -74,13 +91,13 @@ export default function ClassSessionAttendance() {
 
   // Get unique classrooms and subjects
   const classrooms = [...new Map(
-    assignments?.map(a => [a.class_id, a.classrooms]) || []
+    assignments?.map((a: TeacherAssignment) => [a.class_id, a.classrooms]) || []
   ).entries()].map(([id, data]) => ({ id, ...(data as any) }));
 
   const subjects = [...new Map(
     assignments
-      ?.filter(a => !selectedClassroom || a.class_id === selectedClassroom)
-      .map(a => [a.subject_id, a.subjects]) || []
+      ?.filter((a: TeacherAssignment) => !selectedClassroom || a.class_id === selectedClassroom)
+      .map((a: TeacherAssignment) => [a.subject_id, a.subjects]) || []
   ).entries()].map(([id, data]) => ({ id, ...(data as any) }));
 
   // Get active session
@@ -111,8 +128,8 @@ export default function ClassSessionAttendance() {
   // Get students enrolled in classroom
   const { data: enrolledStudents } = useQuery({
     queryKey: ['enrolled-students', selectedClassroom, tenant?.id],
-    queryFn: async () => {
-      const { data } = await apiClient.get("/students/", {
+    queryFn: async (): Promise<EnrolledStudent[]> => {
+      const { data } = await apiClient.get<{ items?: EnrolledStudent[] }>("/students/", {
         params: {
           class_id: selectedClassroom,
           status: 'active',
@@ -127,7 +144,7 @@ export default function ClassSessionAttendance() {
   const { data: sessionCheckIns, refetch: refetchCheckIns } = useQuery({
     queryKey: ['session-check-ins', activeSession?.id],
     queryFn: async () => {
-      const { data } = await apiClient.get("/school-life/check-ins/", {
+      const { data } = await apiClient.get<{ items?: CheckIn[] }>("/school-life/check-ins/", {
         params: {
           session_id: activeSession?.id,
         },
@@ -203,10 +220,10 @@ export default function ClassSessionAttendance() {
       });
 
       if (!badge) return toast.error(t("badges.invalidQR"));
-      if (!enrolledStudents?.some(e => e.student_id === badge.student_id)) {
+      if (!enrolledStudents?.some((e: EnrolledStudent) => e.student_id === badge.student_id)) {
         return toast.error(t("teacherPortal.session.notInClass", { label: studentLabel }));
       }
-      if (sessionCheckIns?.some(c => c.student_id === badge.student_id)) {
+      if (sessionCheckIns?.some((c: CheckIn) => c.student_id === badge.student_id)) {
         return toast.info(t("teacherPortal.session.alreadyRecorded", { label: StudentLabel }));
       }
 
@@ -255,9 +272,9 @@ export default function ClassSessionAttendance() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {enrolledStudents?.map((enrollment) => {
+                {enrolledStudents?.map((enrollment: EnrolledStudent) => {
                   const student = enrollment.students as any;
-                  const isPresent = sessionCheckIns?.some(c => c.student_id === student.id);
+                  const isPresent = sessionCheckIns?.some((c: CheckIn) => c.student_id === student.id);
 
                   return (
                     <div
