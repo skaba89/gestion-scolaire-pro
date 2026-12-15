@@ -65,13 +65,13 @@ export function ContractDialog({ open, onOpenChange, contract, employees, curren
                 if (match) {
                     const seq = parseInt(match[1]) + 1;
                     const nextSeq = seq.toString().padStart(4, '0');
-                    setForm(f => ({ ...f, contract_number: `CTR-${year}-${nextSeq}` }));
+                    setForm((f: typeof form) => ({ ...f, contract_number: `CTR-${year}-${nextSeq}` }));
                 } else {
                     // Fallback or restart sequence if format is different
-                    setForm(f => ({ ...f, contract_number: `CTR-${year}-0001` }));
+                    setForm((f: typeof form) => ({ ...f, contract_number: `CTR-${year}-0001` }));
                 }
             } else {
-                setForm(f => ({ ...f, contract_number: `CTR-${year}-0001` }));
+                setForm((f: typeof form) => ({ ...f, contract_number: `CTR-${year}-0001` }));
             }
         }
     }, [lastNumber, contract, open]);
