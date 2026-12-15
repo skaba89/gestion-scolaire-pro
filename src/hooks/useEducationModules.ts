@@ -38,9 +38,19 @@ export function useEducationModules() {
   const enabled = useMemo(() => new Set(query.data?.enabled_modules ?? CORE_EDUCATION_MODULES), [query.data]);
   const isModuleEnabled = useCallback((id: string) => enabled.has(id), [enabled]);
   const isPathInScope = useCallback((path: string) => isPathInCycleScope(path, scope.data), [scope.data]);
+  // Tant que /education/configuration/ n'a pas encore répondu (query.isPending : pas de
+  // donnée, même en cache), ne pas filtrer selon le CORE_EDUCATION_MODULES restreint : la
+  // plupart des rubriques du menu (Étudiants, Vie étudiante, ...) dépendent d'un module hors
+  // du socle, donc ce filtre les ferait disparaître un instant puis réapparaître une fois la
+  // configuration chargée. AdminLayout réduit alors la rubrique à son unique page restante et
+  // la rend comme un lien direct (<a data-nav-area>) au lieu du bouton dépliable habituel ; un
+  // clic qui tombe dans cette fenêtre vise un nœud que React remplace juste après, et reste à
+  // attendre indéfiniment un sélecteur qui ne réapparaîtra plus (cf. #801 : le menu « Étudiants »
+  // de 08-early-warnings.spec.ts, qui expire même avec un délai de test allongé). Une fois la
+  // réponse arrivée (succès ou échec), le filtrage réel s'applique normalement.
   const isPathEnabled = useCallback((path: string) => {
     const id = moduleForPage(path);
-    return (!id || enabled.has(id)) && isPathInScope(path);
-  }, [enabled, isPathInScope]);
+    return (!id || query.isPending || enabled.has(id)) && isPathInScope(path);
+  }, [enabled, isPathInScope, query.isPending]);
   return { ...query, isModuleEnabled, isPathEnabled, isPathInScope, cycleScope: scope.data };
 }
