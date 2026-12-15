@@ -68,14 +68,3 @@ export function currentPlace(pathname: string, areas: NavArea[], homeHref: strin
   const href = activeHref(path, hrefs);
   return { href, area: areas.find((area) => areaPages(area).some((item) => item.href === href)) };
 }
-
-/**
- * Page du menu ouverte par son adresse alors que le compte n'a pas la permission qui l'affiche
- * dans le menu : la page est refusée à l'écran au lieu de s'ouvrir vide, pleine de refus du serveur.
- * Les droits ne changent pas : c'est la règle même du menu, appliquée aussi à l'adresse tapée.
- */
-export function deniedPage(pathname: string, areas: NavArea[], roles: AppRole[], homeHref: string): NavAreaItem | null {
-  const { href } = currentPlace(pathname, areas, homeHref);
-  const item = href ? areas.flatMap(areaPages).find((page) => page.href === href) : undefined;
-  return item?.permission && !hasPermission(roles, item.permission) ? item : null;
-}

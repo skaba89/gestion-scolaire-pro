@@ -253,10 +253,7 @@
         "logout": "Déconnexion",
         "institution": "Établissement",
         "availableInstitutions": "Établissements disponibles",
-        "loadingInstitutions": "Chargement ou aucun établissement...",
-        "pageDeniedTitle": "Accès refusé",
-        "pageDeniedBody": "Votre rôle ne donne pas accès à « {{page}} ». Demandez à la direction si vous en avez besoin.",
-        "pageDeniedBack": "Retour à l'accueil"
+        "loadingInstitutions": "Chargement ou aucun établissement..."
     },
     "portal": {
         "adminSpace": "Espace Admin",
