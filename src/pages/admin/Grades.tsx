@@ -193,13 +193,13 @@ const Grades = () => {
           <h1 className="text-2xl font-display font-bold text-foreground">{t("grades.pageTitle")}</h1>
           <p className="text-muted-foreground">{t("grades.pageSubtitle")}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={handleGenerateBulletins}>
-            <FileText className="w-4 h-4 mr-2" />
+            <FileText className="w-4 h-4 me-2" />
             {t("grades.generateBulletins")}
           </Button>
           <Button onClick={() => setIsCreateOpen(true)}>
-            <Plus className="w-4 h-4 mr-2" />
+            <Plus className="w-4 h-4 me-2" />
             {t("grades.newAssessment")}
           </Button>
         </div>
