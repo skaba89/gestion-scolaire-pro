@@ -10,6 +10,14 @@ test.describe.serial('Alertes précoces — direction scolaire', () => {
   test.use({ storageState: stateFile('admin') });
 
   test('le menu ouvre la page et une alerte peut être créée, prise en charge et résolue', async ({ page, request }) => {
+    // Parcours le plus long du fichier (navigation + création + 2 mutations).
+    // Sous charge partagée (runner CI), le rendu/hydratation de la SPA et
+    // les allers-retours réseau peuvent à eux seuls approcher les 60 s par
+    // défaut avant même la création de l'alerte — confirmé en reproduisant
+    // ce dépassement localement sous contention CPU (timeout exact à la
+    // même ligne qu'en CI, dans openMenuArea). Le reste de la suite garde
+    // le budget par défaut.
+    test.setTimeout(120_000);
     const marker = `E2E-ALERTE-${Date.now().toString(36)}`;
     const studentsResponse = await api(request, 'admin').get('/students/?page_size=10');
     expect(studentsResponse.status()).toBe(200);
