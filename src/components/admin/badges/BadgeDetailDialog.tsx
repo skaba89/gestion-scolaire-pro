@@ -12,7 +12,7 @@ interface StudentBadge {
     badge_code: string;
     qr_code_data: string;
     status: "ACTIVE" | "INACTIVE" | "LOST" | "EXPIRED";
-    issued_at: string;
+    issued_at?: string | null;
     student?: {
         first_name: string;
         last_name: string;
