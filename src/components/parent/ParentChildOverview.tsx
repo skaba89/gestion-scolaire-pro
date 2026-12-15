@@ -64,7 +64,7 @@ export const ParentChildOverview = ({ childrenList, tenantId, payment }: ParentC
 
   return (
     <div className="space-y-8">
-      <section aria-label={`${child.first_name} ${child.last_name}`} className="rounded-2xl bg-navy p-5 text-white sm:p-7">
+      <section aria-label={`${child.first_name} ${child.last_name}`} className="home-hero rounded-2xl p-5 text-white shadow-lg sm:p-7">
         {childrenList.length > 1 && (
           <div role="group" aria-label={t("parentDashboard.myChildren")} className="mb-5 flex flex-wrap gap-2">
             {childrenList.map((c) => (

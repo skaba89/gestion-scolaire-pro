@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { api, stateFile, ulsUrl } from './helpers';
+import { api, openMenuArea, stateFile, ulsUrl } from './helpers';
 
 /**
  * Navigation + genuine UI/browser workflow on CI's seeded PostgreSQL stack.
@@ -21,7 +21,7 @@ test.describe.serial('Alertes précoces — direction scolaire', () => {
 
     await page.goto(ulsUrl('/admin'));
     // Menu « Étudiants », puis liste « Vie étudiante » parmi ses onglets.
-    await page.locator('aside nav').getByRole('link', { name: /^(Étudiants|Élèves)$/ }).click();
+    await openMenuArea(page, /^(Étudiants|Élèves)$/);
     await page.locator('main nav').getByRole('button', { name: /Vie Étudiante|Vie scolaire/i }).click();
     const link = page.getByRole('menuitem', { name: 'Alertes précoces' });
     await expect(link).toBeVisible();

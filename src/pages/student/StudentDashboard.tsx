@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
-import { BookOpen, CalendarDays, CheckCircle2, TrendingUp } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarDays, CheckCircle2, ClipboardList, TrendingUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
 import { CollaborativeTools } from "@/components/collaboration/CollaborativeTools";
@@ -88,14 +88,14 @@ const StudentDashboard = () => {
 
       <FigureStrip
         figures={[
-          { label: t("home.average"), value: summary?.average == null ? "—" : `${decimal.format(summary.average)} / 20` },
+          { icon: TrendingUp, label: t("home.average"), value: summary?.average == null ? "—" : `${decimal.format(summary.average)} / 20` },
           {
-            label: t("home.attendance"),
+            icon: CalendarCheck, label: t("home.attendance"),
             value: summary?.attendanceRate == null ? "—" : percent.format(summary.attendanceRate / 100),
             hint: summary?.attendanceRate == null ? undefined : t("home.student.absences", { count: summary.absences }),
           },
-          { label: t("studentDashboard.todayCourses"), value: String(lessons.length) },
-          { label: t("studentDashboard.homeworkDue"), value: String(homework.length) },
+          { icon: CalendarDays, label: t("studentDashboard.todayCourses"), value: String(lessons.length) },
+          { icon: ClipboardList, label: t("studentDashboard.homeworkDue"), value: String(homework.length) },
         ]}
       />
 

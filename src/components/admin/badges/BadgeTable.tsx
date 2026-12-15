@@ -3,15 +3,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QrCode } from "lucide-react";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
 
 interface StudentBadge {
     id: string;
     student_id: string;
     badge_code: string;
     status: "ACTIVE" | "INACTIVE" | "LOST" | "EXPIRED";
-    issued_at: string;
+    /** Absent des cartes élèves (seul le code est stocké) : ne jamais le lire sans contrôle. */
+    issued_at?: string | null;
     student?: {
         first_name: string;
         last_name: string;
@@ -46,7 +45,6 @@ export function BadgeTable({
                     <TableHead>N° Étudiant</TableHead>
                     <TableHead>Code Badge</TableHead>
                     <TableHead>Statut</TableHead>
-                    <TableHead>Date d'émission</TableHead>
                     <TableHead>Actions</TableHead>
                 </TableRow>
             </TableHeader>
@@ -66,9 +64,6 @@ export function BadgeTable({
                             <Badge className={statusColors[badge.status]}>
                                 {statusLabels[badge.status]}
                             </Badge>
-                        </TableCell>
-                        <TableCell>
-                            {format(new Date(badge.issued_at), "dd/MM/yyyy", { locale: fr })}
                         </TableCell>
                         <TableCell>
                             <div className="flex gap-2">
