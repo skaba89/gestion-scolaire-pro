@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
 import { ScrollProgress } from "@/components/ui/scroll-progress";
 import {
+  ShieldOff,
   GraduationCap,
   Users,
   BookOpen,
@@ -74,7 +75,7 @@ import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { useSettings } from "@/hooks/useSettings";
 import { useTenantUrl } from "@/hooks/useTenantUrl";
 import { Permission, hasPermission } from "@/lib/permissions";
-import { areaPages, currentPlace, visibleAreas, type MenuConfig, type NavArea } from "@/lib/admin-nav";
+import { areaPages, currentPlace, deniedPage, visibleAreas, type MenuConfig, type NavArea } from "@/lib/admin-nav";
 import { SectionTabs } from "@/components/layouts/SectionTabs";
 import { SidebarLink } from "@/components/layouts/SidebarLink";
 import { useTerminology } from "@/hooks/useTerminology";
@@ -347,6 +348,7 @@ export const AdminLayout = () => {
   }), [t, getTenantUrl, StudentsLabel, roles]);
 
   const { href: currentHref, area: currentArea } = currentPlace(location.pathname, navAreas, getTenantUrl("/admin"));
+  const denied = deniedPage(location.pathname, allNavAreas, roles, getTenantUrl("/admin"));
 
   return (
     <div className="min-h-screen bg-background">
@@ -510,7 +512,18 @@ export const AdminLayout = () => {
           <AnimatePresence mode="wait">
             <PageTransition key={location.pathname}>
               <div className="page-container">
-                <EducationModuleGate><Outlet /></EducationModuleGate>
+                {denied ? (
+                  <div role="alert" className="mx-auto mt-10 max-w-lg rounded-xl border border-border bg-card p-8 text-center shadow-sm">
+                    <ShieldOff className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
+                    <h1 className="mt-4 font-display text-xl font-bold">{t("nav.pageDeniedTitle")}</h1>
+                    <p className="mt-2 text-sm text-muted-foreground">{t("nav.pageDeniedBody", { page: denied.label })}</p>
+                    <Button asChild className="mt-6">
+                      <Link to={getTenantUrl("/admin")}>{t("nav.pageDeniedBack")}</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  <EducationModuleGate><Outlet /></EducationModuleGate>
+                )}
               </div>
             </PageTransition>
           </AnimatePresence>

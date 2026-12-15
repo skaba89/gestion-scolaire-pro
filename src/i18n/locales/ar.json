@@ -242,7 +242,10 @@
     "logout": "تسجيل الخروج",
     "institution": "المؤسسة",
     "availableInstitutions": "المؤسسات المتاحة",
-    "loadingInstitutions": "جارٍ التحميل أو لا توجد مؤسسة..."
+    "loadingInstitutions": "جارٍ التحميل أو لا توجد مؤسسة...",
+    "pageDeniedTitle": "تم رفض الوصول",
+    "pageDeniedBody": "دورك لا يتيح الوصول إلى «{{page}}». اطلب ذلك من الإدارة إذا كنت بحاجة إليه.",
+    "pageDeniedBack": "العودة إلى الصفحة الرئيسية"
   },
   "dashboard": {
     "hello": "مرحباً، {{name}} 👋",

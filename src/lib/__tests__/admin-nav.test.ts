@@ -1,6 +1,6 @@
 import { Home } from "lucide-react";
 import { describe, expect, it } from "vitest";
-import { currentPlace, visibleAreas, type NavArea } from "@/lib/admin-nav";
+import { currentPlace, deniedPage, visibleAreas, type NavArea } from "@/lib/admin-nav";
 
 const item = (href: string, permission?: NavArea["groups"][0]["items"][0]["permission"]) => ({ href, label: href, icon: Home, permission });
 const areas: NavArea[] = [
@@ -37,5 +37,17 @@ describe("currentPlace", () => {
   });
   it("n'ouvre pas l'accueil pour une page hors menu", () => {
     expect(place("/e/admin/profile")).toEqual({ href: undefined, area: undefined });
+  });
+});
+
+describe("deniedPage", () => {
+  it("refuse une page du menu ouverte par son adresse sans la permission qui l'affiche", () => {
+    expect(deniedPage("/e/admin/security", areas, ["SECRETARY"], "/e/admin")?.href).toBe("/e/admin/security");
+    expect(deniedPage("/e/admin/security/", areas, ["TENANT_ADMIN"], "/e/admin")).toBeNull();
+  });
+  it("laisse passer les pages permises, les pages sans permission et les pages hors menu", () => {
+    expect(deniedPage("/e/admin/students/42", areas, ["SECRETARY"], "/e/admin")).toBeNull();
+    expect(deniedPage("/e/admin/clubs", areas, ["PARENT"], "/e/admin")).toBeNull();
+    expect(deniedPage("/e/admin/profile", areas, ["SECRETARY"], "/e/admin")).toBeNull();
   });
 });
