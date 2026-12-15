@@ -179,9 +179,9 @@ export const studentsService = {
 
   async getCareerEvents(tenantId: string) {
     if (!tenantId) return [];
-    const { data } = await apiClient.get<any[]>("/school-life/events/", {
-      params: { tenant_id: tenantId, is_active: "true", type: "career" },
-    });
+    // Événements carrière (table career_events, celle de l'inscription). « /school-life/events/ »
+    // renvoyait les événements de l'école, sans start_datetime : la page plantait.
+    const { data } = await apiClient.get<any[]>("/alumni/careers/events/");
     return data || [];
   },
 
