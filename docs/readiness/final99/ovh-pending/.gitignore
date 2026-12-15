@@ -1,0 +1,5 @@
+# Preuves réelles (inventaire, journaux de performance, rapports de restauration)
+# produites par ces scripts quand un opérateur avec accès VPS OVH les exécute.
+# Jamais commises : peuvent contenir des informations opérationnelles sur la
+# production (domaines, versions, horodatages précis).
+evidence/
