@@ -44,7 +44,7 @@ export function OfflineBanner() {
           ? "bg-blue-600 text-white"
           : showSuccess
           ? "bg-green-600 text-white"
-          : "bg-amber-500 text-white"
+          : "bg-warning text-warning-foreground"
       )}
     >
       {/* Left: status icon + message */}
