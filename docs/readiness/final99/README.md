@@ -25,6 +25,7 @@ colonne « Où » y renvoie. **« À faire » veut dire qu'aucune preuve n'exist
 | 21 | DEMO_PRESENTATION | — | à faire |
 | 22 | RELEASE_NOTES | — | à faire au gel |
 | 23 | ROLLBACK_PLAN | `../../../deploy/vps/` | à vérifier sur la version candidate |
+| — | OVH_PENDING_TASKS, OVH_EXECUTION_GUIDE (F19) | [OVH_PENDING_TASKS.md](OVH_PENDING_TASKS.md), [ovh-pending/OVH_EXECUTION_GUIDE.md](ovh-pending/OVH_EXECUTION_GUIDE.md) | scripts écrits et testés à vide (15/15 ; garde-fou `PENDING_OVH_ACCESS` vérifié) ; aucune exécution réelle, pas d'accès VPS depuis cette session |
 | 24 | RISK_REGISTER | `../REGISTRE-RISQUES.md` et [AUDIT_INITIAL.md](AUDIT_INITIAL.md), section 4 | à fusionner |
 | 25 | FINAL_MATURITY_SCORE | [AUDIT_INITIAL.md](AUDIT_INITIAL.md), section 5 (score initial) | score final à faire |
 | 26 | FINAL_GO_NO_GO | `../2026-12-26/GO-NO-GO.md` | NO-GO tant que les preuves manquent |
