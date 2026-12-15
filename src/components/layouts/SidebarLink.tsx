@@ -11,15 +11,18 @@ interface SidebarLinkProps {
   rail?: boolean;
   compact?: boolean;
   tour?: string;
+  /** Rubrique du menu que ce lien représente à lui seul (repère pour les parcours de test). */
+  area?: string;
   onClick?: () => void;
 }
 
 /** Entrée du menu latéral, commune à tous les portails. À placer dans un `.sidebar-surface`. */
-export const SidebarLink = ({ to, label, icon: Icon, active, rail, compact, tour, onClick }: SidebarLinkProps) => (
+export const SidebarLink = ({ to, label, icon: Icon, active, rail, compact, tour, area, onClick }: SidebarLinkProps) => (
   <Link
     to={to}
     onClick={onClick}
     data-tour={tour}
+    data-nav-area={area}
     aria-current={active ? "page" : undefined}
     title={rail ? label : undefined}
     aria-label={rail ? label : undefined}

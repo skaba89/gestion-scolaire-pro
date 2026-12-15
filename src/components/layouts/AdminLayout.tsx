@@ -432,6 +432,7 @@ export const AdminLayout = () => {
                   return (
                     <SidebarLink
                       key={area.id}
+                      area={area.id}
                       to={pages[0].href}
                       label={area.title}
                       icon={area.icon}
@@ -449,6 +450,7 @@ export const AdminLayout = () => {
                   <div key={area.id}>
                     <button
                       type="button"
+                      data-nav-area={area.id}
                       onClick={() => toggleArea(area.id)}
                       aria-expanded={open}
                       aria-controls={panelId}

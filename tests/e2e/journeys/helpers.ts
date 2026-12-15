@@ -94,7 +94,16 @@ export async function collectMenuLinks(page: Page): Promise<string[]> {
     }
     await collect('aside a[href], nav a[href]');
   }
-  for (const area of new Set(await collect('aside nav a[href]'))) {
+  // Première page de chaque rubrique : lien direct, ou premier lien de la liste qu'ouvre son bouton
+  // (menu déplié). Repli sur tous les liens pour les portails sans rubriques.
+  const areaStarts = await page.locator('aside nav [data-nav-area]').evaluateAll((entries) =>
+    entries.map((entry) => {
+      const link = entry instanceof HTMLAnchorElement
+        ? entry
+        : document.getElementById(entry.getAttribute('aria-controls') ?? '')?.querySelector('a[href]');
+      return (link?.getAttribute('href') ?? '').split(/[?#]/)[0];
+    }).filter(Boolean));
+  for (const area of new Set(areaStarts.length ? areaStarts : await collect('aside nav a[href]'))) {
     await page.evaluate((target) => {
       window.history.pushState({}, '', target);
       window.dispatchEvent(new PopStateEvent('popstate'));
@@ -114,4 +123,20 @@ export async function collectMenuLinks(page: Page): Promise<string[]> {
     }
   }
   return [...found];
+}
+
+/**
+ * Ouvre une rubrique du menu d'administration sur sa première page : lien direct, ou bouton qui
+ * déplie la liste de ses pages.
+ */
+export async function openMenuArea(page: Page, name: RegExp): Promise<void> {
+  const menu = page.locator('aside nav');
+  const link = menu.locator('a[data-nav-area]').filter({ hasText: name });
+  if (await link.count()) {
+    await link.first().click();
+    return;
+  }
+  const button = menu.getByRole('button', { name });
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  await page.locator(`#${await button.getAttribute('aria-controls')} a[href]`).first().click();
 }
