@@ -109,3 +109,18 @@ Lecture :
 - à 50 utilisateurs, B n'apporte rien : il n'est pas utile de changer la production pour ce palier ;
 - la vraie marge est dans le coût de chaque requête, côté Python, en priorité sur
   les exports/tableaux de bord et les accès parents. Il faut le mesurer par profilage avant d'optimiser.
+
+### Où part le temps de calcul (profilage, 2026-12-15, 21 h UTC)
+
+- **Sans concurrence** (1 client, recette) : 22 ms pour `/auth/me/`, 35 à 90 ms pour les pages
+  courantes, 162 ms pour l'export CSV des paiements. La lenteur à 50 utilisateurs vient donc de
+  la file d'attente sur le processeur de l'API, pas d'une requête SQL lente.
+- **py-spy** (échantillonnage externe, recette non modifiée, 10 utilisateurs, 12 041 échantillons) :
+  - chargement de l'utilisateur à chaque requête (`_load_user_from_db` : ligne utilisateur
+    puis rôles, sur une connexion séparée) : **18,5 %** ;
+  - recherche de la route par FastAPI (parcours linéaire de 91 routeurs inclus) : **environ 16 %**
+    en temps propre ;
+  - pose du contexte RLS (`_set_rls_context`) : 8,6 %.
+- **Banc de la recherche de route seule** (sans base, 300 appels par adresse) : 0,5 ms
+  (`/auth/me/`) à 3,3 ms (`/parents/dashboard/`), 5,2 ms pour une adresse inconnue (404).
+  Sous concurrence, ce coût s'ajoute à chaque requête.
