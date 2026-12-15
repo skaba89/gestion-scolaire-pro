@@ -40,9 +40,31 @@ Copie de la recette : 76 Mo, 7 219 factures, 7 195 paiements, 20 120 notes.
   (vérifié en lecture seule).
 - La **recette** n'en a pas : après migration, l'API et le worker de recette
   recevraient « permission denied » sur les relances automatiques.
-- Action avant la répétition en recette (niveau 3, accord requis) : poser les mêmes
-  droits par défaut en recette, ou un `GRANT` explicite sur les 2 tables, puis rejouer
-  le contrôle.
+- Corrigé le 2026-12-15 avec l'accord du propriétaire : mêmes droits par défaut posés en
+  recette ; contrôle rejoué → PASS.
+
+## Répétition réelle en recette (accord du propriétaire, 2026-12-15, 19 h 20 UTC)
+
+Ordre exécuté : droits par défaut posés en recette, copie rejouée (PASS),
+puis mise à jour de la recette de `3f5a0c98` vers `d9d24f96`.
+
+| Étape | Mesure |
+|---|---|
+| Droits par défaut du propriétaire vers le rôle applicatif (comme en production) | posés ; contrôle sur copie : **PASS** (code 0) |
+| Sauvegarde `pg_dump` avant mise à jour | 7,7 Mo en 2,0 s ; relisible (`pg_restore --list` : 145 tables de données) |
+| Migrations `20261213_0001` → `20261214_0004` | **5,6 s** |
+| Démarrage API + worker + interface jusqu'à la santé 200 | 14,9 s |
+| **Coupure totale** (arrêt API/worker → santé 200) | **25,5 s** |
+| Totaux de 36 colonnes numériques | identiques |
+| Tables sans droit pour le rôle applicatif | aucune |
+| RLS FORCE | 138 tables |
+| Contrôles métier par l'API (8 rôles, reçu, isolation parent, refus 403 attendus) | **19/19** |
+
+Limites :
+- les images étaient construites à l'avance ; un déploiement qui les construit
+  pendant l'arrêt serait plus long ;
+- le retour arrière n'a pas été rejoué sur la recette elle-même (il l'a été 3 fois sur la copie).
+  Le retour prévu est l'ancienne image plus `alembic downgrade 20261213_0001`, ou la restauration de la sauvegarde.
 
 ## Outil
 
@@ -58,6 +80,6 @@ ce qui est le comportement voulu.
 - Compatibilité de l'ancienne API avec le schéma `NUMERIC` : non testée ; la
   migration est documentée comme non rétrocompatible → API et worker arrêtés pendant
   la migration, puis démarrés en nouvelle version.
-- Durée de coupure réelle en recette : à mesurer lors de la répétition autorisée.
+- Durée de coupure : mesurée en recette (25,5 s, ci-dessus).
   La base de production est nettement plus petite que la copie de recette (mesuré en
   lecture seule) : la migration devrait y être plus courte.
