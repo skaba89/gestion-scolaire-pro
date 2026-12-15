@@ -34,11 +34,16 @@ any_evidence=0
 for step in "${STEPS[@]}"; do
   key="${step%%:*}"
   label="${step#*:}"
-  if compgen -G "${EVIDENCE_DIR}/*${key#??_}*" > /dev/null 2>&1 || compgen -G "${EVIDENCE_DIR}/${key}"* > /dev/null 2>&1; then
-    echo "[fait]    ${key} — ${label}"
+  files=$(compgen -G "${EVIDENCE_DIR}/*${key#??_}*" 2>/dev/null; compgen -G "${EVIDENCE_DIR}/${key}*" 2>/dev/null) || true
+  if [[ -z "${files}" ]]; then
+    echo "[PENDING_OVH_ACCESS] ${key} — ${label}"
+  elif grep -qs "RÉSULTAT: FAIL\|ÉCHEC" ${files}; then
+    echo "[ÉCHEC]   ${key} — ${label} (voir ${EVIDENCE_DIR})"
     any_evidence=1
   else
-    echo "[PENDING_OVH_ACCESS] ${key} — ${label}"
+    # Un fichier présent n'est pas une réussite : il reste à le relire.
+    echo "[preuve à relire] ${key} — ${label}"
+    any_evidence=1
   fi
 done
 

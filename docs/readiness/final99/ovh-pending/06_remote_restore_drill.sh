@@ -13,6 +13,9 @@ SCRIPT_NAME="06_remote_restore_drill"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 require_ssh_access
+# Restauration distante : charge notable sur le VPS mutualisé (téléchargement
+# B2, PostgreSQL jetable). Niveau 3 : décision humaine explicite exigée.
+require_destructive_confirmation "$@"
 
 echo "== 06. Exercice de restauration réel depuis B2 (${OVH_SSH_HOST}) =="
 echo "Référence : deploy/vps/README.md § Exercice de restauration ; deploy/vps/scripts/exercice-restauration.sh"
@@ -26,4 +29,4 @@ scp -i "${OVH_SSH_KEY_PATH}" -o BatchMode=yes \
   "${OVH_SSH_USER}@${OVH_SSH_HOST}:/var/log/schoolflow-restore-drill/*" "${OUT_DIR}/" 2>/dev/null \
   || echo "rapatriement impossible (vérifier les droits de lecture sur /var/log/schoolflow-restore-drill/)"
 
-echo "== Exercice terminé. Code retour 0 côté script distant = restauration B2 démontrée. =="
+echo "== Exercice terminé. Relire le rapport rapatrié : seul un rapport complet (empreintes, comptages) prouve la restauration. =="
