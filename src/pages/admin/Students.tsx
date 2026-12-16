@@ -121,13 +121,13 @@ const Students = () => {
       />
 
       <Tabs defaultValue="list" className="space-y-4">
-        <TabsList>
+        <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="list">
-            <Users className="h-4 w-4 mr-2" />
+            <Users className="h-4 w-4 me-2" />
             {t("students.tabList", { label: studentsLabel })}
           </TabsTrigger>
           <TabsTrigger value="stats">
-            <BarChart3 className="h-4 w-4 mr-2" />
+            <BarChart3 className="h-4 w-4 me-2" />
             {t("students.tabStats")}
           </TabsTrigger>
         </TabsList>

@@ -13,6 +13,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { resolveUploadUrl } from "@/utils/url";
 import { isPlanRequiredError, PlanRequiredError } from "@/lib/plan-required";
 import { PlanRequiredNotice } from "@/components/ai/PlanRequiredNotice";
+import { isJsonResponse, readJsonChatReply } from "@/lib/ai-chat-response";
 
 interface Message {
   role: "user" | "assistant";
@@ -160,6 +161,13 @@ export const ChatBot = () => {
     if (!resp.ok) {
       const error = await resp.json();
       throw new Error(error.error || "Connection error");
+    }
+
+    if (isJsonResponse(resp)) {
+      const reply = await readJsonChatReply(resp);
+      if (!reply) throw new Error("Invalid response");
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      return;
     }
 
     if (!resp.body) throw new Error("No response");
