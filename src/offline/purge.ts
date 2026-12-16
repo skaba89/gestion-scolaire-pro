@@ -96,3 +96,72 @@ export async function flushBeforeLogout(tenantId: string | null): Promise<number
   }
   return countUnsyncedOfflineWork();
 }
+
+// ── Session expirée : garder les saisies non envoyées (FINAL99 V15) ──────────
+//
+// Une session expirée pendant une coupure (jeton prolongeable 8 h au plus
+// après son expiration, voir SESSION_IDLE_TIMEOUT_HOURS) déclenchait la même
+// purge qu'une déconnexion volontaire : les présences saisies hors ligne
+// étaient effacées sans prévenir au retour du réseau. Désormais :
+// - fin de session NON voulue → on note à qui appartiennent les saisies et
+//   on ne purge que les données de référence (élèves, classes en cache) ;
+// - reconnexion du MÊME utilisateur → les saisies partent normalement ;
+// - reconnexion d'un AUTRE utilisateur → elles sont effacées (jamais
+//   envoyées sous un autre nom), avec un avertissement ;
+// - déconnexion volontaire → purge complète, comme avant.
+
+export const KEPT_WORK_OWNER_KEY = "schoolflow:offline-work-owner";
+
+export function markOfflineWorkKeptFor(userId: string): void {
+  try {
+    localStorage.setItem(KEPT_WORK_OWNER_KEY, userId);
+  } catch (error) {
+    console.error("[offline] propriétaire des saisies gardées non enregistré", error);
+  }
+}
+
+export function keptOfflineWorkOwner(): string | null {
+  try {
+    return localStorage.getItem(KEPT_WORK_OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function forgetKeptOfflineWork(): void {
+  try {
+    localStorage.removeItem(KEPT_WORK_OWNER_KEY);
+  } catch {
+    // stockage indisponible : rien à effacer
+  }
+}
+
+/** Données de référence seulement (noms d'élèves, classes, matières) : les
+ * saisies en attente et la file d'envoi sont conservées. */
+export async function purgeOfflineReferenceData(): Promise<void> {
+  const tables = [draftsDb.cachedStudents, draftsDb.cachedClassrooms, draftsDb.cachedSubjects];
+  const results = await Promise.allSettled(tables.map((t) => t.clear()));
+  results.forEach((r, i) => {
+    if (r.status === "rejected") {
+      console.error(`[offline] purge incomplète de « ${tables[i].name} »`, r.reason);
+    }
+  });
+}
+
+/**
+ * À la reconnexion : si des saisies avaient été gardées pour un autre
+ * utilisateur, elles sont effacées avant toute synchronisation. Renvoie le
+ * nombre de saisies effacées (0 si c'est le même utilisateur).
+ */
+export async function settleKeptOfflineWork(userId: string): Promise<number> {
+  const owner = keptOfflineWorkOwner();
+  if (!owner) return 0;
+  if (owner === userId) {
+    forgetKeptOfflineWork();
+    return 0;
+  }
+  const lost = await countUnsyncedOfflineWork().catch(() => 0);
+  await purgeAllOfflineData();
+  forgetKeptOfflineWork();
+  return lost;
+}
