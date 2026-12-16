@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { ArrowLeft, Building2, UserPlus, GraduationCap, Shield, CheckCircle2, Copy, ExternalLink } from "lucide-react";
+import { defaultAcademicYearName } from "@/lib/academic-year";
 
 const CreateTenantWithAdmin = () => {
   const { hasRole } = useAuth();
@@ -336,7 +337,7 @@ const CreateTenantWithAdmin = () => {
                 <ul className="text-muted-foreground space-y-0.5">
                   <li>• Établissement : <strong>{name || "..."}</strong> ({t(`educationModules.profiles.${type}`)})</li>
                   <li>• Niveaux créés automatiquement : {catalog.data?.profiles.find(p => p.id === type)?.default_levels.join(", ") || t("educationModules.levelsFromProfile")}</li>
-                  <li>• Année scolaire : 2025-2026</li>
+                  <li>• Année scolaire : {defaultAcademicYearName()}</li>
                   <li>• Admin : <strong>{adminFirstName} {adminLastName}</strong> ({adminEmail || "..."})</li>
                   <li>• Rôle de l'admin : <strong>Administrateur de l'établissement</strong></li>
                 </ul>
