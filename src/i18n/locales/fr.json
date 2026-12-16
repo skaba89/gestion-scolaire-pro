@@ -4778,6 +4778,7 @@
         "loading": "Chargement des modules…",
         "loadError": "La configuration des modules ne peut pas être chargée.",
         "reload": "Recharger",
+        "offlineUnavailable": "Cette page nécessite une connexion. Elle sera disponible dès le retour du réseau.",
         "disabledTitle": "Module désactivé",
         "disabledMessage": "Cette fonction est désactivée pour votre établissement. Contactez votre administrateur.",
         "legacy": "Mode existant : les fonctionnalités actuelles sont conservées jusqu’à l’application explicite d’un profil.",

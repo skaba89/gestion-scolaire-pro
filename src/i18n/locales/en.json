@@ -4778,6 +4778,7 @@
     "loading": "Loading modules…",
     "loadError": "The module configuration could not be loaded.",
     "reload": "Reload",
+    "offlineUnavailable": "This page needs a connection. It will be available as soon as the network is back.",
     "disabledTitle": "Module disabled",
     "disabledMessage": "This feature is disabled for your institution. Contact your administrator.",
     "legacy": "Legacy mode: existing features remain available until a profile is explicitly applied.",
