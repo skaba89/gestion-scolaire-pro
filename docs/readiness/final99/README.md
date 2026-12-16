@@ -8,7 +8,7 @@ colonne « Où » y renvoie. **« À faire » veut dire qu'aucune preuve n'exist
 | 1 | AUDIT_INITIAL | [AUDIT_INITIAL.md](AUDIT_INITIAL.md) | fait |
 | 2, 3 | EXECUTION_PLAN, PARALLEL_WORKSTREAMS | [WORKSTREAMS.md](WORKSTREAMS.md) | fait, à tenir à jour |
 | 4 | PR_STATUS_MATRIX | [WORKSTREAMS.md](WORKSTREAMS.md) | fait, état CI daté |
-| 5 | FUNCTIONAL_COVERAGE | `../INVENTAIRE-FONCTIONNEL.md` (4 décembre) | à actualiser |
+| 5 | FUNCTIONAL_COVERAGE | `../INVENTAIRE-FONCTIONNEL.md` (4 décembre ; complément LMD/universitaire 15 décembre) | actualisé pour le volet LMD/universitaire (F15) ; reste de l'inventaire daté du 4 décembre |
 | 6 | SECURITY_AUDIT | `../../SECURITY_MODEL.md`, `../../audit/SECURITY_RISK_REGISTER.md` | à actualiser |
 | 7 | RLS_VALIDATION | `../2026-12-26/WAVE-2026-12-14-RLS-EVIDENCE.md` | fait, relecture humaine attendue |
 | 8 | DATA_ENGINEERING_AUDIT | [AUDIT_INITIAL.md](AUDIT_INITIAL.md), section 3 | commencé |
