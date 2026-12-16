@@ -13,10 +13,17 @@ import { Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
+export interface TeacherFormValues {
+    email: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+}
+
 interface TeacherFormDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onSubmit: (formData: any) => void;
+    onSubmit: (formData: TeacherFormValues) => void;
     isPending: boolean;
 }
 
@@ -27,7 +34,7 @@ export const TeacherFormDialog = ({
     isPending,
 }: TeacherFormDialogProps) => {
     const { t } = useTranslation();
-    const [formData, setFormData] = useState({
+    const [formData, setFormData] = useState<TeacherFormValues>({
         email: "",
         firstName: "",
         lastName: "",
@@ -74,6 +81,7 @@ export const TeacherFormDialog = ({
                                     placeholder={t("teachingAdmin.prenom")}
                                     value={formData.firstName}
                                     onChange={(e) => setFormData(prev => ({ ...prev, firstName: e.target.value }))}
+                                    required
                                 />
                             </div>
                             <div className="space-y-2">
@@ -82,6 +90,7 @@ export const TeacherFormDialog = ({
                                     placeholder={t("teachingAdmin.nom")}
                                     value={formData.lastName}
                                     onChange={(e) => setFormData(prev => ({ ...prev, lastName: e.target.value }))}
+                                    required
                                 />
                             </div>
                         </div>
@@ -99,7 +108,7 @@ export const TeacherFormDialog = ({
                         <Button
                             className="w-full"
                             type="submit"
-                            disabled={!formData.email || isPending}
+                            disabled={!formData.email || !formData.firstName.trim() || !formData.lastName.trim() || isPending}
                         >
                             {isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                             {t("teachingAdmin.ajouterLeProfesseur")}
