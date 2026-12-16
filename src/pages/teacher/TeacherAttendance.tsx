@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,6 +32,8 @@ import { TeacherAttendanceHeader } from "@/components/teacher/TeacherAttendanceH
 import { TeacherAttendanceStats } from "@/components/teacher/TeacherAttendanceStats";
 import { TeacherAttendanceTable } from "@/components/teacher/TeacherAttendanceTable";
 import { OfflineAttendance } from "@/components/offline/OfflineAttendance";
+import { OfflineConflictNotice } from "@/components/offline/OfflineConflictNotice";
+import { getOfflineClassrooms } from "@/lib/offlineDb";
 
 const TeacherAttendance = () => {
   const { t } = useTranslation();
@@ -49,13 +51,31 @@ const TeacherAttendance = () => {
   const [selectedDate, setSelectedDate] = useState(format(new Date(), "yyyy-MM-dd"));
 
   // ── Offline support ──────────────────────────────────────────────────────────
-  const { isOnline, syncNow } = useOfflineSync();
+  const { isOnline, syncNow, lastSyncAt } = useOfflineSync();
 
-  // Pre-cache students for the selected classroom while online
+  // Pre-cache students of the selected classroom AND of every assigned
+  // classroom while online, so roll call stays possible offline in any of them.
   useOfflineCache({
     tenantId: tenant?.id,
     classroomId: selectedClassroom || undefined,
+    classrooms: assignedClassrooms,
   });
+
+  // Hors connexion, la liste des classes ne peut pas venir du serveur : on
+  // propose celles dont les élèves sont en cache sur l'appareil.
+  const [offlineClassrooms, setOfflineClassrooms] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (isOnline || !tenant?.id) return;
+    getOfflineClassrooms(tenant.id)
+      .then(setOfflineClassrooms)
+      .catch((error) => console.warn("[offline] classes en cache illisibles", error));
+  }, [isOnline, tenant?.id]);
+  const classroomOptions =
+    assignedClassrooms && assignedClassrooms.length > 0
+      ? assignedClassrooms
+      : !isOnline
+        ? offlineClassrooms
+        : [];
 
   const {
     students,
@@ -140,7 +160,9 @@ const TeacherAttendance = () => {
         onMarkAllPresent={markAllPresent}
       />
 
-      {!dataLoading && !hasAssignments && (
+      <OfflineConflictNotice tenantId={tenant?.id} refreshKey={lastSyncAt} />
+
+      {!dataLoading && !hasAssignments && classroomOptions.length === 0 && (
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="p-4 flex items-center gap-3">
             <AlertCircle className="w-5 h-5 text-amber-600" />
@@ -161,7 +183,7 @@ const TeacherAttendance = () => {
                   <SelectValue placeholder={t("teacherAttendance.selectClass")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {assignedClassrooms?.map(c => (
+                  {classroomOptions.map(c => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                   ))}
                 </SelectContent>
@@ -187,7 +209,7 @@ const TeacherAttendance = () => {
       {!isOnline && selectedClassroom && (
         <OfflineAttendance
           classroomId={selectedClassroom}
-          classroomName={assignedClassrooms?.find(c => c.id === selectedClassroom)?.name}
+          classroomName={classroomOptions.find(c => c.id === selectedClassroom)?.name}
           onSyncRequested={syncNow}
         />
       )}
