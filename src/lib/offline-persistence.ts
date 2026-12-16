@@ -55,6 +55,11 @@ const PERSISTED_QUERY_KEYS = new Set<string>([
   "school-events",
   "parent-upcoming-events",
   // Contenu public du tenant
+  // Réglages d'affichage (modules activés, périmètre par cycle) : sans eux,
+  // EducationModuleGate restait sur « Chargement des modules… » à
+  // l'ouverture hors connexion (V15). Le serveur revérifie à chaque requête.
+  "education-configuration",
+  "education-my-scope",
   "public-tenant",
   "public-pages",
   "public-nav",
