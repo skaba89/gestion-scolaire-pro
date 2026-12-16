@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { decodeBase64Utf8 } from "@/lib/base64";
 import { useQuery } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import axios from "axios";
@@ -86,7 +87,7 @@ function getDecisions(t: (k: string) => string) {
 // ── Helper: open bulletin in new tab or download ────────────────────────────────
 
 function openOrDownload(base64Html: string, filename: string, toast: any, t: (k: string) => string) {
-  const decodedHtml = atob(base64Html);
+  const decodedHtml = decodeBase64Utf8(base64Html);
   const printWindow = window.open("", "_blank");
   if (printWindow) {
     printWindow.document.write(decodedHtml);

@@ -4820,6 +4820,7 @@
     "loading": "Cargando módulos…",
     "loadError": "No se pudo cargar la configuración de módulos.",
     "reload": "Recargar",
+    "offlineUnavailable": "Esta página necesita conexión. Estará disponible en cuanto vuelva la red.",
     "disabledTitle": "Módulo desactivado",
     "disabledMessage": "Esta función está desactivada para su institución. Contacte con su administrador.",
     "legacy": "Modo existente: las funciones actuales se conservan hasta aplicar explícitamente un perfil.",
