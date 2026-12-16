@@ -1,9 +1,22 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { apiClient, TOKEN_STORAGE_KEY } from "@/api/client";
 import { toast } from "sonner";
-import { flushBeforeLogout } from "@/offline/purge";
+import {
+  countUnsyncedOfflineWork,
+  flushBeforeLogout,
+  forgetKeptOfflineWork,
+  markOfflineWorkKeptFor,
+  settleKeptOfflineWork,
+} from "@/offline/purge";
+import {
+  clearOfflineSession,
+  isUnreachableError,
+  loadOfflineSession,
+  saveOfflineSession,
+  tokenSubject,
+} from "@/lib/offline-session";
 import type { AppRole, Profile, Tenant } from "@/lib/types";
 
 type AuthenticatedUser = {
@@ -59,8 +72,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [isMfaVerified, setIsMfaVerified] = useState(false);
+  // Utilisateur courant, lisible depuis les gestionnaires d'événements.
+  const userIdRef = useRef<string | null>(null);
+  // Session reprise du résumé hors ligne : à revérifier au retour du réseau.
+  const offlineRestoredRef = useRef(false);
 
   const clearAuth = useCallback(() => {
+    clearOfflineSession();
+    offlineRestoredRef.current = false;
     setUser(null);
     setProfile(null);
     setRoles([]);
@@ -74,7 +93,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.dispatchEvent(new CustomEvent('auth:clear-cache'));
   }, []);
 
-  const applyProfileData = useCallback((data: any) => {
+  const applyProfileData = useCallback((data: any, { fromServer = true }: { fromServer?: boolean } = {}) => {
+    userIdRef.current = data.user?.id ? String(data.user.id) : null;
     setUser(data.user ? toAuthenticatedUser(data.user) : null);
     setRoles((data.roles || []) as AppRole[]);
     setTenant((data.tenant || null) as Tenant | null);
@@ -116,6 +136,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (data.tenant?.id) {
       localStorage.setItem("last_tenant_id", data.tenant.id);
     }
+    // Résumé pour ouvrir l'application sans réseau (V15) : seulement à partir
+    // d'une réponse du serveur, jamais d'un résumé relu (sa date ne doit pas
+    // être prolongée hors ligne).
+    if (fromServer) saveOfflineSession(data);
+  }, []);
+
+  // Fin de session NON voulue (jeton refusé, prolongation impossible) : les
+  // saisies hors ligne non envoyées sont gardées pour leur auteur au lieu
+  // d'être effacées en silence (voir offline/purge.ts).
+  const endExpiredSession = useCallback(() => {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY) || sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    const owner = userIdRef.current ?? tokenSubject(token);
+    if (owner) markOfflineWorkKeptFor(owner);
+    clearAuth();
+    void countUnsyncedOfflineWork()
+      .then((kept) => {
+        if (kept > 0) {
+          toast.warning(
+            `Session expirée : ${kept} saisie(s) hors ligne gardée(s) sur cet appareil. Reconnectez-vous avec le même compte pour les envoyer.`,
+          );
+        }
+      })
+      .catch(() => {});
+  }, [clearAuth]);
+
+  // Reconnexion après une session expirée : les saisies gardées partent si
+  // c'est le même compte, sinon elles sont effacées (jamais envoyées sous un
+  // autre nom) et l'utilisateur est prévenu.
+  const settleKeptWork = useCallback(async (userId: unknown) => {
+    if (typeof userId !== "string" && typeof userId !== "number") return;
+    try {
+      const erased = await settleKeptOfflineWork(String(userId));
+      if (erased > 0) {
+        toast.warning(`${erased} saisie(s) hors ligne d'un autre compte effacée(s) de cet appareil.`);
+      }
+    } catch (error) {
+      console.error("[Auth] Traitement des saisies hors ligne gardées impossible", error);
+    }
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -127,6 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const response = await apiClient.get("/users/me/");
+      offlineRestoredRef.current = false;
       applyProfileData(response.data);
     } catch (error: any) {
       console.error("Profile refresh failed", error);
@@ -134,11 +193,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // For network errors or server errors, keep the token so the user
       // retains their session when connectivity is restored.
       if (error?.response?.status === 401) {
-        clearAuth();
+        endExpiredSession();
+        return;
+      }
+      // Serveur injoignable (hors ligne, passerelle en panne) : reprendre le
+      // résumé de session de l'appareil s'il appartient au titulaire du jeton
+      // (V15). Il sera revérifié au retour du réseau.
+      if (isUnreachableError(error) && !userIdRef.current) {
+        const snapshot = loadOfflineSession(token);
+        if (snapshot) {
+          offlineRestoredRef.current = true;
+          applyProfileData(snapshot, { fromServer: false });
+        }
       }
       // For transient errors (network, 500, etc.), keep existing session
     }
-  }, [applyProfileData, clearAuth]);
+  }, [applyProfileData, clearAuth, endExpiredSession]);
+
+  // Session reprise hors ligne : dès le retour du réseau, le serveur
+  // redevient seul juge (un 401 déconnecte, en gardant les saisies).
+  useEffect(() => {
+    const onOnline = () => {
+      if (offlineRestoredRef.current) void refreshProfile();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [refreshProfile]);
 
   useEffect(() => {
     const bootstrap = async () => {
@@ -155,7 +235,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Listen for auth:logout events from the API interceptor (outside React tree)
   useEffect(() => {
     const handleAuthLogout = (event: Event) => {
-      clearAuth();
+      endExpiredSession();
       // Use the redirect path from the event detail, or default to /auth
       const customEvent = event as CustomEvent<{ redirectPath?: string }>;
       const redirectPath = customEvent.detail?.redirectPath || '/auth';
@@ -163,7 +243,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('auth:logout', handleAuthLogout);
     return () => window.removeEventListener('auth:logout', handleAuthLogout);
-  }, [clearAuth, navigate]);
+  }, [endExpiredSession, navigate]);
 
   const signIn = useCallback(async (email: string, password: string, tenantId?: string | null) => {
     try {
@@ -209,6 +289,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       localStorage.setItem(TOKEN_STORAGE_KEY, token);
       const profileResponse = await apiClient.get("/users/me/", tenantId ? { headers: { "X-Tenant-ID": tenantId } } : undefined);
+      await settleKeptWork(profileResponse.data?.user?.id);
       applyProfileData(profileResponse.data);
       return { error: null, profileData: profileResponse.data };
     } catch (error: any) {
@@ -224,7 +305,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [clearAuth, applyProfileData]);
+  }, [clearAuth, applyProfileData, settleKeptWork]);
 
   // Exchanges a pre-session token + a code for the real session (shared by
   // the login challenge and the forced enrollment).
@@ -243,6 +324,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       localStorage.setItem(TOKEN_STORAGE_KEY, token);
       const profileResponse = await apiClient.get("/users/me/", tenantId ? { headers: { "X-Tenant-ID": tenantId } } : undefined);
+      await settleKeptWork(profileResponse.data?.user?.id);
       applyProfileData(profileResponse.data);
       return { error: null, profileData: profileResponse.data };
     } catch (error: unknown) {
@@ -253,7 +335,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [applyProfileData]);
+  }, [applyProfileData, settleKeptWork]);
 
   const completeMfaLogin = useCallback(
     (mfaToken: string, code: string, tenantId?: string | null) =>
@@ -308,6 +390,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const lost = await sendOfflineWorkBeforeLogout();
+    forgetKeptOfflineWork(); // déconnexion voulue : rien ne survit (purge complète)
     try {
       await apiClient.post("/auth/logout/");
     } catch {
@@ -330,13 +413,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return false;
     } catch {
-      clearAuth();
+      endExpiredSession();
       return false;
     }
-  }, [clearAuth]);
+  }, [endExpiredSession]);
 
   const signOutAllDevices = useCallback(async () => {
     const lost = await sendOfflineWorkBeforeLogout();
+    forgetKeptOfflineWork(); // déconnexion voulue : rien ne survit (purge complète)
     try {
       await apiClient.post("/auth/logout-all/");
     } catch {
