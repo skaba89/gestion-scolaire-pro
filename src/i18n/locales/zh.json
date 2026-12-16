@@ -4854,6 +4854,7 @@
     "loading": "正在加载模块…",
     "loadError": "无法加载模块配置。",
     "reload": "重新加载",
+    "offlineUnavailable": "此页面需要网络连接。网络恢复后即可使用。",
     "disabledTitle": "模块已停用",
     "disabledMessage": "您的机构已停用此功能。请联系管理员。",
     "legacy": "现有模式：在明确应用配置方案前，保留现有功能。",

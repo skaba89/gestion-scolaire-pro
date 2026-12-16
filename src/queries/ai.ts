@@ -52,6 +52,13 @@ export interface AuditResponse {
  * Maintains conversation history for multi-turn interactions.
  * Uses V2 format with tenant context so AI adapts to the current establishment.
  */
+/** Délai d'attente des réponses de l'assistant. Le délai par défaut
+ * d'apiClient (15 s) vaut pour les écrans de gestion ; le serveur, lui,
+ * accorde jusqu'à DSIG_AI_TIMEOUT_SECONDS = 60 s au socle IA. À 15 s, le
+ * navigateur abandonnait des réponses que le serveur allait rendre (V27 :
+ * réponse rendue en 17 s, requête coupée à 15 s). 60 s + marge réseau. */
+export const AI_CHAT_TIMEOUT_MS = 65_000;
+
 export async function chatWithAI(
   message: string,
   conversationHistory?: ChatMessage[],
@@ -82,11 +89,11 @@ export async function chatWithAI(
     if (conversationHistory && conversationHistory.length > 0) {
       v1Payload.history = conversationHistory;
     }
-    const { data } = await apiClient.post<ChatResponse>("/ai/chat", v1Payload);
+    const { data } = await apiClient.post<ChatResponse>("/ai/chat", v1Payload, { timeout: AI_CHAT_TIMEOUT_MS });
     return data;
   }
 
-  const { data } = await apiClient.post<ChatResponse>("/ai/chat", v2Payload);
+  const { data } = await apiClient.post<ChatResponse>("/ai/chat", v2Payload, { timeout: AI_CHAT_TIMEOUT_MS });
   return data;
 }
 
