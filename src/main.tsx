@@ -151,6 +151,21 @@ if (!import.meta.env.DEV && "serviceWorker" in navigator) {
       .catch((err) => {
         debugLog("[Academy Guinéenne] offline SW registration failed:", err);
       });
+
+    // Premier passage : les fichiers déjà chargés l'ont été avant que le SW ne
+    // contrôle la page ; on lui en donne la liste pour qu'ils restent
+    // disponibles hors connexion (voir CACHE_URLS dans sw-schoolflow.js).
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        const urls = performance
+          .getEntriesByType("resource")
+          .map((entry) => entry.name)
+          .filter((name) => name.startsWith(window.location.origin + "/assets/"));
+        reg.active?.postMessage({ type: "CACHE_URLS", urls });
+      })
+      .catch((err) => {
+        debugLog("[Academy Guinéenne] offline SW precache message failed:", err);
+      });
   }, swDelay);
 }
 

@@ -24,6 +24,18 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Message montré à l'utilisateur quand aucun fournisseur d'IA n'est configuré.
+# Les noms des variables de configuration restent dans les journaux du serveur :
+# un parent ou un élève n'a pas à les voir.
+AI_UNAVAILABLE_MESSAGE = (
+    "⚠️ L'assistant IA n'est pas disponible pour le moment. "
+    "Les autres fonctions de l'application restent utilisables."
+)
+_AI_UNAVAILABLE_LOG = (
+    "Aucun fournisseur d'IA configuré (DSIG_AI_GATEWAY_URL, GROQ_API_KEY, "
+    "OPENROUTER_API_KEY, GEMINI_API_KEY ou GLM_API_KEY) : réponse de repli envoyée."
+)
+
 # ---------------------------------------------------------------------------
 # System prompts (French)
 # ---------------------------------------------------------------------------
@@ -338,10 +350,8 @@ class GroqService:
     ) -> AsyncGenerator[str, None]:
         """Yield text chunks. Tries Groq first, then each fallback in order."""
         if not self._is_available():
-            yield (
-                "⚠️ Service AI non disponible. Veuillez configurer "
-                "GROQ_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY ou GLM_API_KEY."
-            )
+            logger.warning(_AI_UNAVAILABLE_LOG)
+            yield AI_UNAVAILABLE_MESSAGE
             return
 
         if self._dsig:
@@ -400,16 +410,14 @@ class GroqService:
     ) -> dict[str, Any]:
         """Return a structured dict with the full completion result."""
         fallback = {
-            "content": (
-                "⚠️ Service AI non disponible. Veuillez configurer "
-                "GROQ_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY ou GLM_API_KEY."
-            ),
+            "content": AI_UNAVAILABLE_MESSAGE,
             "model": self._active_model_name,
             "provider": "none",
             "tokens": {"prompt": 0, "completion": 0, "total": 0},
         }
 
         if not self._is_available():
+            logger.warning(_AI_UNAVAILABLE_LOG)
             return fallback
 
         if self._dsig:
