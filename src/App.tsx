@@ -13,7 +13,7 @@ import {
   offlinePersister,
   shouldDehydrateQuery,
 } from "@/lib/offline-persistence";
-import { purgeAllOfflineData } from "@/offline/purge";
+import { keptOfflineWorkOwner, purgeAllOfflineData, purgeOfflineReferenceData } from "@/offline/purge";
 import { useOfflineQueueSync } from "@/hooks/useOfflineQueueSync";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -110,7 +110,10 @@ const AppContent = memo(() => {
       clearOfflineCache();
       // Toutes les bases IndexedDB hors ligne : file d'envoi, brouillons et
       // élèves mis en cache (noms de mineurs), pas seulement la file.
-      void purgeAllOfflineData();
+      // Exception (V15) : session expirée sans déconnexion voulue → les
+      // saisies non envoyées sont gardées pour leur auteur, seules les
+      // données de référence sont effacées (voir offline/purge.ts).
+      void (keptOfflineWorkOwner() ? purgeOfflineReferenceData() : purgeAllOfflineData());
     };
     window.addEventListener('auth:clear-cache', handleClearCache);
     return () => window.removeEventListener('auth:clear-cache', handleClearCache);

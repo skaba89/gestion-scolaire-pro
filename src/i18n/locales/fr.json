@@ -4046,7 +4046,13 @@
         "presentCount": "{{count}} présent(s)",
         "loading": "Chargement...",
         "tapStatus": "Appuyez sur un statut pour l'enregistrer hors-ligne",
-        "sync": "Synchroniser"
+        "sync": "Synchroniser",
+        "conflicts": {
+            "title_one": "{{count}} présence refusée par le serveur",
+            "title_other": "{{count}} présences refusées par le serveur",
+            "explanation": "Une présence existait déjà pour ces élèves (saisie par quelqu'un d'autre pendant la coupure). Votre saisie hors connexion n'a pas été retenue : vérifiez l'appel en ligne et corrigez si nécessaire.",
+            "acknowledge": "J'ai vérifié"
+        }
     },
     "qrScanner": {
         "switchCamera": "Changer de caméra",
