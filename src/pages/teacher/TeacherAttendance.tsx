@@ -70,6 +70,13 @@ const TeacherAttendance = () => {
       .then(setOfflineClassrooms)
       .catch((error) => console.warn("[offline] classes en cache illisibles", error));
   }, [isOnline, tenant?.id]);
+  // Après une synchronisation, la feuille en ligne doit montrer ce que le
+  // serveur a enregistré (elle restait à 0 présent alors que l'envoi avait
+  // réussi — essai réel du 2026-12-16).
+  useEffect(() => {
+    if (lastSyncAt) queryClient.invalidateQueries({ queryKey: ["attendance"] });
+  }, [lastSyncAt, queryClient]);
+
   const classroomOptions =
     assignedClassrooms && assignedClassrooms.length > 0
       ? assignedClassrooms
