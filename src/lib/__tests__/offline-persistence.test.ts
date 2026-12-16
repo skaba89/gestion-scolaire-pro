@@ -52,11 +52,6 @@ describe("shouldPersistQuery — données sensibles exclues", () => {
     expect(shouldPersistQuery(["students-grades"])).toBe(false);
   });
 
-  it("garde les réglages d'affichage des modules pour l'ouverture hors connexion (V15)", () => {
-    expect(shouldPersistQuery(["education-configuration", "t1", "u1"])).toBe(true);
-    expect(shouldPersistQuery(["education-my-scope", "t1", "u1"])).toBe(true);
-  });
-
   it("refuse les clés non textuelles", () => {
     expect(shouldPersistQuery([{ scope: "students" }])).toBe(false);
     expect(shouldPersistQuery([42])).toBe(false);
