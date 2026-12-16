@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import { apiClient } from "../api/client";
+import { isJsonResponse, readJsonChatReply } from "../lib/ai-chat-response";
 
 interface Message {
   role: "user" | "assistant";
@@ -87,6 +88,17 @@ export function useAIStream(options: UseAIStreamOptions = {}) {
           timestamp: new Date(),
         }]);
         setIsStreaming(false);
+        return;
+      }
+
+      if (isJsonResponse(resp)) {
+        const reply = await readJsonChatReply(resp);
+        if (!reply) throw new Error("Invalid response");
+        setMessages(prev => [...prev, {
+          role: "assistant",
+          content: reply,
+          timestamp: new Date(),
+        }]);
         return;
       }
 
