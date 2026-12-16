@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 // New Modular Components
 import { TeacherHeader } from "@/components/teachers/TeacherHeader";
 import { TeacherStats } from "@/components/teachers/TeacherStats";
-import { TeacherFormDialog } from "@/components/teachers/TeacherFormDialog";
+import { TeacherFormDialog, type TeacherFormValues } from "@/components/teachers/TeacherFormDialog";
 import { TeacherViewDialog } from "@/components/teachers/TeacherViewDialog";
 import { TeacherDeleteDialog } from "@/components/teachers/TeacherDeleteDialog";
 
@@ -60,9 +60,17 @@ const TeachersPage = () => {
   }, [searchQuery]);
 
   // --- Handlers ---
-  const handleAddTeacher = async (formData: any) => {
+  const handleAddTeacher = async (formData: TeacherFormValues) => {
     try {
-      await addStaff({ ...formData, role: "TEACHER" });
+      // Le formulaire est en camelCase, l'API (UserCreate) en snake_case : sans
+      // cette conversion, prénom et nom n'étaient jamais envoyés → 422 (V27).
+      await addStaff({
+        email: formData.email.trim(),
+        first_name: formData.firstName.trim(),
+        last_name: formData.lastName.trim(),
+        phone: formData.phone.trim() || undefined,
+        role: "TEACHER",
+      });
       setIsAddDialogOpen(false);
     } catch (error) {
       // Error handled by hook
