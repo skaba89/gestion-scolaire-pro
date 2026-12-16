@@ -4088,7 +4088,13 @@
     "presentCount": "{{count}} presente(s)",
     "loading": "Cargando...",
     "tapStatus": "Pulse un estado para guardarlo sin conexión",
-    "sync": "Sincronizar"
+    "sync": "Sincronizar",
+    "conflicts": {
+      "title_one": "{{count}} asistencia rechazada por el servidor",
+      "title_other": "{{count}} asistencias rechazadas por el servidor",
+      "explanation": "Ya existía una asistencia para estos alumnos (registrada por otra persona durante la desconexión). Su registro sin conexión no se ha guardado: revise la lista en línea y corríjala si es necesario.",
+      "acknowledge": "Ya lo he revisado"
+    }
   },
   "qrScanner": {
     "switchCamera": "Cambiar de cámara",

@@ -180,6 +180,23 @@ export async function cacheClassrooms(
   );
 }
 
+/**
+ * Classes utilisables hors connexion : celles dont la liste d'élèves est en
+ * cache sur l'appareil (mise en cache faite en ligne, pour les classes de
+ * l'enseignant). Le nom vient du cache des classes ; à défaut, l'identifiant.
+ */
+export async function getOfflineClassrooms(
+  tenantId: string,
+): Promise<Array<{ id: string; name: string }>> {
+  const students = await offlineDb.cachedStudents.where("tenantId").equals(tenantId).toArray();
+  const ids = [...new Set(students.map((s) => s.classroomId).filter((id): id is string => !!id))];
+  if (ids.length === 0) return [];
+  const rooms = await offlineDb.cachedClassrooms.bulkGet(ids);
+  return ids
+    .map((id, i) => ({ id, name: rooms[i]?.tenantId === tenantId ? rooms[i]!.name : id }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
 export async function cacheSubjects(
   tenantId: string,
   subjects: Array<Omit<CachedSubject, "cachedAt">>
@@ -260,4 +277,10 @@ export async function getRejectedDrafts(): Promise<{
     offlineDb.pendingGrades.where("syncStatus").equals("REJECTED").toArray(),
   ]);
   return { attendance, grades };
+}
+
+/** L'utilisateur a pris connaissance des présences refusées : elles sont
+ * retirées de l'appareil (le serveur, lui, a gardé la saisie existante). */
+export async function acknowledgeRejectedAttendance(ids: number[]): Promise<void> {
+  await offlineDb.pendingAttendance.bulkDelete(ids);
 }

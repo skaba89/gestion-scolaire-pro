@@ -4046,7 +4046,13 @@
     "presentCount": "{{count}} present",
     "loading": "Loading...",
     "tapStatus": "Tap a status to save it offline",
-    "sync": "Sync"
+    "sync": "Sync",
+    "conflicts": {
+      "title_one": "{{count}} attendance entry refused by the server",
+      "title_other": "{{count}} attendance entries refused by the server",
+      "explanation": "An attendance record already existed for these students (entered by someone else while you were offline). Your offline entry was not kept: check the roll call online and correct it if needed.",
+      "acknowledge": "I have checked"
+    }
   },
   "qrScanner": {
     "switchCamera": "Switch camera",
