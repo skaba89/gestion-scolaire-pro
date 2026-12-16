@@ -26,7 +26,15 @@ let running: Promise<DraftSyncResult> | null = null;
 // Returns "synced" | "conflict" | "rejected" | "network" — the caller
 // decides how each outcome counts towards synced/failed/conflicts.
 
-export type SyncOutcome = "synced" | "conflict" | "rejected" | "network";
+export type SyncOutcome = "synced" | "conflict" | "rejected" | "network" | "auth";
+
+/** 401 après échec de la prolongation de session : la saisie n'y est pour
+ * rien. Pas de pénalité (sinon, après MAX_RETRIES tentatives, elle passait
+ * en REJECTED définitif), et l'envoi s'arrête : les suivantes échoueraient
+ * de la même façon (FINAL99 V15, session expirée pendant une coupure). */
+function isAuthError(error: unknown): boolean {
+  return (error as { response?: { status?: number } } | null)?.response?.status === 401;
+}
 
 async function syncAttendance(item: PendingAttendance): Promise<SyncOutcome> {
   await offlineDb.pendingAttendance.update(item.id!, { syncStatus: "SYNCING" });
@@ -61,6 +69,10 @@ async function syncAttendance(item: PendingAttendance): Promise<SyncOutcome> {
       // on the next sync.
       await offlineDb.pendingAttendance.update(item.id!, { syncStatus: "PENDING" });
       return "network";
+    }
+    if (isAuthError(error)) {
+      await offlineDb.pendingAttendance.update(item.id!, { syncStatus: "PENDING" });
+      return "auth";
     }
 
     // A 409 here means app/core/idempotency.py's get_idempotent_response_or_lock()
@@ -117,6 +129,10 @@ async function syncGrade(item: PendingGrade): Promise<SyncOutcome> {
       await offlineDb.pendingGrades.update(item.id!, { syncStatus: "PENDING" });
       return "network";
     }
+    if (isAuthError(error)) {
+      await offlineDb.pendingGrades.update(item.id!, { syncStatus: "PENDING" });
+      return "auth";
+    }
 
     // Same reasoning as syncAttendance() above — a 409 is a real
     // conflict, never a silent success.
@@ -168,8 +184,10 @@ async function runSync(): Promise<DraftSyncResult> {
     .and(isRetryable)
     .toArray();
 
+  let sessionLost = false;
   for (const item of pendingAttendance) {
     const outcome = await syncAttendance(item);
+    if (outcome === "auth") { sessionLost = true; break; }
     if (outcome === "synced") synced++;
     else if (outcome === "conflict") conflicts++;
     else if (outcome === "rejected") failed++;
@@ -183,8 +201,9 @@ async function runSync(): Promise<DraftSyncResult> {
     .and(isRetryable)
     .toArray();
 
-  for (const item of pendingGrades) {
+  for (const item of sessionLost ? [] : pendingGrades) {
     const outcome = await syncGrade(item);
+    if (outcome === "auth") break;
     if (outcome === "synced") synced++;
     else if (outcome === "conflict") conflicts++;
     else if (outcome === "rejected") failed++;

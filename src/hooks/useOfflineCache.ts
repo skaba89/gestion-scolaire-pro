@@ -20,15 +20,24 @@ const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 interface UseOfflineCacheOptions {
   tenantId: string | undefined;
   classroomId?: string;
+  /** Classes de l'utilisateur : leurs élèves sont mis en cache pour que
+   * l'appel reste possible hors connexion dans n'importe laquelle d'entre
+   * elles, pas seulement dans celle ouverte en ligne. */
+  classrooms?: Array<{ id: string; name: string }>;
   enabled?: boolean;
 }
 
 export function useOfflineCache({
   tenantId,
   classroomId,
+  classrooms,
   enabled = true,
 }: UseOfflineCacheOptions) {
   const lastCachedRef = useRef<Record<string, number>>({});
+  // Clé stable : la liste reçue est souvent recréée à chaque rendu.
+  const classroomsKey = JSON.stringify(
+    (classrooms ?? []).map((c) => [c.id, c.name]).sort((a, b) => a[0].localeCompare(b[0])),
+  );
 
   useEffect(() => {
     if (!enabled || !tenantId || !navigator.onLine) return;
@@ -97,5 +106,16 @@ export function useOfflineCache({
     if (classroomId) {
       cacheClassroomStudents(classroomId);
     }
-  }, [tenantId, classroomId, enabled]);
+
+    // Classes de l'utilisateur : noms (pour la liste hors connexion) et élèves.
+    const own = (JSON.parse(classroomsKey) as Array<[string, string]>).map(([id, name]) => ({ id, name }));
+    if (own.length > 0) {
+      cacheClassrooms(tenantId, own.map((c) => ({ id: c.id, tenantId, name: c.name }))).catch((error) =>
+        console.warn("[offline] mise en cache des noms de classes impossible", error),
+      );
+      for (const c of own) {
+        if (c.id !== classroomId) cacheClassroomStudents(c.id);
+      }
+    }
+  }, [tenantId, classroomId, classroomsKey, enabled]);
 }

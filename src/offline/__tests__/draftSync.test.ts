@@ -43,3 +43,20 @@ it("renvoie aussi une note restée SYNCING", async () => {
   expect((await syncPendingDrafts()).synced).toBe(1);
   expect(post.mock.calls[0][2]).toEqual({ headers: { "X-Idempotency-Key": "note-interrompue" } });
 });
+
+it("session expirée (401) : aucune pénalité, saisies gardées en attente, envoi arrêté", async () => {
+  for (const id of ["a", "b"]) {
+    await offlineDb.pendingAttendance.add({
+      localId: `expire-${id}`, tenantId: "t1", studentId: `s-${id}`, classroomId: "c1", date: "2026-12-16",
+      status: "PRESENT", synced: 0, syncStatus: "PENDING", retries: 2, createdAt: Date.now(),
+    } as never);
+  }
+  post.mockRejectedValue({ request: {}, response: { status: 401 } });
+
+  const result = await syncPendingDrafts();
+
+  expect(post).toHaveBeenCalledTimes(1); // la suivante n'est pas envoyée sans session
+  expect(result).toMatchObject({ synced: 0, failed: 0, conflicts: 0 });
+  const rows = await offlineDb.pendingAttendance.toArray();
+  expect(rows.map((r) => [r.syncStatus, r.retries])).toEqual([["PENDING", 2], ["PENDING", 2]]);
+});
