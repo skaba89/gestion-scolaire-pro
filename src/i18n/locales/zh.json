@@ -4122,7 +4122,13 @@
     "presentCount": "{{count}} 人出勤",
     "loading": "加载中…",
     "tapStatus": "点击状态即可离线保存",
-    "sync": "同步"
+    "sync": "同步",
+    "conflicts": {
+      "title_one": "{{count}} 条考勤被服务器拒绝",
+      "title_other": "{{count}} 条考勤被服务器拒绝",
+      "explanation": "这些学生已有考勤记录（离线期间由他人录入）。您的离线录入未被保留：请在线检查点名并在需要时更正。",
+      "acknowledge": "我已核实"
+    }
   },
   "qrScanner": {
     "switchCamera": "切换摄像头",
