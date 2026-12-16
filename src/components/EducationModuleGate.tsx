@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useEducationModules } from "@/hooks/useEducationModules";
@@ -30,6 +30,17 @@ export function EducationModuleGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const offline = useIsOffline();
   const module = moduleForPage(pathname);
+  const { data, refetch } = query;
+  // Application ouverte déjà hors ligne : React Query n'a pas vu de coupure et
+  // ne relance rien au retour du réseau. Sans cette relance, la garde restait
+  // sur l'erreur et fermait la page avant l'envoi des saisies (essai V15).
+  // Relance uniquement au passage hors ligne → en ligne (pas au premier
+  // affichage en ligne, où la requête est déjà partie).
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline && !data) void refetch();
+    wasOffline.current = offline;
+  }, [offline, data, refetch]);
   // Lot B3 : écran hors du périmètre par cycle du compte → message clair plutôt qu'une erreur 403.
   if (!query.isPathInScope(pathname)) return <div role="alert" className="rounded-lg border p-6">
     <h2 className="text-lg font-semibold">{t("educationModules.outOfScopeTitle")}</h2>

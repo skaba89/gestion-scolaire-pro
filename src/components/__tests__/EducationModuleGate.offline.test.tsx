@@ -1,11 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EducationModuleGate } from "@/components/EducationModuleGate";
 
-const state = vi.hoisted(() => ({ loading: false, error: null as Error | null, data: undefined as unknown, enabled: false }));
+const state = vi.hoisted(() => ({ loading: false, error: null as Error | null, data: undefined as unknown, enabled: false, refetch: vi.fn() }));
 vi.mock("@/hooks/useEducationModules", () => ({ useEducationModules: () => ({
-  isLoading: state.loading, error: state.error, data: state.data, refetch: vi.fn(),
+  isLoading: state.loading, error: state.error, data: state.data, refetch: state.refetch,
   isModuleEnabled: () => state.enabled, isPathInScope: () => true,
 }) }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -14,7 +14,7 @@ const visit = (path: string) => render(<MemoryRouter initialEntries={[path]}><Ed
 const setOnline = (v: boolean) => Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => v });
 
 describe("EducationModuleGate sans réseau (V15)", () => {
-  beforeEach(() => { state.loading = true; state.error = null; state.data = undefined; state.enabled = false; });
+  beforeEach(() => { state.loading = true; state.error = null; state.data = undefined; state.enabled = false; state.refetch.mockReset(); });
   afterEach(() => setOnline(true));
 
   it("ouvre la page Présences hors ligne quand la configuration n'a jamais été reçue", () => {
@@ -50,5 +50,20 @@ describe("EducationModuleGate sans réseau (V15)", () => {
     visit("/ecole/teacher/attendance");
     expect(screen.getByRole("alert")).toHaveTextContent("educationModules.disabledTitle");
     expect(screen.queryByText("Contenu de la page")).toBeNull();
+  });
+
+  it("redemande la configuration au retour du réseau quand elle n'a jamais été reçue", () => {
+    setOnline(false); state.loading = false; state.error = new Error("Network Error");
+    visit("/ecole/teacher/attendance");
+    expect(state.refetch).not.toHaveBeenCalled();
+    setOnline(true);
+    act(() => { window.dispatchEvent(new Event("online")); });
+    expect(state.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("ne relance pas la requête au premier affichage en ligne", () => {
+    setOnline(true);
+    visit("/ecole/teacher/attendance");
+    expect(state.refetch).not.toHaveBeenCalled();
   });
 });
