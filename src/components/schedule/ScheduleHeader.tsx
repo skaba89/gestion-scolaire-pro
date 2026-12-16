@@ -27,7 +27,7 @@ export const ScheduleHeader = ({
                 <h1 className="text-3xl font-display font-bold text-foreground">Emploi du Temps</h1>
                 <p className="text-muted-foreground">Gérez le planning hebdomadaire de votre établissement</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 <ScheduleGenerator
                     selectedDept={selectedDept}
                     selectedLevel={selectedLevel}
@@ -36,7 +36,7 @@ export const ScheduleHeader = ({
                     onClassroomGenerated={onClassroomGenerated}
                 />
                 <Button disabled={isAddDisabled} onClick={onAddClick} className="shadow-lg shadow-primary/20">
-                    <Plus className="w-4 h-4 mr-2" />
+                    <Plus className="w-4 h-4 me-2" />
                     Nouveau créneau
                 </Button>
             </div>
