@@ -88,7 +88,9 @@ async def upload_file(request: Request, file: UploadFile = File(...), current_us
         storage_client.upload_file(
             file_data=file.file,
             object_name=object_name,
-            content_type=file.content_type,
+            # Type détecté par le serveur (liste blanche), jamais le type déclaré
+            # par le client : sinon un fichier pourrait être servi en text/html.
+            content_type=mime_type,
         )
 
         url = storage_client.get_presigned_url(object_name)

@@ -10,13 +10,12 @@ produit (un numéro de reçu commun, réparti sur plusieurs factures/enfants).
 
 Ce test exerce un vrai encaissement multi-enfants puis vérifie le VRAI PDF
 produit par WeasyPrint (octets réels, signature %PDF-, texte extrait avec
-pdftotext : montant total exact, les deux enfants, le mode de paiement).
+pypdf : montant total exact, les deux enfants, le mode de paiement).
 """
-import shutil
-import subprocess
-import tempfile
+import io
 import uuid
 
+import pypdf
 import pytest
 
 from test_debt_reminders import HEADERS, LATE, LATER, School, client, postgres_only
@@ -26,9 +25,6 @@ from app.core.security import get_current_user
 from app.main import app
 
 URL = "/api/v1/payments/families/"
-
-_needs_pdftotext = pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext indisponible sur cette machine")
-
 
 @pytest.fixture(autouse=True)
 def _clear_overrides():
@@ -63,11 +59,10 @@ def family():
 
 
 def _extract_text(pdf_bytes: bytes) -> str:
-    with tempfile.NamedTemporaryFile(suffix=".pdf") as tmp:
-        tmp.write(pdf_bytes)
-        tmp.flush()
-        out = subprocess.run(["pdftotext", "-layout", tmp.name, "-"], capture_output=True, text=True, check=True)
-    return out.stdout
+    # pypdf est une dépendance du backend (requirements.txt) : le test s'exécute
+    # partout, au lieu d'être ignoré en CI faute de l'outil système pdftotext.
+    reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
 
 
 @postgres_only
@@ -90,7 +85,6 @@ def test_family_receipt_pdf_covers_every_child_and_exact_amount(family):
 
 
 @postgres_only
-@_needs_pdftotext
 def test_family_receipt_pdf_text_content(family):
     school, parent, first, second = family
     response = register(school, parent, [(first, 60000), (second, 15000)], method="CHECK")
@@ -100,7 +94,7 @@ def test_family_receipt_pdf_text_content(family):
     assert pdf_response.status_code == 200
     text_content = _extract_text(pdf_response.content)
 
-    # Les deux enfants apparaissent (pdftotext -layout peut couper "Prénom" et
+    # Les deux enfants apparaissent (l'extraction peut séparer "Prénom" et
     # "Nom" sur deux colonnes du tableau ; on vérifie chaque mot séparément).
     assert "Awa" in text_content
     assert "Binta" in text_content
