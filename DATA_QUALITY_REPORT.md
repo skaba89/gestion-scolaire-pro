@@ -85,34 +85,50 @@ réel (facture partiellement payée) :
   nom/email/téléphone/adresse tout en conservant l'historique financier/
   pédagogique légalement requis.
 
-Nouveau test ajouté et exécuté réellement (`backend/tests/
-test_rgpd_student_without_account_gap.py`, PostgreSQL 16, 2 tests,
-`2 passed`) :
-- `test_hard_delete_refuses_student_with_financial_history` : confirme le
-  refus attendu (comportement correct, déjà voulu).
-- `test_pii_is_still_fully_readable_after_the_only_available_attempt` :
-  après ce refus, nom/email/téléphone/adresse de l'élève restent
-  **intégralement lisibles** en base — preuve directe de la lacune, avec
-  assertion explicite `student.user_id IS NULL` pour cibler exactement le
-  cas non couvert.
+Test `backend/tests/test_rgpd_student_without_account_gap.py`
+(PostgreSQL 16 réel uniquement, ignoré sur SQLite ; avec `test_rgpd.py` et `test_rgpd_anonymization_covers_student_pii.py` : 26 passed, 1 xfailed le 2026-12-17) — révisé en P404 après
+revue : la lacune n'est plus présentée comme un test « réussi ».
+- `test_hard_delete_refuses_student_with_financial_history` (passe) :
+  refus attendu **et** facture + paiement strictement identiques après la
+  tentative.
+- `test_anonymizing_student_account_keeps_invoices_and_payments_intact`
+  (passe, nouveau) : pour un élève **avec** compte, `_anonymize_user`
+  efface l'identité de la ligne `students` et laisse factures et paiements
+  inchangés (mêmes lignes, montants 500/200/200, rattachement
+  `student_id` conservé) — garantie de conservation comptable à ne pas
+  régresser.
+- `test_accountless_student_can_be_anonymized_keeping_financial_records`
+  : **échec attendu** `xfail(strict=True, raises=AttributeError)`. Il
+  décrit le contrat voulu (service `crud.student.anonymize_student(db,
+  student_id, tenant_id)` qui vide nom/coordonnées de l'élève et des
+  parents sans toucher factures/paiements). Tant que le service n'existe
+  pas, `AttributeError` → XFAIL ; tout autre échec reste un vrai échec ;
+  dès que le contrat est satisfait, `strict` transforme le XPASS en échec
+  et oblige à retirer le marqueur.
 
-**Je n'implémente pas de correctif en un seul passage** (conformément à
-l'instruction de cette mission) : une route `/rgpd/student/{student_id}/
-anonymize` devrait décider, pour un mineur sans représentant légal lié
-dans `ParentStudent`, qui est habilité à déclencher la demande, et quelles
-colonnes anonymiser sans casser les clés utilisées par les rapports
-pédagogiques/financiers (`student_id` reste, seules les colonnes PII sont
-vidées — même logique que `_anonymize_user`, mais sans passer par un
-`User`). C'est un sujet RGPD sensible sur données de mineurs : il
-nécessite une revue humaine avant implémentation, pas seulement une
-revue de code.
+**Lacune non corrigée dans cette PR** : le correctif touche des données
+de mineurs, la finance (conservation légale) et exige un nouvel endpoint
+et un choix de permission — il attend l'accord du propriétaire. Plan
+proposé :
+
+| Élément | Proposition |
+|---|---|
+| Fichiers | `backend/app/crud/student.py` (service `anonymize_student`, logique partagée avec `_anonymize_user` pour ne pas dupliquer la liste des colonnes) ; `backend/app/api/v1/endpoints/core/rgpd.py` (`POST /rgpd/students/{student_id}/anonymize/`, `@limiter.limit("5/minute")`, `require_permission("rgpd:write")` existante + `resolve_current_tenant_id`, `log_audit` action `RGPD_STUDENT_ANONYMIZE` sans PII) ; `backend/app/core/cycle_routes.py` (classement de la route) ; `src/pages/admin/RGPDPanel.tsx` (entrée « élève sans compte ») ; `docs/SECURITY_MODEL.md` §7. Aucune migration, aucune nouvelle permission, aucune politique RLS modifiée. |
+| Colonnes vidées | `first_name`/`last_name` → « Élève »/« Anonymisé », `email`, `phone`, `address`, `city`, `parent_name`, `parent_phone`, `parent_email`, `photo_url` (+ suppression de l'objet stocké), `card_uid` ; à trancher : `date_of_birth` (NOT NULL → année seule ?) et `registration_number` (clé métier des bulletins). |
+| Conservé | `students.id`, `tenant_id`, factures, paiements, notes, présences, inscriptions (obligations légales, cf. `/check-retention/`). À vérifier : texte libre `invoices.notes/description/items`, `payments.notes/transaction_id` peut contenir un nom. |
+| Décisions propriétaire | Qui déclenche pour un mineur (direction seule ? demande d'un représentant légal tracée ?) ; élève encore actif refusé (statut `DROPPED_OUT`/`GRADUATED` exigé ?) ; liste finale des colonnes. |
+| Risques | Irréversible (pas d'annulation) ; IDOR cross-tenant ; rapports financiers affichant « Élève Anonymisé » ; anonymisation d'un élève qui a en fait un compte (doit alors passer par `_anonymize_user`). |
+| Tests | Retrait du marqueur xfail (le test ci-dessus devient vert) ; endpoint : 200 nominal, 401, 403 (rôle sans `rgpd:write`, ex. SCHOOL_ADMIN), 404 cross-tenant, audit présent, factures/paiements intacts, élève actif refusé si décidé ; suite PostgreSQL en CI. |
+| Rollback | Revert du commit (code seul, aucune migration). Les anonymisations déjà effectuées ne sont pas réversibles : restauration depuis la sauvegarde chiffrée B2 uniquement. |
 
 ### Autres constats de gouvernance (mineurs, non bloquants)
 
-- Aucune interface frontend n'expose le module `/rgpd/` (aucune
-  occurrence dans `frontend/src`) : même l'anonymisation existante pour un
-  utilisateur avec compte n'est utilisable qu'en appelant l'API
-  directement, pas depuis l'UI admin.
+- Correction P404 : la version précédente affirmait qu'aucune UI
+  n'exposait `/rgpd/` (recherche faite dans `frontend/src`, dossier
+  inexistant). C'est faux : `src/pages/admin/RGPDPanel.tsx`,
+  `src/pages/settings/RGPDSettings.tsx` et `src/lib/gdpr-service.ts`
+  appellent bien `/rgpd/` (dont `/rgpd/direct-delete/`). Ces écrans
+  restent limités aux utilisateurs avec compte.
 - `audit_logs` ne porte aucune politique de purge/rétention (recherche
   `purge|retention|cleanup` sur le code : aucune occurrence côté
   `audit_logs`). Ce n'est pas nécessairement une anomalie (traçabilité
@@ -131,7 +147,8 @@ revue de code.
 - Preuves SQL directes (FK facture/paiement orphelins, NOT NULL, absence
   de CHECK, index tenant_id) : ci-dessus, exécutées et citées textuellement.
 - `backend/tests/test_rgpd_student_without_account_gap.py` sur PostgreSQL
-  16 réel : **2 passed**.
+  16 réel (révision P404) : **2 passed, 1 xfailed** (lacune « élève sans
+  compte » en échec attendu strict).
 - `backend/tests/test_rgpd.py` + `test_rgpd_anonymization_covers_student_pii.py`
   (SQLite, suite existante) rejoués pour non-régression : **24 passed**.
 
@@ -140,7 +157,8 @@ revue de code.
 1. Décision produit/juridique puis implémentation d'une route
    d'anonymisation RGPD pour un élève sans compte utilisateur lié
    (le gap principal de ce rapport).
-2. Exposer le module RGPD dans l'UI admin (actuellement API-only).
+2. Ajouter dans `RGPDPanel.tsx` l'entrée « élève sans compte » une fois
+   la route validée (le module RGPD est déjà exposé pour les comptes).
 3. Décider et documenter une politique de rétention/purge pour
    `audit_logs`.
 4. Évaluer, avec accès aux données réelles de production, si une
