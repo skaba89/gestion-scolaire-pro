@@ -13,7 +13,7 @@ const Privacy = () => {
                     </div>
                     <h1 className="text-4xl font-bold text-slate-900 font-display">Politique de Confidentialité</h1>
                     <p className="text-slate-500 max-w-2xl mx-auto">
-                        Dernière mise à jour : 5 mars 2026. Votre vie privée est notre priorité absolue.
+                        Dernière mise à jour : 17 décembre 2026.
                     </p>
                 </div>
 
@@ -32,7 +32,6 @@ const Privacy = () => {
                             <li><strong>Identité :</strong> Nom, prénom, date de naissance des élèves et parents.</li>
                             <li><strong>Contact :</strong> Email, numéro de téléphone, adresse postale.</li>
                             <li><strong>Scolarité :</strong> Notes, assiduité, comportement, classes.</li>
-                            <li><strong>Santé (Si activé) :</strong> Allergies, contre-indications (données ultra-sensibles et chiffrées).</li>
                             <li><strong>Financier :</strong> Historique des paiements, factures.</li>
                         </ul>
                     </CardContent>
@@ -47,12 +46,14 @@ const Privacy = () => {
                     </CardHeader>
                     <CardContent className="space-y-4 text-slate-600">
                         <p>
-                            Nous mettons en œuvre des mesures de sécurité de pointe pour protéger vos informations :
+                            Les mesures suivantes sont en place pour protéger vos informations :
                         </p>
                         <ul className="list-disc pl-6 space-y-2">
-                            <li><strong>Chiffrement :</strong> Les données sensibles (santé, IBAN) sont chiffrées en AES-256.</li>
-                            <li><strong>Audit :</strong> Chaque accès ou modification est tracé (IP, utilisateur, horodatage).</li>
-                            <li><strong>Souveraineté :</strong> Les données sont hébergées sur des serveurs conformes au RGPD.</li>
+                            <li><strong>Chiffrement en transit :</strong> Les échanges entre votre navigateur et la plateforme passent par une connexion chiffrée (HTTPS / TLS).</li>
+                            <li><strong>Sauvegardes :</strong> Les copies de sauvegarde conservées hors du serveur principal sont chiffrées.</li>
+                            <li><strong>Stockage :</strong> Les données ne font pas l'objet d'un chiffrement supplémentaire au niveau de l'application dans la base de données.</li>
+                            <li><strong>Cloisonnement :</strong> Chaque établissement n'accède qu'à ses propres données. Ce cloisonnement est appliqué par la base de données elle-même (Row-Level Security), en plus des droits attribués à chaque rôle.</li>
+                            <li><strong>Journal d'audit :</strong> Les opérations sensibles sont enregistrées dans un journal d'audit (utilisateur, horodatage et, lorsqu'elle est connue, adresse IP).</li>
                         </ul>
                     </CardContent>
                 </Card>
