@@ -72,7 +72,10 @@ export function shouldPersistQuery(queryKey: readonly unknown[]): boolean {
   return PERSISTED_QUERY_KEYS.has(first);
 }
 
-export function shouldDehydrateQuery(query: Query): boolean {
+// Seuls state et queryKey sont lus : un type structurel (Pick) accepte aussi
+// la Query de la copie de @tanstack/query-core embarquée par
+// @tanstack/query-persist-client-core (version différente, champs #private).
+export function shouldDehydrateQuery(query: Pick<Query, "state" | "queryKey">): boolean {
   return query.state.status === "success" && shouldPersistQuery(query.queryKey);
 }
 

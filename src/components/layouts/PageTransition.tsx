@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, type Transition } from "framer-motion";
 import { ReactNode, CSSProperties, Suspense } from "react";
 
 interface PageTransitionProps {
@@ -25,7 +25,7 @@ const pageVariants = {
   },
 };
 
-const pageTransition = {
+const pageTransition: Transition = {
   duration: 0.4,
   ease: [0.22, 1, 0.36, 1], // Premium easing
 };
@@ -76,12 +76,9 @@ export const StaggerContainer = ({
   children,
   className = "",
   style,
-  as = "div"
-}: PageTransitionProps & { as?: any }) => {
-  const Component = motion[as as keyof typeof motion] || motion.div;
-
+}: PageTransitionProps) => {
   return (
-    <Component
+    <motion.div
       initial="hidden"
       animate="visible"
       variants={{
@@ -97,7 +94,7 @@ export const StaggerContainer = ({
       style={style}
     >
       {children}
-    </Component>
+    </motion.div>
   );
 };
 
@@ -105,12 +102,9 @@ export const StaggerItem = ({
   children,
   className = "",
   style,
-  as = "div"
-}: PageTransitionProps & { as?: any }) => {
-  const Component = motion[as as keyof typeof motion] || motion.div;
-
+}: PageTransitionProps) => {
   return (
-    <Component
+    <motion.div
       variants={{
         hidden: { opacity: 0, y: 20 },
         visible: { opacity: 1, y: 0 },
@@ -120,6 +114,6 @@ export const StaggerItem = ({
       style={style}
     >
       {children}
-    </Component>
+    </motion.div>
   );
 };

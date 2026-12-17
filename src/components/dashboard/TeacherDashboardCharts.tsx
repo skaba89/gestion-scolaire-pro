@@ -23,6 +23,20 @@ import { CHART_COLORS } from "@/lib/chart-colors";
 
 const COLORS = CHART_COLORS;
 
+interface TeacherAssessment {
+  id: string;
+  max_score?: number;
+  created_by?: string;
+  classroom?: { name?: string };
+}
+
+interface TeacherGrade {
+  id: string;
+  score: number | null;
+  assessment_id: string;
+  assessment?: TeacherAssessment;
+}
+
 export const TeacherDashboardCharts = () => {
   const { t } = useTranslation();
   const { tenant } = useTenant();
@@ -70,12 +84,12 @@ export const TeacherDashboardCharts = () => {
       const assessments = assessmentsData.data || assessmentsData || [];
       if (!assessments.length) return [];
 
-      const assessmentIds = assessments.map((a: any) => a.id);
+      const assessmentIds = assessments.map((a: TeacherAssessment) => a.id);
 
       const { data: gradesData } = await apiClient.get('/grades/', {
         params: { assessment_ids: assessmentIds.join(',') },
       });
-      const grades = gradesData.data || gradesData || [];
+      const grades: TeacherGrade[] = gradesData.data || gradesData || [];
 
       // Calculate distribution
       const distribution: Record<string, number> = {
@@ -86,8 +100,8 @@ export const TeacherDashboardCharts = () => {
         "Insuffisant (<10)": 0,
       };
 
-      grades?.forEach((grade) => {
-        const assessment = assessments.find(a => a.id === grade.assessment_id);
+      grades?.forEach((grade: TeacherGrade) => {
+        const assessment = assessments.find((a: TeacherAssessment) => a.id === grade.assessment_id);
         if (grade.score !== null && assessment) {
           const normalized = (grade.score / (assessment.max_score || 20)) * 20;
           if (normalized >= 16) distribution["Excellent (16-20)"]++;
@@ -154,7 +168,7 @@ export const TeacherDashboardCharts = () => {
       const { data: attendanceData } = await apiClient.get('/attendance/', {
         params: { tenant_id: tenant.id, date: today },
       });
-      const data = attendanceData.data || attendanceData || [];
+      const data: { status: string }[] = attendanceData.data || attendanceData || [];
 
       const counts = { present: 0, absent: 0, late: 0, excused: 0 };
       data?.forEach((a) => {

@@ -8,6 +8,7 @@ import {
   getQueuedActions,
   recoverInterruptedActions,
   type HttpClient,
+  type HttpRequestConfig,
 } from "@/offline/outbox";
 
 export type KioskDirection = "IN" | "OUT";
@@ -43,12 +44,11 @@ function scope(tenantSlug: string): string {
 
 function deviceClient(token: string, transport: AxiosInstance | HttpClient): HttpClient {
   const call = (method: "post" | "patch" | "put") =>
-    (url: string, body?: unknown, config?: unknown) => {
-      const requestConfig = (config ?? {}) as { headers?: Record<string, string> };
+    (url: string, body?: unknown, config?: HttpRequestConfig) => {
       return transport[method](url, body, {
-        ...requestConfig,
+        ...config,
         headers: {
-          ...requestConfig.headers,
+          ...config?.headers,
           "X-Kiosk-Token": token,
         },
       });

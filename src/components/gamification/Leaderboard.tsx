@@ -62,7 +62,7 @@ export const Leaderboard = () => {
     queryFn: async () => {
       if (!tenant?.id) return [];
 
-      const studentsParams: Record<string, string> = {
+      const studentsParams: Record<string, string | boolean> = {
         tenant_id: tenant.id,
         is_archived: false,
         ordering: "last_name",

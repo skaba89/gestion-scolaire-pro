@@ -69,7 +69,7 @@ export const DashboardCharts = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold">
-                  {studentsByLevel?.reduce((a, b) => a + b.count, 0) || 0}
+                  {studentsByLevel?.reduce((a: number, b: { count: number }) => a + b.count, 0) || 0}
                 </p>
                 <p className="text-xs text-muted-foreground">{StudentsLabel} inscrits</p>
               </div>
@@ -97,7 +97,7 @@ export const DashboardCharts = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold">
-                  {classAverages?.length ? (classAverages.reduce((a, b) => a + b.moyenne, 0) / classAverages.length).toFixed(1) : "—"}
+                  {classAverages?.length ? (classAverages.reduce((a: number, b: { moyenne: number }) => a + b.moyenne, 0) / classAverages.length).toFixed(1) : "—"}
                 </p>
                 <p className="text-xs text-muted-foreground">{t("adminDashboard.overallAverage")}</p>
               </div>

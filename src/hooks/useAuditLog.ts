@@ -110,8 +110,8 @@ export const useAuditLog = () => {
       actionType: "UPDATE",
       entityType,
       entityId,
-      oldValues: diff.old,
-      newValues: diff.new
+      oldValues: diff.old ?? undefined,
+      newValues: diff.new ?? undefined
     });
   }, [log]);
 

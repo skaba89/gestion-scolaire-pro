@@ -13,8 +13,11 @@ interface Fee {
   description?: string | null;
 }
 
-interface InvoiceItem {
-  id: string;
+// L'id est facultatif (schéma zod invoiceItemSchema : lignes enregistrées
+// sans id possibles). Les lignes sont donc modifiées par position et non
+// par id : deux lignes sans id ne sont plus modifiées ou supprimées ensemble.
+export interface InvoiceItem {
+  id?: string;
   name: string;
   quantity: number;
   unit_price: number;
@@ -45,14 +48,14 @@ export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsE
     }
   };
 
-  const removeItem = (id: string) => {
-    onItemsChange(items.filter((item) => item.id !== id));
+  const removeItem = (position: number) => {
+    onItemsChange(items.filter((_, i) => i !== position));
   };
 
-  const updateItem = (id: string, updates: Partial<InvoiceItem>) => {
+  const updateItem = (position: number, updates: Partial<InvoiceItem>) => {
     onItemsChange(
-      items.map((item) => {
-        if (item.id !== id) return item;
+      items.map((item, i) => {
+        if (i !== position) return item;
         const updated = { ...item, ...updates };
         updated.total = updated.quantity * updated.unit_price;
         return updated;
@@ -60,10 +63,10 @@ export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsE
     );
   };
 
-  const selectFee = (itemId: string, feeId: string) => {
+  const selectFee = (position: number, feeId: string) => {
     const fee = fees.find((f) => f.id === feeId);
     if (fee) {
-      updateItem(itemId, {
+      updateItem(position, {
         name: fee.name,
         unit_price: fee.amount,
         total: fee.amount,
@@ -93,12 +96,12 @@ export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsE
       ) : (
         <div className="space-y-3">
           {items.map((item, index) => (
-            <div key={item.id} className="grid grid-cols-12 gap-3 items-end p-3 bg-muted/30 rounded-lg">
+            <div key={item.id ?? `ligne-${index}`} className="grid grid-cols-12 gap-3 items-end p-3 bg-muted/30 rounded-lg">
               <div className="col-span-12 md:col-span-4">
                 <Label className="text-xs text-muted-foreground">Désignation</Label>
                 <div className="space-y-2">
                   {fees.length > 0 && (
-                    <Select onValueChange={(value) => selectFee(item.id, value)}>
+                    <Select onValueChange={(value) => selectFee(index, value)}>
                       <SelectTrigger className="h-9">
                         <SelectValue placeholder="Choisir un frais existant..." />
                       </SelectTrigger>
@@ -113,7 +116,7 @@ export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsE
                   )}
                   <Input
                     value={item.name}
-                    onChange={(e) => updateItem(item.id, { name: e.target.value })}
+                    onChange={(e) => updateItem(index, { name: e.target.value })}
                     placeholder="Ou saisir manuellement..."
                     className="h-9"
                   />
@@ -126,7 +129,7 @@ export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsE
                   type="number"
                   min="1"
                   value={item.quantity}
-                  onChange={(e) => updateItem(item.id, { quantity: parseInt(e.target.value) || 1 })}
+                  onChange={(e) => updateItem(index, { quantity: parseInt(e.target.value) || 1 })}
                   className="h-9"
                 />
               </div>
@@ -138,7 +141,7 @@ export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsE
                   min="0"
                   step="100"
                   value={item.unit_price}
-                  onChange={(e) => updateItem(item.id, { unit_price: parseFloat(e.target.value) || 0 })}
+                  onChange={(e) => updateItem(index, { unit_price: parseFloat(e.target.value) || 0 })}
                   className="h-9"
                 />
               </div>
@@ -156,7 +159,7 @@ export function InvoiceItemsEditor({ items, fees, onItemsChange }: InvoiceItemsE
                   variant="ghost"
                   size="icon"
                   className="h-9 w-9 text-destructive hover:text-destructive hover:bg-destructive/10"
-                  onClick={() => removeItem(item.id)}
+                  onClick={() => removeItem(index)}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
