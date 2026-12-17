@@ -1,0 +1,30 @@
+# 20 — Rapport de phase 5 (point au 17-12, 20 h 30 UTC)
+
+- **Date** : 2026-12-17, vers 20 h 30 UTC. **SHA** : `main` `d270e3ec` (code = RC3 `b4981d78`). — la phase continue ; ce rapport sera mis à jour.
+
+## Score : 59/100 (phase 4 : 59 sur `main`, 60 avec l'alerte) — voir 17. GO/NO-GO : 18.
+
+## Fait
+- Audit différentiel (01) ; 5 analyses parallèles en lecture seule (annexes A1–A5, rapport sécurité privé).
+- 5 PR en brouillon, chacune avec un test qui **échoue sur `main`** et passe sur la branche (sauf #825, vérifiée par la CI) : #825 (test ignoré), #826 (journaux IA), #827 (N+1), #828 (valeurs inventées), #829 (fichiers déposés).
+- Alerte de supervision : réception confirmée par le propriétaire (phase 4, 14, mis à jour ici).
+
+## Tests
+- `main` : backend PostgreSQL 5083 passés, 2 ignorés (1 corrigé par #825, 1 justifié), 1 xfail (lacune RGPD, conservé) ; frontend 1532/1532 ; E2E 70/70.
+- Exécutés en phase 5 (conteneur bridé) : 24 tests IA, 17 tests parents, 115 tests stockage/admissions/isolation, 1 test vitest.
+
+## Non fait (et pourquoi)
+Campagne de charge (accord, swap pleine) ; essai F1 en recette (accord) ; implémentation RGPD (décisions) ; appareil réel (18-12) ; mentions légales (informations DSIG) ; benchmark non actualisé ; signalements UI non repris.
+
+## Décisions demandées au propriétaire
+1. Fusionner #829 puis #828 (puis #826, #827, #825) quand la CI est verte.
+2. Autoriser un essai inoffensif du défaut des fichiers en recette, et le durcissement nginx de `/minio-proxy/`.
+3. RGPD : décisions D1–D11 (annexe A1), dont l'option B.
+4. Sécurité : inscription publique STUDENT/PARENT sans validation voulue ? Qui attribue les rôles institutionnels ?
+5. KPI : définition de l'abandon, des impayés, source du « recouvré ».
+6. Textes publics : hébergement (France ? Europe ?) et chiffrement ; retrait de l'interrupteur Stripe.
+7. Campagne de charge en recette (créneau, budget CPU/mémoire).
+8. Rafraîchir le lockfile pour `semver` (outillage de build).
+9. Informations officielles DSIG pour les mentions légales.
+10. RC4 en recette, puis fenêtre de production.
+11. Périmètre : cantine/transport/internat, paie, SYSCOHADA (interne ou logiciel externe), opt-in WhatsApp.
