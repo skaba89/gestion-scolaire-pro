@@ -8,13 +8,15 @@
 - Recette qualifiée deux fois : RC2 (70/70) puis RC3 (20/20, 70/70 avec un parcours rejoué après nettoyage de données).
 - Points rouges levés : R1 (CI/Vite), R2 (AES-256 annoncé à tort), R4 (recette alignée sur la RC).
 
-## Score : **58/100** sur preuves (18). GO / NO-GO : 17.
+- Restauration depuis la sauvegarde distante B2 réussie (17 h 20 UTC, RTO 19 s, RPO 17 h, production en lecture seule).
+
+## Score : **59/100** sur preuves (18). GO / NO-GO : 17.
 
 ## Décisions et accords attendus du propriétaire
 1. Mise en production de la RC3 (fenêtre de maintenance).
 2. Mentions légales (informations éditeur).
 3. Trois décisions RGPD (#799) et case « Importer automatiquement les matières ».
-4. Restauration B2 isolée, test d'alerte, campagne de charge.
+4. Test d'alerte, campagne de charge.
 5. Mise à jour `semver` (dépendances).
 6. Rotation du mot de passe de la base de démo.
 7. Étiquette de la RC.

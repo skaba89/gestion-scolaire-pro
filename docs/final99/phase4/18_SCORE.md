@@ -10,10 +10,10 @@
 | Sécurité | 15 | 10 | RLS FORCE 138 tables ; 10 parcours anti-IDOR ; Vite corrigé ; limite de connexion vérifiée | pas d'intrusion externe ; 2 alertes modérées ; pas de relecture signée |
 | Performance | 10 | 4 | p95 < 1 s jusqu'à 25 utilisateurs | 50 non tenu, 100 en échec ; pas de nouvelle mesure |
 | Données / IA | 10 | 4 | NUMERIC ; totaux vérifiés ; mode sans IA | DPIA ; IA externe par défaut ; lacune RGPD |
-| Infra / PRA | 10 | 5 | sauvegardes chiffrées ; restauration REC 48 s ; mises à jour REC chronométrées | restauration B2 ; alerte non prouvée ; hôte unique mutualisé |
+| Infra / PRA | 10 | 6 | sauvegardes chiffrées ; restauration REC 48 s ; **restauration B2 réussie le 17-12 (RTO 19 s, RPO 17 h)** ; mises à jour REC chronométrées | alerte non prouvée ; fichiers déposés non restaurés ; hôte unique mutualisé |
 | UI / mobile | 10 | 6 | balayage 8 rôles ; écrans 390 px | aucun appareil réel |
 | Hors ligne | 5 | 2 | parcours 10 et 11 (émulation) | appareil réel |
 | Commercial | 5 | 1 | benchmark sourcé ; page de confidentialité exacte | mentions légales, références, prix GNF |
-| **Total** | **100** | **58** | | |
+| **Total** | **100** | **59** | | |
 
-**58/100.** L'objectif de 99/100 n'est pas atteint et n'est pas revendiqué.
+**59/100.** L'objectif de 99/100 n'est pas atteint et n'est pas revendiqué.
