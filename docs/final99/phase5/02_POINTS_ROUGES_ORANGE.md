@@ -12,8 +12,8 @@
 | R6 | Performance : p95 1,8–30 s à 100 utilisateurs | campagne du 15-12 | plan P506 (annexe A2) ; #827 (N+1 parents) | ouvert ; aucune nouvelle mesure |
 | R7 | Mobile Money jamais essayé en réel ; pas de remboursement | annexe A4 | contrats, essai autorisé | **bloqué** |
 | R10 | Lacune RGPD « élève sans compte » ; export limité à soi-même | xfail strict ; annexe A1 | option B à valider (11 décisions) | **bloqué** (décisions D1–D11) |
-| R11 | **Nouveau.** Fichier déposé enregistré avec le type déclaré par l'envoyeur (dépôt public d'admission compris) | test : `'text/html' == 'image/png'` sur `main` | **#829** | correctif en PR ; production concernée |
-| R12 | **Nouveau.** Valeurs inventées dans l'onglet financier du tableau de décision (« 14.2k € », « +12.5% ») | test vitest en échec sur `main` | **#828** | correctif en PR |
+| R11 | **Nouveau.** Fichier déposé enregistré avec le type déclaré par l'envoyeur (dépôt public d'admission compris) | test : `'text/html' == 'image/png'` sur `main` | **#829** | **corrigé sur `main`** (`3d72c439`) ; production et démo encore concernées (déploiement à autoriser) |
+| R12 | **Nouveau.** Valeurs inventées dans l'onglet financier du tableau de décision (« 14.2k € », « +12.5% ») | test vitest en échec sur `main` | **#828** | **levé sur `main`** (`1a65bb5a`) |
 | R13 | **Nouveau.** Trois défauts de sécurité P1 (second facteur, inscription publique, rôles institutionnels) | revue statique (détail privé) | plans à valider | ouvert |
 | R14 | **Nouveau.** Production en `42cd75e9`, 52 commits de retard, schéma `20261213_0001` | `docker inspect`, exercice B2 | mise à jour RC après accord | **bloqué** (accord) |
 
@@ -26,7 +26,7 @@
 
 ## Orange
 
-- Test du reçu PDF familial jamais exécuté en CI (`pdftotext` absent) → **#825**.
+- ~~Test du reçu PDF familial jamais exécuté en CI~~ → **levé** : #825 fusionnée, test PASSED en CI PostgreSQL.
 - E-mail des utilisateurs dans les journaux de l'assistant IA, détail d'erreur renvoyé au client → **#826** ; 22 autres journaux avec e-mail (auth, worker) → plan.
 - KPI : taux d'abandon structurellement à 0 (`DROPPED` jamais écrit, l'application écrit `WITHDRAWN`) ; trois définitions des impayés ; recouvré tiré de deux sources → définitions à décider (annexe A3).
 - Notes, présences, fiches élèves modifiées sans audit ni historique (annexe A3).

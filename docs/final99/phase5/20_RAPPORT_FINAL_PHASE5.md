@@ -2,7 +2,9 @@
 
 - **Date** : 2026-12-17, vers 20 h 30 UTC. **SHA** : `main` `d270e3ec` (code = RC3 `b4981d78`). — la phase continue ; ce rapport sera mis à jour.
 
-## Score : 59/100 (phase 4 : 59 sur `main`, 60 avec l'alerte) — voir 17. GO/NO-GO : 18.
+## Score : 60/100 à 21 h 15 UTC (59 à 20 h 30 avant la fusion de #829) — voir 17. GO/NO-GO : 18.
+
+Fusionnées le 17-12 : #825 (propriétaire), #829 et #828 (accord), CI 6/6. `main` = `1a65bb5a`.
 
 ## Fait
 - Audit différentiel (01) ; 5 analyses parallèles en lecture seule (annexes A1–A5, rapport sécurité privé).
@@ -17,7 +19,7 @@
 Campagne de charge (accord, swap pleine) ; essai F1 en recette (accord) ; implémentation RGPD (décisions) ; appareil réel (18-12) ; mentions légales (informations DSIG) ; benchmark non actualisé ; signalements UI non repris.
 
 ## Décisions demandées au propriétaire
-1. Fusionner #829 puis #828 (puis #826, #827, #825) quand la CI est verte.
+1. Fusionner #826 et #827 ; mettre la démo et la production sur `main` (la production contient encore le défaut des fichiers déposés).
 2. Autoriser un essai inoffensif du défaut des fichiers en recette, et le durcissement nginx de `/minio-proxy/`.
 3. RGPD : décisions D1–D11 (annexe A1), dont l'option B.
 4. Sécurité : inscription publique STUDENT/PARENT sans validation voulue ? Qui attribue les rôles institutionnels ?

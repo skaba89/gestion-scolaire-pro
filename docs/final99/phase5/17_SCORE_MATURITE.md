@@ -7,13 +7,13 @@
 |---|---:|---:|---:|---|
 | Fonctionnalités | 20 | 14 | 14 | inventaire A4 confirme les acquis ; absents non revendiqués |
 | Qualité | 15 | 12 | 12 | CI verte ; 5 PR en cours, non fusionnées |
-| Sécurité | 15 | 10 | **9** | **−1** : défaut P0 sur les fichiers déposés prouvé sur `main` et en production (correctif #829 non fusionné) ; 3 P1 découverts |
+| Sécurité | 15 | 10 | **10** | défaut P0 sur les fichiers déposés prouvé puis **corrigé sur `main`** (#829, 21 h UTC) ; reste en production (`42cd75e9`) ; 3 P1 ouverts ; durcissement nginx à faire |
 | Performance | 10 | 4 | 4 | aucune nouvelle mesure ; #827 non fusionnée |
 | Données / IA | 10 | 4 | 4 | constats KPI (abandon à 0, impayés) ; aucune DPIA |
 | Infra / PRA | 10 | 7 | 7 | alerte reçue (déjà comptée en fin de phase 4) |
 | UI / mobile | 10 | 6 | 6 | aucun appareil réel ; #828 non fusionnée |
 | Hors ligne | 5 | 2 | 2 | — |
 | Commercial | 5 | 1 | 1 | mentions légales bloquées |
-| **Total** | **100** | **60** | **59** | |
+| **Total** | **100** | **60** | **60** | |
 
-**59/100.** La phase 4 s'est close à 59 sur `main` puis 60 avec l'alerte reçue (commit `6d7125b1`, repris ici). La découverte d'un défaut P0 retire 1 point tant que #829 n'est pas fusionnée. **Gains possibles sur preuve** : +1 sécurité (#829), +1 qualité (#825–#828 fusionnées, CI verte), +1 UI (#828 + Android réel), +1 hors ligne (Android réel), +2 performance (campagne autorisée p95 < 500 ms à 50), +2 commercial (mentions légales, kit). Les objectifs 80, 85, 90, 95 et 99 ne sont pas atteints et ne sont pas revendiqués.
+**60/100** (point de 21 h 15 UTC ; 59 à 20 h 30 tant que #829 n'était pas fusionnée). La phase 4 s'est close à 59 sur `main` puis 60 avec l'alerte reçue (commit `6d7125b1`, repris ici). **Gains possibles sur preuve** : +1 qualité (#826 et #827 fusionnées, CI verte), +1 UI (#828 + Android réel), +1 hors ligne (Android réel), +2 performance (campagne autorisée p95 < 500 ms à 50), +2 commercial (mentions légales, kit). Les objectifs 80, 85, 90, 95 et 99 ne sont pas atteints et ne sont pas revendiqués.
