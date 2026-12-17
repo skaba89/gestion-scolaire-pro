@@ -60,7 +60,7 @@ export function PayslipActions({ payslip, onEdit, onDelete }: PayslipActionsProp
             };
 
             // Générer le PDF
-            const doc = generatePayslipPDF(payslip, tenantData);
+            const doc = generatePayslipPDF({ ...payslip, employee: payslip.employee ?? undefined }, tenantData);
 
             if (preview) {
                 const blob = doc.output("blob");

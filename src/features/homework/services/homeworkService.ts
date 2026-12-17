@@ -10,7 +10,7 @@ export const homeworkService = {
   /**
    * List all homework for a tenant with optional filters
    */
-  async listHomework(tenantId: string, filters?: HomeworkFilters) {
+  async listHomework(tenantId: string, filters?: HomeworkFilters): Promise<Homework[]> {
     const params: Record<string, string> = { tenant_id: tenantId };
     if (filters?.classId) params.class_id = filters.classId;
     if (filters?.subjectId) params.subject_id = filters.subjectId;
@@ -20,7 +20,7 @@ export const homeworkService = {
       params.due_date_to = filters.dateRange[1];
     }
 
-    const { data } = await apiClient.get<any>("/homework/", { params });
+    const { data } = await apiClient.get<Homework[] | { items: Homework[] }>("/homework/", { params });
     return Array.isArray(data) ? data : (data?.items ?? []);
   },
 

@@ -41,7 +41,7 @@ interface ContractData {
         last_name: string;
         employee_number?: string;
         address?: string;
-    };
+    } | null;
 }
 
 interface TenantData {

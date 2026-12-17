@@ -131,7 +131,7 @@ const StudentSchedule = () => {
                                 return (
                                   <div
                                     key={slot.id}
-                                    className={`rounded p-2 text-[10px] leading-tight border shadow-sm ${subjectColors.get(subName) || "bg-primary/10 border-primary/20"}`}
+                                    className={`rounded p-2 text-[10px] leading-tight border shadow-sm ${(subName && subjectColors.get(subName)) || "bg-primary/10 border-primary/20"}`}
                                   >
                                     <p className="font-bold uppercase tracking-tighter mb-0.5">{subName}</p>
                                     {slot.profiles && (

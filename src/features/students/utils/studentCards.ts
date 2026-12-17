@@ -15,6 +15,9 @@ export interface StudentCard {
   registration_number: string | null;
   photo_url?: string | null;
   card_uid: string | null;
+  /** Classe de l'inscription active la plus récente (même établissement) ; null sans inscription. */
+  classroom_name?: string | null;
+  level_name?: string | null;
 }
 
 /** Forme attendue par les composants d'affichage existants (tableau, détail, impression). */
@@ -26,6 +29,9 @@ export interface CardBadge {
   qr_code_data: string;
   status: "ACTIVE";
   student: { id: string; first_name: string; last_name: string; registration_number: string | null; photo_url?: string | null };
+  /** Imprimés sur la carte ; absents si l'élève n'a pas d'inscription active. */
+  classroomName?: string;
+  levelName?: string;
 }
 
 // Adresses littérales : le contrôle CI (scripts/audit/frontend-api-routes.mjs) les vérifie.
@@ -60,6 +66,8 @@ export function cardToBadge(c: StudentCard): CardBadge | null {
     status: "ACTIVE",
     student: { id: c.student_id, first_name: c.first_name, last_name: c.last_name,
                registration_number: c.registration_number, photo_url: c.photo_url },
+    classroomName: c.classroom_name || undefined,
+    levelName: c.level_name || undefined,
   };
 }
 

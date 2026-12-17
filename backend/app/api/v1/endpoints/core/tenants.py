@@ -800,6 +800,7 @@ async def list_public_tenants(
                 city=t.city,
                 region=t.region,
                 prefecture=t.prefecture,
+                created_at=t.created_at,
             )
         )
 

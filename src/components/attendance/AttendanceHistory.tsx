@@ -31,6 +31,13 @@ interface AttendanceHistoryProps {
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
 
+interface AttendanceRecord {
+  id: string;
+  date: string;
+  status: AttendanceStatus;
+  notes?: string | null;
+}
+
 const statusConfig: Record<AttendanceStatus, { labelKey: string; icon: typeof Check; color: string }> = {
   PRESENT: { labelKey: "attendanceHistory.PRESENT", icon: Check, color: "text-green-600 bg-green-100" },
   ABSENT: { labelKey: "attendanceHistory.ABSENT", icon: X, color: "text-red-600 bg-red-100" },
@@ -50,7 +57,7 @@ export const AttendanceHistory = ({ studentId, studentName }: AttendanceHistoryP
       // Get attendance for last 3 months
       const threeMonthsAgo = subMonths(new Date(), 3);
       
-      const { data } = await apiClient.get<any>("/attendance/", {
+      const { data } = await apiClient.get<AttendanceRecord[] | { items: AttendanceRecord[] }>("/attendance/", {
         params: {
           student_id: studentId,
           tenant_id: tenant.id,
@@ -67,16 +74,16 @@ export const AttendanceHistory = ({ studentId, studentName }: AttendanceHistoryP
   const calculateStats = (records: typeof attendanceRecords, startDate: Date, endDate: Date) => {
     if (!records) return { present: 0, absent: 0, late: 0, excused: 0, total: 0, rate: 0 };
     
-    const filtered = records.filter(r => {
+    const filtered = records.filter((r: AttendanceRecord) => {
       const date = new Date(r.date);
       return date >= startDate && date <= endDate;
     });
 
     const stats = {
-      present: filtered.filter(r => r.status === "PRESENT").length,
-      absent: filtered.filter(r => r.status === "ABSENT").length,
-      late: filtered.filter(r => r.status === "LATE").length,
-      excused: filtered.filter(r => r.status === "EXCUSED").length,
+      present: filtered.filter((r: AttendanceRecord) => r.status === "PRESENT").length,
+      absent: filtered.filter((r: AttendanceRecord) => r.status === "ABSENT").length,
+      late: filtered.filter((r: AttendanceRecord) => r.status === "LATE").length,
+      excused: filtered.filter((r: AttendanceRecord) => r.status === "EXCUSED").length,
       total: filtered.length,
       rate: 0,
     };
@@ -236,7 +243,7 @@ export const AttendanceHistory = ({ studentId, studentName }: AttendanceHistoryP
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {attendanceRecords.slice(0, 20).map((record) => {
+                {attendanceRecords.slice(0, 20).map((record: AttendanceRecord) => {
                   const status = record.status as AttendanceStatus;
                   const config = statusConfig[status] || statusConfig.PRESENT;
                   const Icon = config.icon;

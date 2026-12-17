@@ -21,7 +21,7 @@ export const TRANSFER_REQUIRED_DOCUMENTS: RequiredDocument[] = [
 ];
 
 export function getRequiredDocuments(
-  levelId: string,
+  levelId: string | undefined,
   levels: { id: string; order_index?: number | null }[] | undefined,
 ): RequiredDocument[] {
   if (!levelId || !levels || levels.length === 0) return BASE_REQUIRED_DOCUMENTS;

@@ -20,7 +20,7 @@ interface AuditLog {
     id: string;
     action: string;
     entity_type: string | null;
-    severity: "INFO" | "WARNING" | "CRITICAL";
+    severity: "INFO" | "WARNING" | "CRITICAL" | null; // null affiché comme INFO
     created_at: string | null;
     user_name?: string;
     user_email?: string;
