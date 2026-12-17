@@ -147,3 +147,99 @@ class TestIsolationAndPermissions:
         assert client.post(f"{CARDS}issue/", json={"student_ids": []}, headers=h).status_code == 400
         too_many = [str(uuid.uuid4()) for _ in range(501)]
         assert client.post(f"{CARDS}issue/", json={"student_ids": too_many}, headers=h).status_code == 400
+
+
+# ── Classe et niveau imprimés sur la carte (badges avec photo et classe) ─────────
+
+from app.models.academic_year import AcademicYear  # noqa: E402
+from app.models.classroom import Classroom  # noqa: E402
+from app.models.enrollment import Enrollment  # noqa: E402
+from app.models.level import Level  # noqa: E402
+
+
+def _classroom(tid: str, name: str, level: str | None = None) -> tuple[str, str]:
+    """Crée (année, niveau facultatif, classe) dans l'établissement ; renvoie (classe, année)."""
+    with SessionLocal() as db:
+        year = AcademicYear(id=str(uuid.uuid4()), tenant_id=tid, name="2026-2027", code=f"Y-{uuid.uuid4().hex[:6]}",
+                            start_date=date(2026, 9, 1), end_date=date(2027, 7, 1))
+        db.add(year)
+        level_id = None
+        if level:
+            level_id = str(uuid.uuid4())
+            db.add(Level(id=level_id, tenant_id=tid, name=level))
+        cid = str(uuid.uuid4())
+        db.add(Classroom(id=cid, tenant_id=tid, name=name, level_id=level_id))
+        db.commit()
+        return cid, str(year.id)
+
+
+def _enroll(tid: str, sid: str, cid: str, yid: str, status="ACTIVE", when=date(2026, 9, 2)):
+    with SessionLocal() as db:
+        db.add(Enrollment(tenant_id=tid, student_id=sid, class_id=cid, academic_year_id=yid,
+                          status=status, enrollment_date=when))
+        db.commit()
+
+
+class TestCardClassroom:
+    def test_list_returns_the_class_and_level_of_the_active_enrollment(self):
+        tid = _tenant()
+        sid = _student(tid)
+        old_cid, old_y = _classroom(tid, "CM1 A", "CM1")
+        cid, yid = _classroom(tid, "6e B", "Sixième")
+        _enroll(tid, sid, old_cid, old_y, status="WITHDRAWN", when=date(2025, 9, 2))
+        _enroll(tid, sid, cid, yid)
+        h = _as(tid, "TENANT_ADMIN")
+        row = next(r for r in client.get(CARDS, headers=h).json() if r["student_id"] == sid)
+        assert row["classroom_name"] == "6e B" and row["level_name"] == "Sixième"
+        # Même contrat à l'émission (impression juste après l'attribution du code).
+        card = client.post(f"{CARDS}issue/", json={"student_ids": [sid]}, headers=h).json()["cards"][0]
+        assert card["classroom_name"] == "6e B" and card["level_name"] == "Sixième"
+
+    def test_most_recent_active_enrollment_wins(self):
+        tid = _tenant()
+        sid = _student(tid)
+        a, ya = _classroom(tid, "5e A")
+        b, yb = _classroom(tid, "4e A")
+        _enroll(tid, sid, a, ya, when=date(2025, 9, 2))
+        _enroll(tid, sid, b, yb, when=date(2026, 9, 2))
+        row = next(r for r in client.get(CARDS, headers=_as(tid, "TENANT_ADMIN")).json() if r["student_id"] == sid)
+        assert row["classroom_name"] == "4e A" and row["level_name"] is None
+
+    def test_without_active_enrollment_class_is_null(self):
+        tid = _tenant()
+        sid = _student(tid)
+        cid, yid = _classroom(tid, "3e A", "Troisième")
+        _enroll(tid, sid, cid, yid, status="GRADUATED")
+        row = next(r for r in client.get(CARDS, headers=_as(tid, "TENANT_ADMIN")).json() if r["student_id"] == sid)
+        assert row["classroom_name"] is None and row["level_name"] is None
+
+    def test_class_of_another_school_never_leaks_onto_the_card(self):
+        tid, other = _tenant(), _tenant()
+        sid = _student(tid)
+        foreign_cid, foreign_y = _classroom(other, "Classe Secrète", "Niveau Secret")
+        # Inscription corrompue de l'établissement courant vers une classe étrangère,
+        # puis inscription de l'autre établissement sur notre élève : aucune ne doit sortir.
+        _enroll(tid, sid, foreign_cid, foreign_y)
+        _enroll(other, sid, foreign_cid, foreign_y)
+        h = _as(tid, "TENANT_ADMIN")
+        rows = client.get(CARDS, headers=h).json()
+        row = next(r for r in rows if r["student_id"] == sid)
+        assert row["classroom_name"] is None and row["level_name"] is None
+        assert "Classe Secrète" not in str(rows) and "Niveau Secret" not in str(rows)
+        card = client.post(f"{CARDS}issue/", json={"student_ids": [sid]}, headers=h).json()["cards"][0]
+        assert card["classroom_name"] is None
+
+    def test_level_of_another_school_is_not_shown(self):
+        tid, other = _tenant(), _tenant()
+        sid = _student(tid)
+        foreign_level = str(uuid.uuid4())
+        with SessionLocal() as db:
+            db.add(Level(id=foreign_level, tenant_id=other, name="Niveau Étranger"))
+            db.commit()
+        cid, yid = _classroom(tid, "2nde C")
+        with SessionLocal() as db:
+            db.query(Classroom).filter(Classroom.id == cid).update({"level_id": foreign_level})
+            db.commit()
+        _enroll(tid, sid, cid, yid)
+        row = next(r for r in client.get(CARDS, headers=_as(tid, "TENANT_ADMIN")).json() if r["student_id"] == sid)
+        assert row["classroom_name"] == "2nde C" and row["level_name"] is None

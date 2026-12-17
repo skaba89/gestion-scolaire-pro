@@ -13,6 +13,7 @@ import { Printer, Loader2, Users, AlertCircle, Download, LayoutTemplate, Trash2 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { BadgeRenderer } from "./BadgeTemplates";
 import { BADGE_TEMPLATES } from "./BadgeConstants";
+import { resolveUploadUrl } from "@/utils/url";
 
 type ClassRoom = {
   id: string;
@@ -141,10 +142,18 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
       // Code de carte de la fiche élève (lu par la borne et le scanner).
       const cards = await listStudentCards(selectedClassroom);
       const byStudent = new Map(cards.map((c) => [c.student_id, cardToBadge(c)]));
-      const studentsWithBadges = studentList.map((student) => ({
-        ...student,
-        badge: byStudent.get(student.id) ?? null,
-      }));
+      const cardById = new Map(cards.map((c) => [c.student_id, c]));
+      const studentsWithBadges = studentList.map((student) => {
+        const card = cardById.get(student.id);
+        return {
+          ...student,
+          // Photo et classe renvoyées par le serveur avec la carte (même établissement).
+          photo_url: student.photo_url || card?.photo_url || null,
+          classroomName: student.classroomName || card?.classroom_name || undefined,
+          levelName: student.levelName || card?.level_name || undefined,
+          badge: byStudent.get(student.id) ?? null,
+        };
+      });
 
       setStudents(studentsWithBadges);
     } else {
@@ -332,7 +341,7 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
                         <div className="flex items-center gap-3">
                           {student.photo_url ? (
                             <img
-                              src={student.photo_url}
+                              src={resolveUploadUrl(student.photo_url)}
                               alt={`${student.first_name} ${student.last_name}`}
                               className="w-8 h-8 rounded-full object-cover"
                             />

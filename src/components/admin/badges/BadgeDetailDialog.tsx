@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import { Download, Trash2, AlertTriangle } from "lucide-react";
+import { resolveUploadUrl } from "@/utils/url";
 
 interface StudentBadge {
     id: string;
@@ -20,6 +21,7 @@ interface StudentBadge {
         photo_url?: string | null;
     };
     classroomName?: string;
+    levelName?: string;
     academicYear?: string;
 }
 
@@ -55,6 +57,13 @@ export function BadgeDetailDialog({
                 </DialogHeader>
 
                 <div className="flex flex-col items-center space-y-6 pt-4">
+                    {badge.student?.photo_url && (
+                        <img
+                            src={resolveUploadUrl(badge.student.photo_url)}
+                            alt={`${badge.student.first_name} ${badge.student.last_name}`}
+                            className="w-24 h-24 rounded-full object-cover border"
+                        />
+                    )}
                     <div className="border p-2 rounded-lg bg-white">
                         <QRCodeSVG
                             id={`qr-${badge.id}`}
@@ -84,6 +93,7 @@ export function BadgeDetailDialog({
                             <div>
                                 <p className="text-muted-foreground">Classe</p>
                                 <p className="font-medium">{badge.classroomName || "Non assignée"}</p>
+                                {badge.levelName && <p className="text-xs text-muted-foreground">{badge.levelName}</p>}
                             </div>
                         </div>
 

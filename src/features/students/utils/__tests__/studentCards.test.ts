@@ -15,6 +15,15 @@ describe('cardToBadge', () => {
   it('le QR contient le code brut de la fiche élève (lu par la borne)', () => {
     expect(cardToBadge(card)).toMatchObject({ id: 's1', badge_code: 'SF-ABC', qr_code_data: 'SF-ABC', status: 'ACTIVE' });
   });
+  it('transmet la photo, la classe et le niveau renvoyés par le serveur', () => {
+    const b = cardToBadge({ ...card, photo_url: '/uploads/students/s1.jpg', classroom_name: '6e B', level_name: 'Sixième' });
+    expect(b).toMatchObject({ classroomName: '6e B', levelName: 'Sixième', student: { photo_url: '/uploads/students/s1.jpg' } });
+  });
+  it('sans inscription active : ni classe ni niveau (pas de valeur inventée)', () => {
+    const b = cardToBadge({ ...card, classroom_name: null, level_name: null });
+    expect(b?.classroomName).toBeUndefined();
+    expect(b?.levelName).toBeUndefined();
+  });
   it("pas de carte → rien à afficher (pas de badge inventé)", () => {
     expect(cardToBadge({ ...card, card_uid: null })).toBeNull();
   });
