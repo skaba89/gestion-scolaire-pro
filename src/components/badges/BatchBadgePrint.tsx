@@ -450,7 +450,7 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
                       student={{
                         first_name: student.first_name,
                         last_name: student.last_name,
-                        photo_url: student.photo_url,
+                        photo_url: student.photo_url ?? null,
                         registration_number: student.registration_number,
                         classroomName: student.classroomName,
                         levelName: student.levelName,

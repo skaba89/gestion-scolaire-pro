@@ -43,7 +43,7 @@ export const PointsManager = () => {
     queryKey: ["students-gamification", tenant?.id, searchQuery],
     queryFn: async () => {
       if (!tenant?.id) return [];
-      const params: Record<string, string> = {
+      const params: Record<string, string | boolean> = {
         tenant_id: tenant.id,
         is_archived: false,
         ordering: "last_name",

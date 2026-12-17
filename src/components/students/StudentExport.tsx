@@ -32,6 +32,10 @@ interface ExportColumn {
   selected: boolean;
 }
 
+interface ExportStudentRow {
+  [key: string]: unknown;
+}
+
 const DEFAULT_COLUMNS: ExportColumn[] = [
   { key: "registration_number", label: "studentsAdmin.col.registration_number", selected: true },
   { key: "last_name", label: "studentsAdmin.col.last_name", selected: true },
@@ -60,12 +64,12 @@ export const StudentExport = () => {
 
   const { data: students, isLoading, refetch } = useQuery({
     queryKey: ["students-export", tenant?.id, includeArchived, isOpen],
-    queryFn: async () => {
+    queryFn: async (): Promise<ExportStudentRow[]> => {
       if (!tenant?.id) return [];
       const params: Record<string, string> = { tenant_id: tenant.id };
       if (!includeArchived) params.is_archived = 'false';
-      const { data } = await apiClient.get('/students/', { params });
-      return data.data || data || [];
+      const { data } = await apiClient.get<{ data?: ExportStudentRow[] } | ExportStudentRow[]>('/students/', { params });
+      return (Array.isArray(data) ? data : data.data) || [];
     },
     enabled: !!tenant?.id && isOpen,
   });
@@ -121,7 +125,7 @@ export const StudentExport = () => {
     try {
       // Build CSV content
       const headers = selectedColumns.map(col => t(col.label)).join(";");
-      const rows = students.map(student =>
+      const rows = students.map((student: ExportStudentRow) =>
         selectedColumns
           .map(col => csvCell(formatValue(student[col.key as keyof typeof student], col.key)))
           .join(";")

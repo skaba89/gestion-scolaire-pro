@@ -317,7 +317,7 @@ const App = memo(() => (
       >
         <ThemeProvider defaultTheme="system">
           <TooltipProvider>
-            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <BrowserRouter>
               <AuthProvider>
                 <TenantProvider>
                   <SettingsProvider>

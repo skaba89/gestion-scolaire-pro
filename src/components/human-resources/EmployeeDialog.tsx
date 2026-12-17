@@ -58,7 +58,7 @@ export function EmployeeDialog({ open, onOpenChange, employee, onSubmit, isSubmi
             setForm(employee);
         } else {
             setForm({
-                employee_number: generateNextNumber(lastNumber),
+                employee_number: generateNextNumber(lastNumber ?? null),
                 first_name: "",
                 last_name: "",
                 email: "",
