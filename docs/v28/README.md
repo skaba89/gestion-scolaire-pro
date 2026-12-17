@@ -25,16 +25,18 @@ Rédigée le 2026-12-16 à partir du code de `main` et des résultats de la dém
 
 ## Constats principaux
 
-1. **La politique de confidentialité publiée est inexacte.** Elle annonce un chiffrement AES-256 des données de santé et des IBAN qui n'existe pas, et une catégorie « santé » absente du modèle de données. Il faut la corriger avant toute diffusion commerciale.
+1. **La politique de confidentialité publiée était inexacte.** Elle annonçait un chiffrement AES-256 des données de santé et des IBAN qui n'existe pas, et une catégorie « santé » absente du modèle de données. Corrigée en V28 (lot P403) : elle décrit désormais le chiffrement en transit, les sauvegardes chiffrées et le cloisonnement RLS ; un test vitest empêche le retour de ces mentions. Validation juridique à faire.
 2. **Il n'existe pas de page de mentions légales.** L'identité de l'éditeur est absente des CGU.
-3. **L'IA reste limitée aux données fictives** tant que la DPIA n'est pas validée. Le serveur l'impose.
-4. **Les paiements Mobile Money et les envois réels** (SMS, WhatsApp) ne sont pas qualifiés : aucun appel réel n'a été fait.
+3. **L'IA reste limitée aux données fictives** tant que la DPIA n'est pas validée. Le serveur l'impose en mode `dsig_only` ; en mode `external` (défaut du code), cette garde n'existe pas et la limitation dépend de la configuration de l'exploitant.
+4. **Les paiements Mobile Money et les envois réels** (SMS, WhatsApp) ne sont pas qualifiés : aucun appel réel n'a été fait. Mobile Money est présenté partout comme « non disponible ».
 5. **La documentation API publique** contient un ancien domaine de contact.
+6. **Capacité et appareils :** charge non qualifiée (dernières mesures de recette : p95 ≈ 1 s à 50 utilisateurs simultanés, dégradation à 100) ; appel hors ligne démontré seulement en navigateur émulé.
 
 ## Règles d'écriture suivies
 
 - Chaque fonction est présentée avec son état réel : démontrée en V27, code présent, partielle ou non disponible.
-- Aucun chiffre de charge, aucune certification, aucun engagement juridique n'a été inventé.
+- Aucun chiffre de charge, aucune certification, aucun engagement juridique, aucun client ni témoignage n'a été inventé.
+- Toute affirmation technique renvoie au code ou à une preuve ; sinon elle est marquée « prévu », « à valider » ou « non disponible » (relecture P403 du 2026-12-17).
 - Les guides renvoient aux procédures existantes, comme `deploy/vps/README.md`, au lieu de les recopier.
 
 ## Mises à jour à prévoir

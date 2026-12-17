@@ -8,7 +8,7 @@ Des données scolaires fiables et à jour, de l'établissement jusqu'au niveau n
 
 ## 2. Ce que fait la plateforme (5 min)
 
-- Gestion complète d'un établissement : scolarité, présences, notes, bulletins, finances, communication.
+- Gestion d'un établissement : scolarité, présences, notes, bulletins, finances (hors Mobile Money, non disponible), communication (sans envoi réel de SMS ou WhatsApp à ce jour).
 - Neuf profils, de la maternelle à l'université (LMD).
 - Des rôles institutionnels existent dans le code : ministère, inspection nationale, direction régionale, préfecture, commune. Ils servent à une lecture consolidée. *Non démontrés en V27.*
 - Écran « Rapports ministère » (`ministry-reporting`). *Non démontré en V27.*
@@ -21,12 +21,13 @@ Des données scolaires fiables et à jour, de l'établissement jusqu'au niveau n
 | Contrôle des accès | 16 rôles, permissions vérifiées par le serveur, double authentification | `security.py`, `PERMISSIONS_MATRIX.md` | — |
 | Traçabilité | Journal d'audit | Module `audit` | Couverture des lectures non vérifiée |
 | Continuité | Sauvegardes quotidiennes chiffrées hors site, exercice de restauration | `BACKUP_RESTORE_REPORT.md` (recette, 14-12) | Relecture humaine attendue ; un seul serveur |
-| Souveraineté et IA | Passerelle IA locale DSIG, sans fournisseur externe en mode `dsig_only` | `config.py` | Données fictives seulement jusqu'à la DPIA |
+| Confidentialité des échanges | HTTPS/TLS ; sauvegardes hors site chiffrées | `deploy/vps/README.md` | **Pas de chiffrement applicatif des données en base** |
+| Souveraineté et IA | Passerelle IA locale DSIG, sans fournisseur externe en mode `dsig_only` | `config.py` | Mode par défaut du code : `external` (à fixer explicitement) ; données fictives seulement jusqu'à la DPIA |
 | Réseau faible | Appel hors ligne, sans doublon | Scénario V27 n° 18 | Testé en navigateur émulé, pas sur des appareils réels |
 
 ## 4. Ce qui reste à faire avant un déploiement à grande échelle (4 min)
 
-- Capacité de charge à qualifier, avec un dimensionnement représentatif.
+- Capacité de charge à qualifier, avec un dimensionnement représentatif. Dernières mesures de recette (non qualifiées, hors production) : p95 d'environ 1 s à 50 utilisateurs simultanés, dégradation nette à 100. Aucune capacité n'est garantie.
 - Un seul serveur aujourd'hui : la haute disponibilité n'est pas en place.
 - Validations humaines : DPIA, cadre juridique guinéen, homologation éventuelle (voir [CONFORMITE_ET_APPROBATIONS.md](CONFORMITE_ET_APPROBATIONS.md)).
 - Pilote encadré : périmètre signé, revue sécurité distincte (voir `docs/readiness/2026-12-26/GO-NO-GO.md`).

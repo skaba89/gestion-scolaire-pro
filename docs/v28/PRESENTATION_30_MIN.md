@@ -12,7 +12,7 @@
 | 21–24 | **Parents et communication :** portail, annonce ciblée (sans envoi réel) | n° 13 et 14 | réussi |
 | 24–26 | **Pilotage :** tableaux de bord ; multi-établissements pour un groupe | n° 15 et 16 | réussi |
 | 26–27 | **IA (option) :** question d'un parent ; rappel « tout marche sans IA » | n° 17 | partiel, données fictives seulement |
-| 27–30 | Sécurité, sauvegardes, offre, questions | — | — |
+| 27–30 | Sécurité (HTTPS, RLS, rôles, double authentification ; pas de chiffrement en base), sauvegardes, offre, questions | — | — |
 
 **Préparation :**
 - Recharger la démo la veille.

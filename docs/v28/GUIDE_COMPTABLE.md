@@ -35,4 +35,4 @@
 
 ## 5. Mobile Money
 
-Les passerelles (CinetPay, PayTech, Wave, Orange Money) existent dans le code. Elles ne sont **pas** activées : contrats opérateurs et essais en bac à sable sont à faire. Le serveur seul crédite une facture, sur notification signée de l'opérateur, et refuse tout dépassement du reste dû.
+Les passerelles (CinetPay, PayTech, Wave, Orange Money) existent dans le code. Elles ne sont **pas** activées et n'ont **jamais** été essayées avec un opérateur réel : contrats opérateurs et essais en bac à sable sont à faire. Conception prévue dans le code, à valider en bac à sable : seul le serveur crédite une facture, sur notification de l'opérateur dont la signature est vérifiée, et il refuse tout dépassement du reste dû.

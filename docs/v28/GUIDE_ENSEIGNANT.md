@@ -20,6 +20,8 @@
 
 **Condition :** l'appareil doit avoir ouvert l'application au moins une fois avec le réseau, avec votre compte.
 
+*Limite connue :* ce parcours a été démontré dans un navigateur émulé. Le comportement sur chaque modèle de téléphone ou de tablette réel reste à valider.
+
 ## Saisir des notes ✔
 
 **Notes** (`grades`) :
