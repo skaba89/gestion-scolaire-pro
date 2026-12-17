@@ -6,13 +6,13 @@
 
 | Élément | Valeur |
 |---|---|
-| Commit candidat | `5d9b9798af0c6a82bf440f10f69172f883446882` (`main` après #815) |
-| Tag proposé | `rc-2026-12-26-1` → `5d9b9798`. **Non créé** : à poser au gel, sur accord. |
+| Commit candidat | `c80a546da3ba6f748a54254570b4a2cb355011e0` (`main` après #820, 2026-12-17). Remplace `5d9b9798` (RC du 16-12) : voir § 11 |
+| Tag proposé | `rc-2026-12-26-1` → `c80a546d`. **Non créé** : à poser au gel, sur accord. |
 | Production actuelle | `42cd75e9` |
 | Recette (REC) | `d9d24f96` ; migrations jusqu'à `20261214_0004` déjà appliquées |
 | Démonstration | `~/gsp-demo`, préservée et indépendante de la RC : API `cfe845fb`, interface `v15gate-dca9b5a5` |
-| Écart avec la production | 41 commits depuis `42cd75e9` (§ 7) |
-| CI sur le commit candidat | PR #815 : 6 contrôles sur 6 verts sur l'arbre fusionné ; CI de `main` en cours au moment de la rédaction |
+| Écart avec la production | 43 commits depuis `42cd75e9` (§ 7) |
+| CI sur le commit candidat | PR #820 : 13 contrôles sur 13 verts sur l'arbre fusionné ; CI de `main` sur `c80a546d` : voir § 6 |
 
 ## 2. Images Docker
 
@@ -43,13 +43,15 @@ Répétition : `docs/readiness/final99/MIGRATION_VALIDATION.md`. Aucune répéti
 | Composant | Version |
 |---|---|
 | Node (construction) | 22 (`.nvmrc`) |
-| React, Vite, TypeScript | ^18.3.1, ^7.3.7, ^5.8.3 (verrouillés par `package-lock.json`) |
+| React, Vite, TypeScript | ^18.3.1, ^7.3.8, ^5.8.3 (verrouillés par `package-lock.json`) ; copie de Vite de Vitest 8.3.8 (tests seulement) |
 | React Query, Dexie | ^5.83.0, ^4.3.0 |
 | Python | 3.11 |
 | FastAPI, SQLAlchemy, Alembic, Pydantic | `>=0.139,<0.140`, `>=2.0,<2.1`, `>=1.13,<1.14`, `>=2.5,<3` (plages) |
 | PostgreSQL, Redis | 16, 7 |
 
-Aucune dépendance ni aucun fichier Docker ou de CI n'a changé depuis la production : `git diff 42cd75e9` ne touche que `deploy/vps/README.md` et `sauvegarde-distante.sh` (archive quotidienne des fichiers déposés).
+Depuis la production, `git diff 42cd75e9` sur les dépendances, Docker, la CI et `deploy/` ne touche que :
+- `deploy/vps/README.md` et `sauvegarde-distante.sh` (archive quotidienne des fichiers déposés) ;
+- `package.json` et `package-lock.json` (#820) : Vite 7.3.7 → 7.3.8 et copie de Vite de Vitest 8.3.5 → 8.3.8, correctif de la faille critique GHSA-p4f5-76q4-ffq7, avec les mises à jour de correctifs qu'elle entraîne (rolldown 1.2.19, postcss 8.5.35). **Changement de dépendance : il impose la requalification de la RC (§ 11).**
 
 ## 5. Configuration
 
@@ -62,13 +64,13 @@ Aucune dépendance ni aucun fichier Docker ou de CI n'a changé depuis la produc
 
 | Preuve | Où | État |
 |---|---|---|
-| 6 contrôles CI obligatoires | GitHub Actions sur `5d9b9798` | PR #815 : 6 contrôles sur 6 verts sur l'arbre fusionné ; CI de `main` en cours au moment de la rédaction |
+| Contrôles CI obligatoires | GitHub Actions sur `c80a546d` | PR #820 : 13/13 verts sur l'arbre fusionné ; CI de `main` : voir l'état sur GitHub au moment du gel |
 | 18 scénarios de démonstration | V27 (`RAPPORT-V27.md`, hors dépôt) | 9 réussis, 5 réussis avec défaut, 2 partiels, 1 échec (corrigé par #811, fusionnée) |
 | Hors ligne | V27 n° 18 ; #809, #810, #814 | Démontré en navigateur émulé |
 | Charge HTTP en recette | #804 (V09) | p95 ≈ 1 s à 50 utilisateurs ; dégradé à 100 (jusqu'à 30 s) |
 | RLS et isolation | `WAVE-2026-12-14-RLS-EVIDENCE.md`, #790 | Fait ; relecture humaine attendue |
 | Sauvegarde et restauration | `BACKUP_RESTORE_REPORT.md` | Fait en recette ; relecture humaine attendue |
-| Qualification de la RC en recette | — | **À faire** : déployer `5d9b9798` en recette et rejouer les scénarios |
+| Qualification de la RC en recette | — | **À faire** : déployer `c80a546d` en recette et rejouer les scénarios (accord requis) |
 
 ## 7. Notes de version (depuis la production `42cd75e9`)
 
@@ -92,6 +94,8 @@ Aucune dépendance ni aucun fichier Docker ou de CI n'a changé depuis la produc
 - Journal d'audit (#765).
 - Relance d'une famille par parent (#766).
 - Année affichée à la création d'un établissement, et message des lignes de facture (#815).
+- Page Scan de l'administration : les cartes imprimées sont reconnues (#818).
+- Sécurité : Vite 7.3.8 (faille critique du serveur de développement, sans effet sur l'application construite servie en production) (#820).
 - « Chèque » accepté en base.
 - Montants exacts en `NUMERIC`.
 
@@ -130,6 +134,13 @@ Aucune dépendance ni aucun fichier Docker ou de CI n'a changé depuis la produc
 
 ## 10. Gel
 
-- Proposition de gel : `5d9b9798`. Seules des corrections bloquantes passent ensuite, chacune par une PR, avec CI complète et requalification adaptée.
+- Proposition de gel : `c80a546d`. Seules des corrections bloquantes passent ensuite, chacune par une PR, avec CI complète et requalification adaptée.
 - #816 (documentation V28) ne touche pas au code : sa fusion ne demande pas de requalification fonctionnelle, seulement la CI.
-- Non intégrées : #792 (revue demandée) et #799 (test à passer en xfail).
+- Non intégrées : #792 (dette TypeScript, en cours), #799 (RGPD, décisions attendues), #822 (badges : photo et classe, changement additif de l'API). Leur fusion avant le gel donnerait une nouvelle RC (`rc-2026-12-26-2`) à requalifier.
+
+## 11. Historique de la RC
+
+| Date | Commit | Motif |
+|---|---|---|
+| 2026-12-16 | `5d9b9798` | dossier initial (V29) |
+| 2026-12-17 | `c80a546d` | #818 (page Scan, interface seule) puis #820 (correctif de sécurité Vite, changement de dépendance). Conformément à la règle de gel, la RC est **à requalifier** : CI de `main`, déploiement en recette et rejeu des scénarios. |
