@@ -253,6 +253,9 @@ class TenantPublicCard(BaseModel):
     city: Optional[str] = None
     region: Optional[str] = None
     prefecture: Optional[str] = None
+    # Date d'inscription de l'établissement : tri « Plus récents » de
+    # l'annuaire public (PublicDirectory), sans effet jusqu'ici faute de champ.
+    created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 

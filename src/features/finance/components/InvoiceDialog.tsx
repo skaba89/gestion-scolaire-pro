@@ -24,7 +24,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { InvoiceItemsEditor } from "@/components/finances/InvoiceItemsEditor";
 import { Invoice, InvoiceItem } from "../types";
-import { invoiceSchema, InvoiceFormValues, InvoiceItemValues } from "@/lib/validations/financeSchemas";
+import { invoiceSchema, InvoiceFormValues } from "@/lib/validations/financeSchemas";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 
 interface InvoiceDialogProps {
@@ -200,7 +200,7 @@ export const InvoiceDialog = ({
                                     <FormLabel>Articles / Frais</FormLabel>
                                     <FormControl>
                                         <InvoiceItemsEditor
-                                            items={field.value as InvoiceItemValues[]}
+                                            items={field.value}
                                             fees={fees}
                                             onItemsChange={field.onChange}
                                         />
