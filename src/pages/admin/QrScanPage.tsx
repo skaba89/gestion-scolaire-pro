@@ -4,6 +4,7 @@ import { useTenant } from "@/contexts/TenantContext";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { apiClient } from "@/api/client";
 import QRScanner from "@/components/badges/QRScanner";
+import { resolveScannedCard } from "@/features/students/utils/studentCards";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,17 +37,22 @@ export default function QrScanPage() {
 
     const handleScan = useCallback(async (qrData: string) => {
         try {
-            // Simplified student identification: QRs in this system 
-            // usually contain the student ID or registration number.
-            // Let's assume registration number for better searchability.
-
-            const response = await apiClient.get<any>("/students/", {
-                params: { search: qrData }
-            });
-            const students = response.data?.results || response.data || [];
-            const student = students.find(
-                (s: any) => s.id === qrData || s.registration_number === qrData
-            ) || (students.length === 1 ? students[0] : null);
+            // Le QR d'une carte imprimée contient le code de carte (`card_uid`) :
+            // même résolution que le scanner enseignant et la borne. Repli sur la
+            // recherche (identifiant ou matricule) pour les autres QR existants.
+            let student: { id: string; first_name: string; last_name: string } | null = null;
+            const card = await resolveScannedCard(qrData);
+            if (card) {
+                student = { id: card.student_id, first_name: card.first_name, last_name: card.last_name };
+            } else {
+                const response = await apiClient.get<any>("/students/", {
+                    params: { search: qrData }
+                });
+                const students = response.data?.results || response.data || [];
+                student = students.find(
+                    (s: any) => s.id === qrData || s.registration_number === qrData
+                ) || (students.length === 1 ? students[0] : null);
+            }
 
             if (!student) {
                 const newLog: ScanLog = {
