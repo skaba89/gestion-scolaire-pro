@@ -6,13 +6,13 @@
 
 | Élément | Valeur |
 |---|---|
-| Commit candidat | `c80a546da3ba6f748a54254570b4a2cb355011e0` (`main` après #820, 2026-12-17). Remplace `5d9b9798` (RC du 16-12) : voir § 11 |
-| Tag proposé | `rc-2026-12-26-1` → `c80a546d`. **Non créé** : à poser au gel, sur accord. |
+| Commit candidat | `6c5c5386523da0a9f426ab52f6d3625a8349c3ab` (`main` après #799, 2026-12-17). RC2 : remplace `c80a546d` et `5d9b9798`, voir § 11 |
+| Tag proposé | `rc-2026-12-26-2` → `6c5c5386`. **Non créé** : à poser au gel, sur accord. |
 | Production actuelle | `42cd75e9` |
 | Recette (REC) | `d9d24f96` ; migrations jusqu'à `20261214_0004` déjà appliquées |
 | Démonstration | `~/gsp-demo`, préservée et indépendante de la RC : API `cfe845fb`, interface `v15gate-dca9b5a5` |
-| Écart avec la production | 43 commits depuis `42cd75e9` (§ 7) |
-| CI sur le commit candidat | PR #820 : 13 contrôles sur 13 verts sur l'arbre fusionné ; CI de `main` sur `c80a546d` : voir § 6 |
+| Écart avec la production | 47 commits depuis `42cd75e9` (§ 7) |
+| CI sur le commit candidat | #792, #816, #822, #799 : 6/6 verts chacune sur l'arbre fusionné ; CI de `main` sur `6c5c5386` : voir § 6 |
 
 ## 2. Images Docker
 
@@ -64,13 +64,13 @@ Depuis la production, `git diff 42cd75e9` sur les dépendances, Docker, la CI et
 
 | Preuve | Où | État |
 |---|---|---|
-| Contrôles CI obligatoires | GitHub Actions sur `c80a546d` | PR #820 : 13/13 verts sur l'arbre fusionné ; CI de `main` : voir l'état sur GitHub au moment du gel |
+| Contrôles CI obligatoires | GitHub Actions sur `6c5c5386` | dernière PR (#799) : 6/6 verts sur l'arbre fusionné ; CI de `main` : voir l'état sur GitHub au moment du gel |
 | 18 scénarios de démonstration | V27 (`RAPPORT-V27.md`, hors dépôt) | 9 réussis, 5 réussis avec défaut, 2 partiels, 1 échec (corrigé par #811, fusionnée) |
 | Hors ligne | V27 n° 18 ; #809, #810, #814 | Démontré en navigateur émulé |
 | Charge HTTP en recette | #804 (V09) | p95 ≈ 1 s à 50 utilisateurs ; dégradé à 100 (jusqu'à 30 s) |
 | RLS et isolation | `WAVE-2026-12-14-RLS-EVIDENCE.md`, #790 | Fait ; relecture humaine attendue |
 | Sauvegarde et restauration | `BACKUP_RESTORE_REPORT.md` | Fait en recette ; relecture humaine attendue |
-| Qualification de la RC en recette | — | **À faire** : déployer `c80a546d` en recette et rejouer les scénarios (accord requis) |
+| Qualification de la RC en recette | — | **À faire** : déployer `6c5c5386` en recette et rejouer les scénarios (accord requis) |
 
 ## 7. Notes de version (depuis la production `42cd75e9`)
 
@@ -96,6 +96,10 @@ Depuis la production, `git diff 42cd75e9` sur les dépendances, Docker, la CI et
 - Année affichée à la création d'un établissement, et message des lignes de facture (#815).
 - Page Scan de l'administration : les cartes imprimées sont reconnues (#818).
 - Sécurité : Vite 7.3.8 (faille critique du serveur de développement, sans effet sur l'application construite servie en production) (#820).
+- TypeScript : 0 erreur (119 auparavant) ; corrige deux défauts : lignes de facture sans identifiant modifiées ensemble, tri « Plus récents » de l'annuaire public (#792).
+- Page de confidentialité exacte (plus de chiffrement AES-256 annoncé) et documentation commerciale (#816).
+- Badges : photo et classe de l'élève ; l'API des cartes renvoie en plus `classroom_name` et `level_name` (#822).
+- Tests RGPD : lacune « élève sans compte » documentée en échec attendu (#799).
 - « Chèque » accepté en base.
 - Montants exacts en `NUMERIC`.
 
@@ -134,13 +138,14 @@ Depuis la production, `git diff 42cd75e9` sur les dépendances, Docker, la CI et
 
 ## 10. Gel
 
-- Proposition de gel : `c80a546d`. Seules des corrections bloquantes passent ensuite, chacune par une PR, avec CI complète et requalification adaptée.
+- Proposition de gel : `6c5c5386`. Seules des corrections bloquantes passent ensuite, chacune par une PR, avec CI complète et requalification adaptée.
 - #816 (documentation V28) ne touche pas au code : sa fusion ne demande pas de requalification fonctionnelle, seulement la CI.
-- Non intégrées : #792 (dette TypeScript, en cours), #799 (RGPD, décisions attendues), #822 (badges : photo et classe, changement additif de l'API). Leur fusion avant le gel donnerait une nouvelle RC (`rc-2026-12-26-2`) à requalifier.
+- Non intégrée : #823 (onglet WhatsApp, abonnements push du compte plateforme, libellé du tableau des badges ; interface seule). Sa fusion avant le gel donnerait une RC3 à requalifier.
 
 ## 11. Historique de la RC
 
 | Date | Commit | Motif |
 |---|---|---|
 | 2026-12-16 | `5d9b9798` | dossier initial (V29) |
-| 2026-12-17 | `c80a546d` | #818 (page Scan, interface seule) puis #820 (correctif de sécurité Vite, changement de dépendance). Conformément à la règle de gel, la RC est **à requalifier** : CI de `main`, déploiement en recette et rejeu des scénarios. |
+| 2026-12-17 (matin) | `c80a546d` | #818 (page Scan, interface seule) puis #820 (correctif de sécurité Vite, changement de dépendance). Conformément à la règle de gel, la RC est **à requalifier** : CI de `main`, déploiement en recette et rejeu des scénarios. |
+| 2026-12-17 (après-midi) | `6c5c5386` | #792 (dette TypeScript, avec 2 correctifs de comportement), #816 (page de confidentialité), #822 (badges : changement additif de l'API), #799 (tests). **RC2, à requalifier** : CI de `main`, recette, rejeu des scénarios. |
