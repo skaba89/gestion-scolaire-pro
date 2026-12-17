@@ -65,3 +65,7 @@ dix parcours finance anti-IDOR / RBAC / idempotence (factures, paiements, reçus
 - Décider de la fusion de #823 (puis RC3 et nouvelle qualification courte).
 - Test sur appareil Android réel.
 - Toute action en production : accord explicite séparé, fenêtre de maintenance, sauvegarde et images de retour arrière.
+
+## Addendum : RC3 `b4981d78` (15 h 11 – 15 h 45 UTC)
+
+Accord du propriétaire. Coupure 20,6 s, aucune migration, totaux identiques, RLS 138, contrôles métier 20/20, parcours 69/70 : le parcours des cycles échouait sur un niveau laissé par la série RC2 (base réutilisée) ; niveau libéré (données fictives), parcours rejoué PASS ; test corrigé par #824. 1er essai arrêté en préparation par la limite de 5 connexions/min (contrôles métier lancés juste avant). Preuves : `~/gsp-rec/evidence/maj-b4981d78-20261217T151106Z`, `e2e-rc3-b4981d78*`. Détail : 16.
