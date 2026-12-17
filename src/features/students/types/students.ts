@@ -28,7 +28,9 @@ export interface Student {
   photo_url?: string;
 }
 
-export interface StudentFormData {
+// Alias de type (et non interface) : assignable à Record<string, unknown>,
+// type du corps accepté par studentsService.createStudent.
+export type StudentFormData = {
   first_name: string;
   last_name: string;
   email?: string;
@@ -45,7 +47,7 @@ export interface StudentFormData {
   guardian_phone?: string;
   emergency_contact?: string;
   emergency_phone?: string;
-}
+};
 
 export interface StudentFilters {
   levelId?: string;

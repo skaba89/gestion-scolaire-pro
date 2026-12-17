@@ -346,8 +346,10 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "guides:read",
     "school_life:read",
   ],
-  // Rôles institutionnels : aucune permission d'interface (accès en lecture
-  // aux agrégats nationaux, contrôlé côté backend par ministry:read).
+  // Rôles institutionnels : aucune permission d'interface. Le backend
+  // (security.py) leur accorde uniquement ministry:read (agrégats), qui n'a
+  // pas d'équivalent ici ; une liste vide équivaut à l'absence de clé
+  // (tous les lecteurs font `ROLE_PERMISSIONS[role] || []`).
   MINISTRY_ADMIN: [],
   REGIONAL_DIRECTOR: [],
   NATIONAL_INSPECTOR: [],
@@ -385,7 +387,9 @@ export const hasAllPermissions = (roles: AppRole[], permissions: Permission[]): 
 
 // Get role label
 export const getRoleLabel = (role: AppRole, studentLabel?: string): string => {
-  const labels: Record<AppRole, string> = {
+  // Rôles institutionnels (MINISTRY_ADMIN, REGIONAL_DIRECTOR,
+  // NATIONAL_INSPECTOR) sans libellé : le code du rôle est affiché tel quel.
+  const labels: Partial<Record<AppRole, string>> = {
     SUPER_ADMIN: "Super Admin",
     TENANT_ADMIN: "Administrateur",
     DIRECTOR: "Directeur",
@@ -397,16 +401,13 @@ export const getRoleLabel = (role: AppRole, studentLabel?: string): string => {
     STAFF: "Secrétariat",
     SECRETARY: "Secrétaire",
     ALUMNI: "Ancien élève",
-    MINISTRY_ADMIN: "Administrateur ministère",
-    REGIONAL_DIRECTOR: "Directeur régional",
-    NATIONAL_INSPECTOR: "Inspecteur national",
   };
   return labels[role] || role;
 };
 
 // Get role description
 export const getRoleDescription = (role: AppRole, studentLabel: string = "élève", studentsLabel: string = "élèves"): string => {
-  const descriptions: Record<AppRole, string> = {
+  const descriptions: Partial<Record<AppRole, string>> = {
     SUPER_ADMIN: "Accès complet à tous les établissements et fonctionnalités",
     TENANT_ADMIN: "Gestion complète de l'établissement",
     DIRECTOR: "Direction pédagogique et administrative",
@@ -418,9 +419,6 @@ export const getRoleDescription = (role: AppRole, studentLabel: string = "élèv
     STAFF: `Secrétariat : inscriptions, documents administratifs, attestations, suivi des ${studentsLabel}`,
     SECRETARY: `Gestion des inscriptions, documents officiels, certificats, présences et suivi des ${studentsLabel}`,
     ALUMNI: "Accès en lecture aux données académiques",
-    MINISTRY_ADMIN: "Consultation des statistiques agrégées de tous les établissements",
-    REGIONAL_DIRECTOR: "Consultation des statistiques agrégées des établissements de sa région",
-    NATIONAL_INSPECTOR: "Consultation des statistiques agrégées au niveau national",
   };
   return descriptions[role] || "";
 };
