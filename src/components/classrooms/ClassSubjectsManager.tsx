@@ -15,7 +15,7 @@ interface ClassSubjectsManagerProps {
     levelId?: string;
 }
 
-export const ClassSubjectsManager = ({ classId, tenantId, academicYearId, levelId }: ClassSubjectsManagerProps) => {
+export const ClassSubjectsManager = ({ classId, tenantId, levelId }: ClassSubjectsManagerProps) => {
     const [searchTerm, setSearchTerm] = useState("");
     const { toast } = useToast(); // Needs import
     const { data: subjects = [], isLoading: subjectsLoading } = useSubjects(tenantId);
@@ -36,8 +36,6 @@ export const ClassSubjectsManager = ({ classId, tenantId, academicYearId, levelI
             classId,
             subjectId,
             assign: !currentAssigned,
-            tenantId,
-            academicYearId,
             isOptional: currentOptional,
             coefficient
         });
@@ -48,8 +46,6 @@ export const ClassSubjectsManager = ({ classId, tenantId, academicYearId, levelI
             classId,
             subjectId,
             assign: true,
-            tenantId,
-            academicYearId,
             isOptional: isOptional,
             coefficient
         });
@@ -60,8 +56,6 @@ export const ClassSubjectsManager = ({ classId, tenantId, academicYearId, levelI
             classId,
             subjectId,
             assign: true,
-            tenantId,
-            academicYearId,
             isOptional: isOptional,
             coefficient: coeff
         });
@@ -90,8 +84,6 @@ export const ClassSubjectsManager = ({ classId, tenantId, academicYearId, levelI
                     classId,
                     subjectId,
                     assign: true,
-                    tenantId,
-                    academicYearId
                 })
             ));
 

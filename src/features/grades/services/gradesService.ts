@@ -94,7 +94,9 @@ export const gradesService = {
     const response = await apiClient.get(`/grades/?student_id=${studentId}`);
     const listRes = response.data;
     const grades = (listRes?.items || listRes || []) as unknown as (Grade & { assessments: Assessment })[];
-    const validScores = grades.filter((g) => g.score !== undefined && g.score !== null).map((g) => g.score);
+    const validScores = grades
+      .filter((g): g is typeof g & { score: number } => g.score !== undefined && g.score !== null)
+      .map((g) => g.score);
     // Use the authoritative coefficient-weighted /20 average also used by
     // report cards and transcripts. Raw grade scores can use other maxima.
     const { data: averageData } = await apiClient.get<{ average: number; count: number }>(

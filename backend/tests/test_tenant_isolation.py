@@ -508,6 +508,18 @@ def test_list_public_tenants_page_size_lt_100_returns_plain_list():
     assert isinstance(resp.json(), list)
 
 
+def test_list_public_tenants_exposes_created_at_for_recent_sort():
+    """L'annuaire public trie « Plus récents » sur created_at : la carte
+    publique doit le porter (il manquait, le tri restait alphabétique)."""
+    name = f"Ecole Publique Recente {uuid.uuid4().hex[:8]}"
+    _make_tenant(name)
+    resp = client.get("/api/v1/tenants/public/", params={"q": name})
+    assert resp.status_code == 200, resp.text
+    cards = [c for c in resp.json() if c["name"] == name]
+    assert len(cards) == 1
+    assert cards[0]["created_at"]
+
+
 def test_list_public_tenants_exposes_x_total_count_in_both_cases():
     _make_tenant("Ecole Publique Liste C")
     resp_full = client.get("/api/v1/tenants/public/?page_size=100")

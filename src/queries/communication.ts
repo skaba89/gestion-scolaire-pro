@@ -79,11 +79,28 @@ export const useDeleteAnnouncement = () => {
         },
     });
 };
+export interface Conversation {
+    id: string;
+    title?: string | null;
+    sender_name?: string | null;
+    other_user_id?: string | null;
+    unread_count?: number;
+    unreadCount?: number;
+    last_message?: string | null;
+    last_message_at?: string | null;
+}
+
+export interface ConversationMessage {
+    id: string;
+    created_at: string;
+    [key: string]: unknown;
+}
+
 export const useConversations = () => {
     return useQuery({
         queryKey: ["conversations"],
         queryFn: async () => {
-            const response = await apiClient.get("/communication/conversations/");
+            const response = await apiClient.get<Conversation[]>("/communication/conversations/");
             return response.data;
         },
     });
@@ -92,9 +109,9 @@ export const useConversations = () => {
 export const useMessages = (conversationId: string | null) => {
     return useQuery({
         queryKey: ["messages", conversationId],
-        queryFn: async () => {
+        queryFn: async (): Promise<ConversationMessage[]> => {
             if (!conversationId) return [];
-            const response = await apiClient.get(`/communication/conversations/${conversationId}/messages/`);
+            const response = await apiClient.get<ConversationMessage[]>(`/communication/conversations/${conversationId}/messages/`);
             return response.data;
         },
         enabled: !!conversationId,

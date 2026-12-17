@@ -3,6 +3,7 @@ import { apiClient } from "@/api/client";
 import { toast } from "sonner";
 import { useAuditLog } from "@/hooks/useAuditLog";
 import { parseInvoicesResponse } from "../utils/financeReadContracts";
+import type { InvoiceItem } from "../types";
 
 export const useInvoices = (tenantId?: string, options?: { page?: number; pageSize?: number }) => {
     const queryClient = useQueryClient();
@@ -36,7 +37,9 @@ export const useInvoices = (tenantId?: string, options?: { page?: number; pageSi
                 has_payment_plan?: boolean;
                 installments_count?: number;
             };
-            items: Array<{ description: string; amount: number; quantity: number; total: number }>;
+            // Lignes telles qu'éditées par InvoiceItemsEditor (stockées en JSON
+            // par le backend, champ items: Any) ; seul total sert ici.
+            items: InvoiceItem[];
         }) => {
             const totalAmount = items.reduce((sum, item) => sum + item.total, 0);
             const body = {

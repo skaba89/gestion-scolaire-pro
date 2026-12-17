@@ -55,11 +55,11 @@ const StudentDashboard = () => {
     );
   }
 
-  const grades: HomeGrade[] = data.grades ?? [];
-  const homework: HomeHomework[] = data.homework ?? [];
-  const checkIns: HomeCheckIn[] = data.checkInHistory ?? [];
+  const grades = (data.grades ?? []) as unknown as HomeGrade[];
+  const homework = (data.homework ?? []) as unknown as HomeHomework[];
+  const checkIns = (data.checkInHistory ?? []) as unknown as HomeCheckIn[];
   const now = new Date();
-  const lessons = ((data.schedule ?? []) as HomeSlot[])
+  const lessons = ((data.schedule ?? []) as unknown as HomeSlot[])
     .filter((slot) => slot.day_of_week === now.getDay())
     .sort((a, b) => a.start_time.localeCompare(b.start_time));
 

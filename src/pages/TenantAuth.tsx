@@ -344,7 +344,7 @@ const TenantAuthPage = () => {
             {(stats?.student_count ?? 0) > 0 && (
               <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-3 py-2 rounded-lg">
                 <Users className="w-4 h-4" />
-                <span>{stats.student_count} étudiants</span>
+                <span>{stats?.student_count} étudiants</span>
               </div>
             )}
           </div>
