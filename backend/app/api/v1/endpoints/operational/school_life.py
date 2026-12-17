@@ -4096,7 +4096,37 @@ def _new_card_uid() -> str:
     return CARD_PREFIX + _secrets.token_hex(10).upper()   # 23 caractères, colonne String(64)
 
 
-def _card_row(s: StudentModel) -> dict:
+def _card_classes(db: Session, tenant_id: str, students) -> Dict[str, Tuple[Optional[str], Optional[str]]]:
+    """Classe et niveau imprimés sur la carte, pour toute une liste d'élèves en UNE requête.
+
+    Inscription ACTIVE la plus récente de chaque élève. Inscription, classe et niveau sont
+    tous filtrés sur l'établissement courant : une classe (ou un niveau) d'un autre
+    établissement n'est jamais renvoyée, même si une inscription y pointait.
+    """
+    from app.models.classroom import Classroom
+    from app.models.enrollment import Enrollment
+    from app.models.level import Level
+    ids = [s.id for s in students]
+    if not ids:
+        return {}
+    rows = (
+        db.query(Enrollment.student_id, Classroom.name, Level.name)
+        .join(Classroom, (Classroom.id == Enrollment.class_id) & (Classroom.tenant_id == tenant_id))
+        .outerjoin(Level, (Level.id == Classroom.level_id) & (Level.tenant_id == tenant_id))
+        .filter(Enrollment.tenant_id == tenant_id, Enrollment.status == "ACTIVE",
+                Enrollment.student_id.in_(ids))
+        .order_by(Enrollment.enrollment_date.desc().nullslast(), Enrollment.created_at.desc(),
+                  Enrollment.id.desc())
+        .all()
+    )
+    found: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+    for student_id, classroom_name, level_name in rows:
+        found.setdefault(str(student_id), (classroom_name, level_name))   # 1re ligne = la plus récente
+    return found
+
+
+def _card_row(s: StudentModel, klass: Optional[Tuple[Optional[str], Optional[str]]] = None) -> dict:
+    classroom_name, level_name = klass or (None, None)
     return {
         "student_id": str(s.id),
         "first_name": s.first_name,
@@ -4104,7 +4134,15 @@ def _card_row(s: StudentModel) -> dict:
         "registration_number": s.registration_number,
         "photo_url": getattr(s, "photo_url", None),
         "card_uid": s.card_uid,
+        "classroom_name": classroom_name,
+        "level_name": level_name,
     }
+
+
+def _card_rows(db: Session, tenant_id: str, students) -> List[dict]:
+    students = list(students)
+    classes = _card_classes(db, tenant_id, students)
+    return [_card_row(s, classes.get(str(s.id))) for s in students]
 
 
 @router.get("/student-cards/")
@@ -4128,7 +4166,7 @@ def list_student_cards(
     if classroom_id:
         q = q.join(Enrollment, Enrollment.student_id == StudentModel.id).filter(
             Enrollment.tenant_id == tenant_id, Enrollment.class_id == str(classroom_id), Enrollment.status == "ACTIVE")
-    return [_card_row(s) for s in q.order_by(StudentModel.last_name, StudentModel.first_name).limit(2000)]
+    return _card_rows(db, tenant_id, q.order_by(StudentModel.last_name, StudentModel.first_name).limit(2000))
 
 
 @router.post("/student-cards/issue/")
@@ -4171,7 +4209,7 @@ def issue_student_cards(
               resource_type="STUDENT", resource_id=None,
               details={"count": len(changed), "student_ids": changed})
     db.commit()
-    return {"changed": len(changed), "cards": [_card_row(s) for s in students]}
+    return {"changed": len(changed), "cards": _card_rows(db, tenant_id, students)}
 
 
 @router.delete("/student-cards/{student_id}/")
@@ -4192,4 +4230,4 @@ def revoke_student_card(
     log_audit(db, user_id=current_user.get("id"), tenant_id=tenant_id, action="STUDENT_CARD_REVOKED",
               resource_type="STUDENT", resource_id=str(student_id), details={"had_card": had_card})
     db.commit()
-    return _card_row(s)
+    return _card_rows(db, tenant_id, [s])[0]

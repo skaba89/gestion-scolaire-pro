@@ -171,10 +171,12 @@ const Classrooms = () => {
           departmentIds: deptIds,
         });
       } else {
+        // autoImport (case « Importer automatiquement les matières ») n'est
+        // pris en charge ni par useCreateClassroom ni par le backend
+        // (POST /infrastructure/classrooms/) : il n'était déjà pas transmis.
         await createMutation.mutateAsync({
           classroom: payload,
           departmentIds: deptIds,
-          autoImportSubjects: autoImport,
         });
       }
       setFormDialogOpen(false);

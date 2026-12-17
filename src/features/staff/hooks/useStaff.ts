@@ -95,6 +95,16 @@ export interface StudentToFollow {
     average: number | null;
 }
 
+export interface TeacherAssignmentClassroom { id: string; name: string; [key: string]: unknown }
+export interface TeacherAssignmentSubject { id: string; name: string; [key: string]: unknown }
+interface TeacherAssignmentRow {
+    class_id: string;
+    subject_id: string;
+    classrooms?: TeacherAssignmentClassroom;
+    subjects?: TeacherAssignmentSubject;
+    [key: string]: unknown;
+}
+
 export const useTeacherData = (teacherId?: string, { selfFallback = true }: { selfFallback?: boolean } = {}) => {
     const { user } = useAuth();
     const { currentTenant } = useTenant();
@@ -125,26 +135,27 @@ export const useTeacherData = (teacherId?: string, { selfFallback = true }: { se
         assessments: []
     };
 
-    const assignments = data.assignments || [];
+    const assignments: TeacherAssignmentRow[] = data.assignments || [];
 
-    const assignedClassrooms = assignments.reduce((acc: any[], curr: any) => {
-        if (curr.classrooms && !acc.find((c: any) => c.id === curr.class_id)) {
+    const assignedClassrooms = assignments.reduce((acc: TeacherAssignmentClassroom[], curr: TeacherAssignmentRow) => {
+        if (curr.classrooms && !acc.find((c) => c.id === curr.class_id)) {
             acc.push(curr.classrooms);
         }
         return acc;
-    }, []);
+    }, [] as TeacherAssignmentClassroom[]);
 
-    const assignedSubjects = assignments.reduce((acc: any[], curr: any) => {
-        if (curr.subjects && !acc.find((s: any) => s.id === curr.subject_id)) {
+    const assignedSubjects = assignments.reduce((acc: TeacherAssignmentSubject[], curr: TeacherAssignmentRow) => {
+        if (curr.subjects && !acc.find((s) => s.id === curr.subject_id)) {
             acc.push(curr.subjects);
         }
         return acc;
-    }, []);
+    }, [] as TeacherAssignmentSubject[]);
 
-    const getSubjectsForClassroom = (classroomId: string) => {
+    const getSubjectsForClassroom = (classroomId: string): TeacherAssignmentSubject[] => {
         return assignments
-            .filter((a: any) => a.class_id === classroomId)
-            .map((a: any) => a.subjects);
+            .filter((a: TeacherAssignmentRow) => a.class_id === classroomId)
+            .map((a: TeacherAssignmentRow) => a.subjects)
+            .filter((s): s is TeacherAssignmentSubject => !!s);
     };
 
     return {

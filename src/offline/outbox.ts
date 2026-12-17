@@ -156,10 +156,14 @@ export async function clearOfflineQueue(): Promise<void> {
   await offlineDb.offline_actions.clear();
 }
 
+// Seule option transmise au rejeu : l'en-tête d'idempotence. Un type
+// précis (et non unknown) permet d'y passer l'instance axios apiClient.
+export type HttpRequestConfig = { headers: Record<string, string> };
+
 export type HttpClient = {
-  post: (url: string, body?: unknown, config?: unknown) => Promise<unknown>;
-  patch: (url: string, body?: unknown, config?: unknown) => Promise<unknown>;
-  put: (url: string, body?: unknown, config?: unknown) => Promise<unknown>;
+  post: (url: string, body?: unknown, config?: HttpRequestConfig) => Promise<unknown>;
+  patch: (url: string, body?: unknown, config?: HttpRequestConfig) => Promise<unknown>;
+  put: (url: string, body?: unknown, config?: HttpRequestConfig) => Promise<unknown>;
 };
 
 /**
@@ -207,7 +211,7 @@ export async function flushOfflineQueue(
       lastAttemptAt: new Date().toISOString(),
     });
 
-    const config = { headers: { "X-Idempotency-Key": action.idempotencyKey } };
+    const config: HttpRequestConfig = { headers: { "X-Idempotency-Key": action.idempotencyKey } };
     try {
       let response: unknown;
       if (action.method === "POST") response = await client.post(action.url, action.body, config);

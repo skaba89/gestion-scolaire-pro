@@ -19,7 +19,7 @@ import HomeworkSubmissionDialog from "@/components/homework/HomeworkSubmissionDi
 import { studentQueries } from "@/queries/students";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 
-import { useStudentData } from "@/features/students/hooks/useStudentData";
+import { useStudentData, type StudentHomeworkItem, type StudentHomeworkSubmission } from "@/features/students/hooks/useStudentData";
 import { dateFnsLocale } from "@/lib/locale";
 
 const StudentHomework = () => {
@@ -38,10 +38,10 @@ const StudentHomework = () => {
   } = useStudentData();
 
   const getSubmission = (homeworkId: string) => {
-    return submissions?.find(s => s.homework_id === homeworkId);
+    return submissions?.find((s: StudentHomeworkSubmission) => s.homework_id === homeworkId);
   };
 
-  const getHomeworkStatus = (hw: any) => {
+  const getHomeworkStatus = (hw: StudentHomeworkItem) => {
     const submission = getSubmission(hw.id);
     const dueDate = new Date(hw.due_date);
     const daysUntil = differenceInDays(dueDate, new Date());
@@ -70,18 +70,18 @@ const StudentHomework = () => {
     return { label: t("homework.toDo2"), variant: "outline" as const, icon: BookOpen, color: "bg-muted text-muted-foreground" };
   };
 
-  const handleOpenSubmission = (hw: any) => {
+  const handleOpenSubmission = (hw: StudentHomeworkItem) => {
     setSelectedHomework(hw);
     setSubmissionDialogOpen(true);
   };
 
   // Separate upcoming and past homework
-  const upcomingHomework = homework?.filter(hw => {
+  const upcomingHomework = homework?.filter((hw: StudentHomeworkItem) => {
     const dueDate = new Date(hw.due_date);
     return !isPast(dueDate) || isToday(dueDate);
   }) || [];
 
-  const pastHomework = homework?.filter(hw => {
+  const pastHomework = homework?.filter((hw: StudentHomeworkItem) => {
     const dueDate = new Date(hw.due_date);
     return isPast(dueDate) && !isToday(dueDate);
   }) || [];

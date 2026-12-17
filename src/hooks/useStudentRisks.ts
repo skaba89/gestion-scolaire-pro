@@ -21,17 +21,31 @@ export interface StudentRiskScore {
     created_at: string;
 }
 
+interface RawStudentRisk {
+    student_id: string;
+    avg_grade: number;
+    risk_level?: string;
+    grade_count: number;
+    first_name: string;
+    last_name: string;
+}
+
+interface StudentsAtRiskResponse {
+    students?: RawStudentRisk[];
+    summary?: { total?: number; critical?: number };
+}
+
 export const useStudentRisks = (tenantId: string) => {
     const queryClient = useQueryClient();
 
     // Fetch risk scores — uses the sovereign analytics endpoint
     const { data: risks, isLoading } = useQuery({
         queryKey: ["student-risks", tenantId],
-        queryFn: async () => {
+        queryFn: async (): Promise<StudentRiskScore[]> => {
             if (!tenantId) return [];
-            const { data } = await apiClient.get("/analytics/students-at-risk/");
+            const { data } = await apiClient.get<StudentsAtRiskResponse>("/analytics/students-at-risk/");
             // Map to expected format
-            return (data?.students || []).map((s: any): StudentRiskScore => ({
+            return (data?.students || []).map((s: RawStudentRisk): StudentRiskScore => ({
                 id: s.student_id,
                 student_id: s.student_id,
                 risk_score: s.avg_grade,
@@ -49,7 +63,7 @@ export const useStudentRisks = (tenantId: string) => {
         mutationFn: async (termId: string) => {
             if (!termId) throw new Error("Term ID is required");
             // Refresh analytics (already computed from DB)
-            const { data } = await apiClient.get("/analytics/students-at-risk/");
+            const { data } = await apiClient.get<StudentsAtRiskResponse>("/analytics/students-at-risk/");
             return {
                 processed: data?.summary?.total || 0,
                 critical_alerts: data?.summary?.critical || 0,
