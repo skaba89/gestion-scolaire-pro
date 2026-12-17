@@ -84,7 +84,8 @@ export const usePushNotifications = () => {
 
   useEffect(() => {
     const checkSubscription = async () => {
-      if (!user?.id || !isSupported) return;
+      // Sans établissement actif (compte plateforme), la route répond 400 : rien à vérifier.
+      if (!user?.id || !isSupported || !tenant?.id) return;
 
       try {
         const response = await apiClient.get('/notifications/subscriptions/');
@@ -95,7 +96,7 @@ export const usePushNotifications = () => {
     };
 
     checkSubscription();
-  }, [user?.id, isSupported]);
+  }, [user?.id, isSupported, tenant?.id]);
 
   const requestPermission = useCallback(async () => {
     if (!isSupported) {

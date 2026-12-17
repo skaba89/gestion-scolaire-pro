@@ -6,9 +6,10 @@ import MessagesPage from "../Messages";
 
 const get = vi.fn();
 const granted = new Set<string>();
+let roles: string[] = [];
 vi.mock("@/api/client", () => ({ apiClient: { get: (...a: unknown[]) => get(...a) } }));
 vi.mock("@/contexts/TenantContext", () => ({ useTenant: () => ({ tenant: { id: "t1" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ can: (p: string) => granted.has(p) }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ can: (p: string) => granted.has(p), roles }) }));
 vi.mock("@/components/messages/MessengerInterface", () => ({ MessengerInterface: () => <div>messagerie</div> }));
 vi.mock("@/components/messages/WhatsAppThreadsPanel", () => ({ WhatsAppThreadsPanel: () => null }));
 vi.mock("@/components/messages/AdminMessageComposer", () => ({ AdminMessageComposer: () => null }));
@@ -22,6 +23,7 @@ beforeEach(() => {
   get.mockReset();
   get.mockResolvedValue({ data: [] });
   granted.clear();
+  roles = ["DIRECTOR"];
 });
 
 function renderPage() {
@@ -42,6 +44,18 @@ describe("Admin messages page", () => {
   it("hides the external e-mail tab without users:read (accountant)", () => {
     renderPage();
     expect(screen.getAllByRole("tab")).toHaveLength(3);
+  });
+
+  it("hides the WhatsApp tab for a role the server refuses (accountant, 403)", () => {
+    roles = ["ACCOUNTANT"];
+    renderPage();
+    expect(screen.queryByRole("tab", { name: /WhatsApp/ })).toBeNull();
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+  });
+
+  it("shows the WhatsApp tab for a role allowed by the server", () => {
+    renderPage();
+    expect(screen.getByRole("tab", { name: /WhatsApp/ })).toBeInTheDocument();
   });
 
   it("shows the external e-mail tab with users:read", () => {

@@ -384,6 +384,7 @@ export default function BadgesPage() {
                         onDelete={handleDeleteBadge}
                         statusLabels={STATUS_LABELS}
                         statusColors={STATUS_COLORS}
+                        studentLabel={StudentLabel}
                       />
                     </div>
                   ))}
