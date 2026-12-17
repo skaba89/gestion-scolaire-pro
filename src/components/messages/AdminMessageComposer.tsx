@@ -262,7 +262,7 @@ export const AdminMessageComposer = () => {
                         </p>
                       </div>
                       <div className="flex gap-1">
-                        {recipient.roles.slice(0, 2).map((role) => (
+                        {recipient.roles.slice(0, 2).map((role: AppRole) => (
                           <Badge key={role} variant="outline" className="text-xs">
                             {ROLE_LABELS[role]}
                           </Badge>

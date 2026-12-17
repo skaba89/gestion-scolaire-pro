@@ -32,10 +32,10 @@ interface PublicTenant {
   region?: string | null;
   prefecture?: string | null;
   country?: string;
-  description?: string;
-  logo_url?: string;
+  description?: string | null;
+  logo_url?: string | null;
   is_active?: boolean;
-  created_at?: string;
+  created_at?: string | null;
   landing?: {
     tagline?: string;
   };

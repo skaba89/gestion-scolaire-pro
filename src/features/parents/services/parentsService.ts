@@ -9,6 +9,8 @@ export interface ParentInvoice {
     paid_amount: number;
     status: string;
     due_date: string | null;
+    has_payment_plan?: boolean;
+    installments_count?: number;
     [key: string]: unknown;
 }
 

@@ -5,7 +5,9 @@ interface CreateNotificationParams {
   userId: string;
   title: string;
   message?: string;
-  type?: "info" | "grade" | "message" | "event" | "alert";
+  // "absence" : envoyé par useAbsenceNotifications, accepté par le backend
+  // (type libre) et reconnu par NotificationsWidget.
+  type?: "info" | "grade" | "message" | "event" | "alert" | "absence";
   link?: string;
 }
 

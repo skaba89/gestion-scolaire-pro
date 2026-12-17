@@ -166,7 +166,6 @@ export default function Bootstrap() {
                     placeholder="Collez votre BOOTSTRAP_SECRET ici"
                     value={bootstrapKey}
                     onChange={(e) => setBootstrapKey(e.target.value)}
-                    disabled={step === "loading"}
                     autoComplete="off"
                   />
                 </div>
@@ -182,7 +181,6 @@ export default function Bootstrap() {
                     placeholder="Min. 8 caractères, majuscule, minuscule, chiffre, spécial"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    disabled={step === "loading"}
                     autoComplete="new-password"
                   />
                   <p className="text-xs text-slate-400">
@@ -200,8 +198,7 @@ export default function Bootstrap() {
                       placeholder="Confirmez le mot de passe"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      disabled={step === "loading"}
-                      autoComplete="new-password"
+                        autoComplete="new-password"
                     />
                   </div>
                 )}
@@ -217,19 +214,10 @@ export default function Bootstrap() {
                   </ol>
                 </div>
 
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={step === "loading"}
-                >
-                  {step === "loading" ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Configuration en cours...
-                    </>
-                  ) : (
-                    "Configurer le compte admin"
-                  )}
+                {/* Pendant l'envoi (step "loading"), ce formulaire est remplacé
+                    par la carte de chargement ci-dessous : pas d'état désactivé ici. */}
+                <Button type="submit" className="w-full">
+                  Configurer le compte admin
                 </Button>
               </form>
             </CardContent>

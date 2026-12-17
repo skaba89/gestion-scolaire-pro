@@ -45,7 +45,9 @@ function isSafeRedirect(url: string): boolean {
 
 interface Reminder {
   id: string;
-  type: "homework" | "payment" | "event" | "exam";
+  // Types réellement produits (devoirs, factures, événements) : chaque
+  // switch ci-dessous les couvre tous, getTypeColor renvoie donc une string.
+  type: "homework" | "payment" | "event";
   title: string;
   description: string;
   dueDate: Date;

@@ -40,12 +40,28 @@ export interface WizardData {
     };
 }
 
+type WizardSection = keyof WizardData;
+
+interface SectionStepProps {
+    data: WizardData[WizardSection];
+    onUpdate: (data: WizardData[WizardSection]) => void;
+}
+
+// Étapes 1 à 4 : une section de WizardData chacune ; étape 5 : FinalStep,
+// qui lit l'ensemble des données.
+const SECTION_STEPS: ReadonlyArray<{ section: WizardSection; component: (props: SectionStepProps) => JSX.Element }> = [
+    { section: 'school', component: SchoolInfoStep },
+    { section: 'structure', component: StructureStep },
+    { section: 'year', component: YearStep },
+    { section: 'team', component: TeamStep },
+];
+
 const steps = [
-    { id: 1, title: 'Informations Générales', component: SchoolInfoStep },
-    { id: 2, title: 'Structure', component: StructureStep },
-    { id: 3, title: 'Année Scolaire', component: YearStep },
-    { id: 4, title: 'Équipe', component: TeamStep },
-    { id: 5, title: 'Finalisation', component: FinalStep }
+    { id: 1, title: 'Informations Générales' },
+    { id: 2, title: 'Structure' },
+    { id: 3, title: 'Année Scolaire' },
+    { id: 4, title: 'Équipe' },
+    { id: 5, title: 'Finalisation' }
 ];
 
 export const SchoolWizard = () => {
@@ -59,7 +75,7 @@ export const SchoolWizard = () => {
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const updateData = (section: keyof WizardData, newData: any) => {
+    const updateData = (section: WizardSection, newData: WizardData[WizardSection]) => {
         setData(prev => ({
             ...prev,
             [section]: { ...prev[section], ...newData }
@@ -90,8 +106,7 @@ export const SchoolWizard = () => {
         }
     };
 
-    const CurrentStepComponent = steps[currentStep - 1].component;
-    const sectionKey = ['school', 'structure', 'year', 'team', 'final'][currentStep - 1] as keyof WizardData;
+    const sectionStep = SECTION_STEPS[currentStep - 1];
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5 py-12">
@@ -146,13 +161,14 @@ export const SchoolWizard = () => {
                 {/* Current Step */}
                 <Card className="border-2 shadow-lg">
                     <CardContent className="p-8">
-                        <CurrentStepComponent
-                            data={sectionKey === 'final' ? data : data[sectionKey]}
-                            allData={data}
-                            onUpdate={(newData) => sectionKey !== 'final' && updateData(sectionKey, newData)}
-                            onNext={handleNext}
-                            onFinish={handleFinish}
-                        />
+                        {sectionStep ? (
+                            <sectionStep.component
+                                data={data[sectionStep.section]}
+                                onUpdate={(newData) => updateData(sectionStep.section, newData)}
+                            />
+                        ) : (
+                            <FinalStep allData={data} onFinish={handleFinish} />
+                        )}
                     </CardContent>
                 </Card>
 

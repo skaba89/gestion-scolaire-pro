@@ -24,6 +24,22 @@ import { toast } from "sonner";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { useTranslation } from "react-i18next";
 
+interface AcademicYear {
+    id: string;
+    name: string;
+    is_current?: boolean;
+}
+
+interface Level {
+    id: string;
+    name: string;
+}
+
+interface ClassroomOption {
+    id: string;
+    name: string;
+}
+
 interface QuickEnrollmentDialogProps {
     studentId: string;
     studentName: string;
@@ -50,11 +66,11 @@ export function QuickEnrollmentDialog({
     // Fetch academic years
     const { data: academicYears } = useQuery({
         queryKey: ["academic-years", tenantId],
-        queryFn: async () => {
-            const { data } = await apiClient.get('/academic-years/', {
+        queryFn: async (): Promise<AcademicYear[]> => {
+            const { data } = await apiClient.get<{ data?: AcademicYear[] } | AcademicYear[]>('/academic-years/', {
                 params: { tenant_id: tenantId },
             });
-            return data.data || data || [];
+            return (Array.isArray(data) ? data : data.data) || [];
         },
         enabled: !!tenantId && open,
     });
@@ -62,7 +78,7 @@ export function QuickEnrollmentDialog({
     // Set default academic year
     useState(() => {
         if (academicYears) {
-            const current = academicYears.find(y => y.is_current);
+            const current = academicYears.find((y: AcademicYear) => y.is_current);
             if (current) setAcademicYearId(current.id);
         }
     });
@@ -70,11 +86,11 @@ export function QuickEnrollmentDialog({
     // Fetch levels
     const { data: levels } = useQuery({
         queryKey: ["levels", tenantId],
-        queryFn: async () => {
-            const { data } = await apiClient.get('/levels/', {
+        queryFn: async (): Promise<Level[]> => {
+            const { data } = await apiClient.get<{ data?: Level[] } | Level[]>('/levels/', {
                 params: { tenant_id: tenantId },
             });
-            return data.data || data || [];
+            return (Array.isArray(data) ? data : data.data) || [];
         },
         enabled: !!tenantId && open,
     });
@@ -82,11 +98,11 @@ export function QuickEnrollmentDialog({
     // Fetch classrooms based on level
     const { data: classrooms } = useQuery({
         queryKey: ["classrooms", tenantId, levelId],
-        queryFn: async () => {
+        queryFn: async (): Promise<ClassroomOption[]> => {
             const params: Record<string, string> = { tenant_id: tenantId };
             if (levelId) params.level_id = levelId;
-            const { data } = await apiClient.get('/classrooms/', { params });
-            return data.data || data || [];
+            const { data } = await apiClient.get<{ data?: ClassroomOption[] } | ClassroomOption[]>('/classrooms/', { params });
+            return (Array.isArray(data) ? data : data.data) || [];
         },
         enabled: !!tenantId && open,
     });
@@ -153,7 +169,7 @@ export function QuickEnrollmentDialog({
                                 <SelectValue placeholder={t("studentsAdmin.selectionnerLAnnee")} />
                             </SelectTrigger>
                             <SelectContent>
-                                {academicYears?.map((year) => (
+                                {academicYears?.map((year: AcademicYear) => (
                                     <SelectItem key={year.id} value={year.id}>
                                         {year.name} {year.is_current ? "(Actuelle)" : ""}
                                     </SelectItem>
@@ -169,7 +185,7 @@ export function QuickEnrollmentDialog({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="none">{t("studentsAdmin.tousLesNiveaux")}</SelectItem>
-                                {levels?.map((level) => (
+                                {levels?.map((level: Level) => (
                                     <SelectItem key={level.id} value={level.id}>
                                         {level.name}
                                     </SelectItem>
@@ -184,7 +200,7 @@ export function QuickEnrollmentDialog({
                                 <SelectValue placeholder={t("studentsAdmin.selectionnerLaClasse")} />
                             </SelectTrigger>
                             <SelectContent>
-                                {classrooms?.map((room) => (
+                                {classrooms?.map((room: ClassroomOption) => (
                                     <SelectItem key={room.id} value={room.id}>
                                         {room.name}
                                     </SelectItem>

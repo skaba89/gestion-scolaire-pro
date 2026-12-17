@@ -65,7 +65,7 @@ export function SchoolExcellenceTemplate({ tenant, settings }: SiteTemplateRende
 
   const newsItems: NewsItem[] = (settings.announcements || []).map((a) => ({
     title: a.title,
-    date: a.date,
+    date: a.date ?? "",
     excerpt: a.body,
   }));
 

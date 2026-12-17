@@ -49,7 +49,14 @@ export interface Payment {
             first_name: string;
             last_name: string;
         };
-    };
+    } | null;
+    // GET /payments/payments/ renvoie l'élève au premier niveau (jointure
+    // students), null si l'élève est introuvable.
+    students?: {
+        first_name: string;
+        last_name: string;
+        registration_number?: string | null;
+    } | null;
 }
 
 

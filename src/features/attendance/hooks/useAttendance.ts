@@ -11,6 +11,26 @@ import type { AttendanceFormData, AttendanceFilters, AttendanceRecord } from "..
 import { toast } from "sonner";
 import { useAuditLog } from "@/hooks/useAuditLog";
 
+interface RawEnrollment {
+  student_id: string;
+  student?: {
+    id?: string;
+    first_name?: string;
+    last_name?: string;
+    registration_number?: string;
+  };
+}
+
+export interface AttendanceEnrollment {
+  student_id: string;
+  students: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    registration_number: string;
+  };
+}
+
 export const useAttendance = (filters?: AttendanceFilters & { classId?: string; date?: string; subjectId?: string }) => {
   const { currentTenant } = useTenant();
   const queryClient = useQueryClient();
@@ -52,12 +72,12 @@ export const useAttendance = (filters?: AttendanceFilters & { classId?: string; 
   // Fetch Students for a classroom (Teacher Attendance View)
   const studentsQuery = useQuery({
     queryKey: ["classroom-students-attendance", filters?.classId],
-    queryFn: async () => {
+    queryFn: async (): Promise<AttendanceEnrollment[]> => {
       if (!filters?.classId) return [];
-      const { data } = await apiClient.get('/infrastructure/enrollments/', {
+      const { data } = await apiClient.get<RawEnrollment[]>('/infrastructure/enrollments/', {
         params: { class_id: filters.classId, status: 'active' }
       });
-      return data.map((enrollment: any) => ({
+      return data.map((enrollment: RawEnrollment) => ({
         student_id: enrollment.student_id,
         students: {
           id: enrollment.student?.id || enrollment.student_id,
