@@ -84,10 +84,33 @@ test.describe('Cycles pédagogiques — établissement mixte et mobile', () => {
         cycles: initialCycleRules,
         levels: initialLevelRules,
       });
-      if (cycle?.is_active) {
-        await admin.patch(`/education/cycles/${cycle.id}/`, {
-          expected_revision: cycle.revision, is_active: false,
-        });
+      if (cycle) {
+        // Rendre le niveau emprunté : un cycle archivé conserve ses niveaux, et
+        // l'API refuse de les modifier tant qu'il est archivé. Sans cela, sur une
+        // base réutilisée (recette), le passage suivant trouve ce niveau « déjà
+        // pris par un autre cycle » et ne peut plus le cocher.
+        type CycleState = { id: string; revision: number; is_active: boolean; level_ids: string[] };
+        let current: CycleState | undefined = (await (await admin.get('/education/cycles/')).json())
+          .find((item: { id: string }) => item.id === cycle!.id);
+        if (current && current.level_ids.length > 0) {
+          if (!current.is_active) {
+            const reactivated = await admin.patch(`/education/cycles/${current.id}/`, {
+              expected_revision: current.revision, is_active: true,
+            });
+            expect(reactivated.status()).toBe(200);
+            current = await reactivated.json();
+          }
+          const released = await admin.put(`/education/cycles/${current!.id}/levels/`, {
+            expected_revision: current!.revision, level_ids: [],
+          });
+          expect(released.status()).toBe(200);
+          current = await released.json();
+        }
+        if (current?.is_active) {
+          await admin.patch(`/education/cycles/${current.id}/`, {
+            expected_revision: current.revision, is_active: false,
+          });
+        }
       }
     }
   });
