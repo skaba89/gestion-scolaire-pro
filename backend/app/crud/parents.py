@@ -1,12 +1,17 @@
 from typing import List, Optional
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from uuid import UUID
 
 from app.models import ParentStudent, Student, User, UserRole
 from app.schemas.parents import ParentStudentCreate
 
 def get_parent_children(db: Session, parent_id: UUID, tenant_id: UUID) -> List[ParentStudent]:
-    return db.query(ParentStudent).filter(
+    # La réponse sérialise ``student`` et ``parent`` (schéma ParentStudent) :
+    # chargement groupé (3 requêtes au total) au lieu d'une requête par enfant.
+    return db.query(ParentStudent).options(
+        selectinload(ParentStudent.student),
+        selectinload(ParentStudent.parent),
+    ).filter(
         ParentStudent.parent_id == parent_id,
         ParentStudent.tenant_id == tenant_id
     ).all()
