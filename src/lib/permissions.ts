@@ -346,6 +346,11 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "guides:read",
     "school_life:read",
   ],
+  // Rôles institutionnels : aucune permission d'interface (accès en lecture
+  // aux agrégats nationaux, contrôlé côté backend par ministry:read).
+  MINISTRY_ADMIN: [],
+  REGIONAL_DIRECTOR: [],
+  NATIONAL_INSPECTOR: [],
 };
 
 // Get all permissions for a set of roles
@@ -392,6 +397,9 @@ export const getRoleLabel = (role: AppRole, studentLabel?: string): string => {
     STAFF: "Secrétariat",
     SECRETARY: "Secrétaire",
     ALUMNI: "Ancien élève",
+    MINISTRY_ADMIN: "Administrateur ministère",
+    REGIONAL_DIRECTOR: "Directeur régional",
+    NATIONAL_INSPECTOR: "Inspecteur national",
   };
   return labels[role] || role;
 };
@@ -410,6 +418,9 @@ export const getRoleDescription = (role: AppRole, studentLabel: string = "élèv
     STAFF: `Secrétariat : inscriptions, documents administratifs, attestations, suivi des ${studentsLabel}`,
     SECRETARY: `Gestion des inscriptions, documents officiels, certificats, présences et suivi des ${studentsLabel}`,
     ALUMNI: "Accès en lecture aux données académiques",
+    MINISTRY_ADMIN: "Consultation des statistiques agrégées de tous les établissements",
+    REGIONAL_DIRECTOR: "Consultation des statistiques agrégées des établissements de sa région",
+    NATIONAL_INSPECTOR: "Consultation des statistiques agrégées au niveau national",
   };
   return descriptions[role] || "";
 };
