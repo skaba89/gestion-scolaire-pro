@@ -11,7 +11,7 @@ import {
 import {
     TrendingUp, AlertTriangle, CheckCircle2,
     Target, BrainCircuit, Wallet, Users, LayoutDashboard,
-    ArrowUpRight, ArrowDownRight, CircleDollarSign, HandCoins, FileClock, GraduationCap
+    ArrowUpRight, ArrowDownRight, CircleDollarSign, HandCoins, FileClock
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -287,18 +287,14 @@ export default function DecisionDashboard() {
                 </TabsContent>
 
                 <TabsContent value="financial" className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {/* Uniquement des montants calculés par l'API : aucune tendance ni
+                        bourse affichée tant qu'aucune donnée réelle ne les alimente. */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <Card className="relative overflow-hidden border-l-4 border-l-green-500 shadow-md">
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium text-muted-foreground uppercase">{t('financial.revenue', 'Revenu Total')}</CardTitle>
                                 <div className="text-2xl font-bold">{formatCurrency(financialData?.totalRevenue || 0)}</div>
                             </CardHeader>
-                            <CardContent>
-                                <div className="flex items-center text-xs text-green-600 font-medium">
-                                    <ArrowUpRight className="h-4 w-4" />
-                                    <span>{t('decision.vsLastYear', '+12.5% vs an dernier')}</span>
-                                </div>
-                            </CardContent>
                         </Card>
                         <Card className="relative overflow-hidden border-l-4 border-l-blue-500 shadow-md">
                             <CardHeader className="pb-2">
@@ -324,18 +320,6 @@ export default function DecisionDashboard() {
                                 </div>
                             </CardContent>
                         </Card>
-                        <Card className="relative overflow-hidden border-l-4 border-l-indigo-500 shadow-md">
-                            <CardHeader className="pb-2">
-                                <CardTitle className="text-sm font-medium text-muted-foreground uppercase">{t('financial.activeScholarships', 'Bourses & Réductions')}</CardTitle>
-                                <div className="text-2xl font-bold">14.2k €</div>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="flex items-center text-xs text-indigo-600 font-medium">
-                                    <GraduationCap className="h-4 w-4" />
-                                    <span>{t('decision.activeBeneficiaries', '12 bénéficiaires actifs')}</span>
-                                </div>
-                            </CardContent>
-                        </Card>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -355,7 +339,7 @@ export default function DecisionDashboard() {
                                         </defs>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="oklch(var(--b3))" />
                                         <XAxis dataKey="period" stroke="oklch(var(--bc))" fontSize={12} tickLine={false} axisLine={false} />
-                                        <YAxis stroke="oklch(var(--bc))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}€`} />
+                                        <YAxis stroke="oklch(var(--bc))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value: number) => formatCurrencyCompact(value)} />
                                         <Tooltip 
                                             contentStyle={{ 
                                                 backgroundColor: 'oklch(var(--b2))', 
