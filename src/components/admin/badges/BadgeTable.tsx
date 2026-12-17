@@ -29,6 +29,8 @@ interface BadgeTableProps {
     onDelete: (id: string) => void;
     statusLabels: Record<string, string>;
     statusColors: Record<string, string>;
+    /** Libellé de l'établissement : « Élève » (école) ou « Étudiant » (université). */
+    studentLabel?: string;
 }
 
 export function BadgeTable({
@@ -38,15 +40,16 @@ export function BadgeTable({
     onDelete: _onDelete,
     statusLabels,
     statusColors,
+    studentLabel = "Élève",
 }: BadgeTableProps) {
     const { t } = useTranslation();
     return (
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>Étudiant</TableHead>
+                    <TableHead>{studentLabel}</TableHead>
                     <TableHead>Classe</TableHead>
-                    <TableHead>N° Étudiant</TableHead>
+                    <TableHead>Matricule</TableHead>
                     <TableHead>Code Badge</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead>Actions</TableHead>

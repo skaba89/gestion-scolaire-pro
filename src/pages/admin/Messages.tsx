@@ -12,13 +12,20 @@ import { WhatsAppThreadsPanel } from "@/components/messages/WhatsAppThreadsPanel
 import { useTranslation } from "react-i18next";
 import { usePermissions } from "@/hooks/usePermissions";
 
+// Mêmes rôles que _WHATSAPP_REPLY_ROLES (backend, communication.py) : les autres
+// reçoivent un 403 de /communication/whatsapp-threads/, l'onglet leur est donc masqué.
+const WHATSAPP_ROLES = new Set(["SUPER_ADMIN", "TENANT_ADMIN", "DIRECTOR", "DEPARTMENT_HEAD", "TEACHER", "SECRETARY"]);
+const GRID_COLS: Record<number, string> = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
+
 const MessagesPage = () => {
   const { t } = useTranslation();
   const { tenant } = useTenant();
-  const { can } = usePermissions();
+  const { can, roles } = usePermissions();
   // L'e-mail externe utilise les adresses des comptes : réservé à users:read
   // (2026-11-12 — le comptable n'y avait que des destinataires sans e-mail).
   const canEmail = can("users:read");
+  const canWhatsApp = roles.some((r) => WHATSAPP_ROLES.has(r));
+  const tabCount = 2 + Number(canWhatsApp) + Number(canEmail);
 
   // Fetch all users for recipient selection
   const { data: allUsers } = useQuery({
@@ -39,15 +46,17 @@ const MessagesPage = () => {
       </div>
 
       <Tabs defaultValue="inbox" className="w-full">
-        <TabsList className={`grid w-full ${canEmail ? "grid-cols-4" : "grid-cols-3"} max-w-2xl`}>
+        <TabsList className={`grid w-full ${GRID_COLS[tabCount]} max-w-2xl`}>
           <TabsTrigger value="inbox" className="gap-2">
             <Inbox className="w-4 h-4" />
             {t("adminMessages.tabMessages")}
           </TabsTrigger>
-          <TabsTrigger value="whatsapp" className="gap-2">
-            <MessageCircle className="w-4 h-4" />
-            WhatsApp
-          </TabsTrigger>
+          {canWhatsApp && (
+            <TabsTrigger value="whatsapp" className="gap-2">
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp
+            </TabsTrigger>
+          )}
           <TabsTrigger value="broadcast" className="gap-2">
             <MessageSquare className="w-4 h-4" />
             {t("adminMessages.tabBroadcast")}
@@ -69,9 +78,11 @@ const MessagesPage = () => {
           />
         </TabsContent>
 
-        <TabsContent value="whatsapp" className="mt-6">
-          <WhatsAppThreadsPanel />
-        </TabsContent>
+        {canWhatsApp && (
+          <TabsContent value="whatsapp" className="mt-6">
+            <WhatsAppThreadsPanel />
+          </TabsContent>
+        )}
 
         <TabsContent value="broadcast" className="mt-6">
           <div className="grid gap-6 md:grid-cols-2">
