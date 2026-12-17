@@ -31,6 +31,19 @@ import { BadgeDetailDialog } from "@/components/admin/badges/BadgeDetailDialog";
 import QRScanner from "@/components/badges/QRScanner";
 import CheckInHistory from "@/components/badges/CheckInHistory";
 import { BadgeRenderer } from "@/components/badges/BadgeTemplates";
+import { resolveUploadUrl } from "@/utils/url";
+
+/** Photo d'élève utilisable dans un canvas exportable ; null si absente ou refusée (CORS). */
+function loadBadgePhoto(url?: string | null): Promise<HTMLImageElement | null> {
+  if (!url) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = resolveUploadUrl(url);
+  });
+}
 
 const STATUS_COLORS: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-800",
@@ -200,17 +213,30 @@ export default function BadgesPage() {
     ctx.fillText(tenant?.name || "École", 200, 40);
 
     const photoY = 55;
-    // Draw initials (fallback for simplicity in canvas generation)
-    ctx.fillStyle = "#e0e7ff";
-    ctx.beginPath();
-    ctx.arc(200, photoY + 40, 40, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#3b82f6";
-    ctx.font = "bold 28px Arial";
-    ctx.fillText(
-      `${badge.student?.first_name?.[0] || ""}${badge.student?.last_name?.[0] || ""}`,
-      200, photoY + 50
-    );
+    // Photo de l'élève si elle se charge (même origine ou CORS autorisé), sinon ses initiales.
+    const photo = await loadBadgePhoto(badge.student?.photo_url);
+    if (photo) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(200, photoY + 40, 40, 0, Math.PI * 2);
+      ctx.clip();
+      const side = Math.min(photo.naturalWidth || photo.width, photo.naturalHeight || photo.height) || 1;
+      const sx = ((photo.naturalWidth || photo.width) - side) / 2;
+      const sy = ((photo.naturalHeight || photo.height) - side) / 2;
+      ctx.drawImage(photo, sx, sy, side, side, 160, photoY, 80, 80);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "#e0e7ff";
+      ctx.beginPath();
+      ctx.arc(200, photoY + 40, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#3b82f6";
+      ctx.font = "bold 28px Arial";
+      ctx.fillText(
+        `${badge.student?.first_name?.[0] || ""}${badge.student?.last_name?.[0] || ""}`,
+        200, photoY + 50
+      );
+    }
 
     // Draw QR code
     const qrImg = new Image();
@@ -237,7 +263,7 @@ export default function BadgesPage() {
     if (badge.classroomName) {
       ctx.font = "bold 16px Arial";
       ctx.fillStyle = "#3b82f6";
-      ctx.fillText(badge.classroomName, 200, 480);
+      ctx.fillText(badge.levelName ? `${badge.classroomName} • ${badge.levelName}` : badge.classroomName, 200, 480);
     }
 
     if (badge.academicYear) {
