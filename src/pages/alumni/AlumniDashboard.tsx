@@ -176,7 +176,7 @@ export default function AlumniDashboard() {
             ) : (
               <div className="space-y-3">
                 {recentRequests?.map((request) => {
-                  const statusInfo = getStatusInfo(request.status);
+                  const statusInfo = getStatusInfo(request.status ?? "pending");
                   return (
                     <div
                       key={request.id}
@@ -186,7 +186,7 @@ export default function AlumniDashboard() {
                         <FileText className="h-5 w-5 text-muted-foreground" />
                         <div>
                           <p className="font-medium text-sm">
-                            {documentTypeLabels[request.document_type] || request.document_type}
+                            {(request.document_type && documentTypeLabels[request.document_type]) || request.document_type}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {formatDate(request.created_at)}

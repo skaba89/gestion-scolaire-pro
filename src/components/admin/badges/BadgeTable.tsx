@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QrCode } from "lucide-react";
+import { resolveUploadUrl } from "@/utils/url";
 
 interface StudentBadge {
     id: string;
@@ -15,8 +16,10 @@ interface StudentBadge {
         first_name: string;
         last_name: string;
         registration_number?: string | null;
+        photo_url?: string | null;
     };
     classroomName?: string;
+    levelName?: string;
 }
 
 interface BadgeTableProps {
@@ -42,6 +45,7 @@ export function BadgeTable({
             <TableHeader>
                 <TableRow>
                     <TableHead>Étudiant</TableHead>
+                    <TableHead>Classe</TableHead>
                     <TableHead>N° Étudiant</TableHead>
                     <TableHead>Code Badge</TableHead>
                     <TableHead>Statut</TableHead>
@@ -52,7 +56,24 @@ export function BadgeTable({
                 {badges.map((badge) => (
                     <TableRow key={badge.id}>
                         <TableCell className="font-medium">
-                            {badge.student?.first_name} {badge.student?.last_name}
+                            <div className="flex items-center gap-3">
+                                {badge.student?.photo_url ? (
+                                    <img
+                                        src={resolveUploadUrl(badge.student.photo_url)}
+                                        alt={`${badge.student.first_name} ${badge.student.last_name}`}
+                                        className="w-8 h-8 rounded-full object-cover"
+                                    />
+                                ) : (
+                                    <div aria-hidden="true" className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-medium">
+                                        {badge.student?.first_name?.[0]}{badge.student?.last_name?.[0]}
+                                    </div>
+                                )}
+                                <span>{badge.student?.first_name} {badge.student?.last_name}</span>
+                            </div>
+                        </TableCell>
+                        <TableCell>
+                            {badge.classroomName || "-"}
+                            {badge.levelName && <span className="block text-xs text-muted-foreground">{badge.levelName}</span>}
                         </TableCell>
                         <TableCell>{badge.student?.registration_number || "-"}</TableCell>
                         <TableCell>

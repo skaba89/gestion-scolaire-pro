@@ -130,9 +130,10 @@ const AdmissionForm = () => {
 
   const uploadMutation = useMutation({
     mutationFn: async ({ file, documentType }: { file: File; documentType: string }) => {
-      if (!tenant?.id) throw new Error(t("publicJourney.form.notLoaded"));
+      const tenantId = tenant?.id;
+      if (!tenantId) throw new Error(t("publicJourney.form.notLoaded"));
       const form = new FormData();
-      form.append("tenant_id", tenant.id);
+      form.append("tenant_id", tenantId);
       form.append("document_type", documentType);
       form.append("file", file);
       const { data } = await apiClient.post<UploadedDocument>(

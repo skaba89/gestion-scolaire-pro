@@ -41,7 +41,7 @@ export function HomeworkCard({
             <CardTitle className="line-clamp-2">{homework.title}</CardTitle>
             <CardDescription>{homework.description}</CardDescription>
           </div>
-          <Badge className={statusColors[homework.status]}>
+          <Badge className={statusColors[homework.status ?? "DRAFT"]}>
             {homework.status}
           </Badge>
         </div>

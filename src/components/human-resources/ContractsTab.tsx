@@ -82,11 +82,12 @@ export function ContractsTab() {
 
             // Générer le PDF selon le type de contrat
             let doc;
+            const contractData = { ...contract, weekly_hours: contract.weekly_hours ?? 35 };
             if (contract.contract_type === "CDD") {
-                doc = generateCDDContract(contract, tenantData);
+                doc = generateCDDContract(contractData, tenantData);
             } else {
                 // CDI par défaut
-                doc = generateCDIContract(contract, tenantData);
+                doc = generateCDIContract(contractData, tenantData);
             }
 
             // Télécharger le PDF

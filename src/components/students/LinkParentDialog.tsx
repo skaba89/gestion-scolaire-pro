@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
+
+interface ParentProfile {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email?: string | null;
+}
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,18 +76,19 @@ export function LinkParentDialog({ studentId, tenantId, onSuccess }: LinkParentD
   // Fetch available USER parents (users with PARENT role)
   const { data: availableParents } = useQuery({
     queryKey: ["available-parents", tenantId],
-    queryFn: async () => {
+    queryFn: async (): Promise<ParentProfile[]> => {
       if (!tenantId) return [];
-      const { data: rolesData } = await apiClient.get('/users/roles/', {
+      const { data: rolesData } = await apiClient.get<{ data?: { user_id: string }[] } | { user_id: string }[]>('/users/roles/', {
         params: { tenant_id: tenantId, role: 'PARENT' },
       });
-      const parentUserIds = (rolesData.data || rolesData || []).map((r: any) => r.user_id);
+      const roles = Array.isArray(rolesData) ? rolesData : (rolesData.data ?? []);
+      const parentUserIds = roles.map((r: { user_id: string }) => r.user_id);
 
-      const { data } = await apiClient.get('/users/profiles/', {
+      const { data } = await apiClient.get<{ data?: ParentProfile[] } | ParentProfile[]>('/users/profiles/', {
         params: { tenant_id: tenantId, ids: parentUserIds.join(',') },
       });
 
-      return data.data || data || [];
+      return (Array.isArray(data) ? data : data.data) || [];
     },
     enabled: !!tenantId && open,
   });
