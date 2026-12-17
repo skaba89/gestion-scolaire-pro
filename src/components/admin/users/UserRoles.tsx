@@ -11,6 +11,7 @@ import {
     Users as UsersIcon,
     Wallet,
     Briefcase,
+    type LucideIcon,
 } from "lucide-react";
 import {
     getRoleLabel as getRoleLabelBase,
@@ -20,7 +21,9 @@ import {
 } from "@/lib/permissions";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 
-const ROLE_COLORS: Record<AppRole, string> = {
+// Rôles présentés dans la matrice (les rôles institutionnels et SECRETARY /
+// ALUMNI n'y figurent pas) : le type est dérivé de cette liste.
+const ROLE_COLORS = {
     SUPER_ADMIN: "bg-red-500",
     TENANT_ADMIN: "bg-purple-500",
     DIRECTOR: "bg-blue-500",
@@ -30,9 +33,11 @@ const ROLE_COLORS: Record<AppRole, string> = {
     PARENT: "bg-orange-500",
     ACCOUNTANT: "bg-cyan-500",
     STAFF: "bg-gray-500",
-};
+} satisfies Partial<Record<AppRole, string>>;
 
-const ROLE_ICONS: Record<AppRole, any> = {
+type DisplayedRole = keyof typeof ROLE_COLORS;
+
+const ROLE_ICONS: Record<DisplayedRole, LucideIcon> = {
     SUPER_ADMIN: Shield,
     TENANT_ADMIN: Settings2,
     DIRECTOR: GraduationCap,
@@ -54,7 +59,7 @@ export const UserRoles = () => {
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(Object.keys(ROLE_COLORS) as AppRole[]).map((role) => (
+            {(Object.keys(ROLE_COLORS) as DisplayedRole[]).map((role) => (
                 <Card key={role} className="border-none shadow-md hover:shadow-lg transition-all duration-300">
                     <CardHeader className={`${ROLE_COLORS[role]} text-white rounded-t-xl`}>
                         <div className="flex justify-between items-center">
@@ -79,7 +84,7 @@ export const UserRoles = () => {
                                 <ScrollArea className="h-[200px] pr-4">
                                     <div className="space-y-4">
                                         {permissionCategories.map((category) => {
-                                            const rolePerms = (ROLE_PERMISSIONS as any)[role] || [];
+                                            const rolePerms = ROLE_PERMISSIONS[role] || [];
                                             const categoryPerms = category.permissions.filter((p) =>
                                                 rolePerms.includes(p.key)
                                             );

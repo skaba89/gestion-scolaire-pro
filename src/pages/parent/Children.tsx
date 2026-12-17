@@ -57,7 +57,7 @@ const Children = () => {
       ) : (
         <StaggerContainer delayChildren={0.1}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {children.map((child: any, index) => (
+            {children.map((child: any, index: number) => (
               <StaggerItem key={child.student_id} index={index}>
                 <ParentChildInfoCard
                   student={{ ...child, id: child.student_id }}

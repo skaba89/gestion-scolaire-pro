@@ -65,6 +65,8 @@ export interface TenantPublicCard {
   city?: string | null;
   region?: string | null;
   prefecture?: string | null;
+  /** Date d'inscription (ISO) : tri « Plus récents » de l'annuaire. */
+  created_at?: string | null;
 }
 
 /** Annuaires : offre publique d'un établissement (GET /tenants/public/{slug}/). */

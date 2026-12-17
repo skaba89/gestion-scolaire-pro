@@ -43,8 +43,9 @@ const Programs = () => {
   const subjects: any[] = [];
   const fees: any[] = [];
 
-  const settings = tenant?.settings as Record<string, any> | undefined;
-  const currencyCode = settings?.currency || "GNF";
+  // La réponse publique (TenantPublicResponse) n'expose jamais settings ;
+  // la devise y est un champ facultatif de premier niveau (GNF à défaut).
+  const currencyCode = tenant?.currency || "GNF";
   const currencyConfig = CURRENCIES[currencyCode] || CURRENCIES.GNF;
 
   const formatAmount = (value: number): string => {

@@ -136,7 +136,7 @@ export const PaymentHistory = ({ payments, isLoading }: PaymentHistoryProps) => 
                                                 </Button>
                                             )}
                                             {payment.status === 'REVERSED' && (
-                                                <AlertTriangle className="w-4 h-4 text-muted-foreground ml-auto" title="Action annulée" />
+                                                <AlertTriangle className="w-4 h-4 text-muted-foreground ml-auto" aria-label="Action annulée" />
                                             )}
                                         </TableCell>
                                     </TableRow>

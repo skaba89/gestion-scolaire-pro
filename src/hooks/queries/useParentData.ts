@@ -21,6 +21,14 @@ export interface ParentChild {
     relationship: string;
 }
 
+export interface ParentInvoice {
+    id: string;
+    student_id?: string;
+    total_amount: number;
+    paid_amount?: number;
+    status?: string;
+}
+
 export const useParentData = () => {
     const { user } = useAuth();
     const { tenant } = useTenant();
@@ -39,19 +47,19 @@ export const useParentData = () => {
     // 2. Fetch Unpaid Invoices (Dependant on children)
     const { data: unpaidInvoices, isLoading: invoicesLoading } = useQuery({
         queryKey: ["parent-unpaid-invoices", user?.id],
-        queryFn: async () => {
+        queryFn: async (): Promise<ParentInvoice[]> => {
             if (!user?.id || !children?.length) return [];
 
-            const studentIds = children.map(c => c.student.id).filter(Boolean);
+            const studentIds = children.map((c: ParentChild) => c.student.id).filter(Boolean);
             if (studentIds.length === 0) return [];
 
-            const { data } = await apiClient.get("/invoices/", {
+            const { data } = await apiClient.get<{ results?: ParentInvoice[] } | ParentInvoice[]>("/invoices/", {
                 params: {
                     student_ids: studentIds.join(","),
                     status: "PENDING,PARTIAL,OVERDUE",
                 },
             });
-            return data?.results ?? data ?? [];
+            return (Array.isArray(data) ? data : data?.results) ?? [];
         },
         enabled: !!user?.id && !!children && children.length > 0,
     });
@@ -105,7 +113,7 @@ export const useParentData = () => {
     });
 
     const isLoading = childrenLoading || invoicesLoading || eventsLoading || notificationsLoading || messagesLoading;
-    const totalUnpaid = unpaidInvoices?.reduce((sum, inv) => sum + (inv.total_amount - (inv.paid_amount || 0)), 0) || 0;
+    const totalUnpaid = unpaidInvoices?.reduce((sum: number, inv: ParentInvoice) => sum + (inv.total_amount - (inv.paid_amount || 0)), 0) || 0;
 
     return {
         children,

@@ -346,6 +346,13 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "guides:read",
     "school_life:read",
   ],
+  // Rôles institutionnels : aucune permission d'interface. Le backend
+  // (security.py) leur accorde uniquement ministry:read (agrégats), qui n'a
+  // pas d'équivalent ici ; une liste vide équivaut à l'absence de clé
+  // (tous les lecteurs font `ROLE_PERMISSIONS[role] || []`).
+  MINISTRY_ADMIN: [],
+  REGIONAL_DIRECTOR: [],
+  NATIONAL_INSPECTOR: [],
 };
 
 // Get all permissions for a set of roles
@@ -380,7 +387,9 @@ export const hasAllPermissions = (roles: AppRole[], permissions: Permission[]): 
 
 // Get role label
 export const getRoleLabel = (role: AppRole, studentLabel?: string): string => {
-  const labels: Record<AppRole, string> = {
+  // Rôles institutionnels (MINISTRY_ADMIN, REGIONAL_DIRECTOR,
+  // NATIONAL_INSPECTOR) sans libellé : le code du rôle est affiché tel quel.
+  const labels: Partial<Record<AppRole, string>> = {
     SUPER_ADMIN: "Super Admin",
     TENANT_ADMIN: "Administrateur",
     DIRECTOR: "Directeur",
@@ -398,7 +407,7 @@ export const getRoleLabel = (role: AppRole, studentLabel?: string): string => {
 
 // Get role description
 export const getRoleDescription = (role: AppRole, studentLabel: string = "élève", studentsLabel: string = "élèves"): string => {
-  const descriptions: Record<AppRole, string> = {
+  const descriptions: Partial<Record<AppRole, string>> = {
     SUPER_ADMIN: "Accès complet à tous les établissements et fonctionnalités",
     TENANT_ADMIN: "Gestion complète de l'établissement",
     DIRECTOR: "Direction pédagogique et administrative",
