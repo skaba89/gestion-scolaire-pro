@@ -52,7 +52,25 @@ test.describe.serial('Inscription et affectation d\'un étudiant', () => {
     expect((await enrolled).ok()).toBeTruthy();
 
     await expect(page.getByRole('heading', { name: /Inscrits - L1 Économie/ })).toBeVisible();
-    await expect(page.getByRole('cell', { name: matricule })).toBeVisible();
+    // La liste des inscrits est virtualisée : seules les lignes proches de la zone
+    // visible existent dans la page. Sur une base réutilisée (recette), la classe
+    // dépasse cette fenêtre : on fait défiler la liste comme un utilisateur.
+    const enrolledList = page.locator('div.overflow-y-auto')
+      .filter({ has: page.getByRole('columnheader', { name: /N° Étudiant/ }) });
+    const cell = page.getByRole('cell', { name: matricule });
+    await expect(async () => {
+      const found = await enrolledList.evaluate(async (el, wanted) => {
+        for (let top = 0; top <= el.scrollHeight; top += Math.max(el.clientHeight / 2, 50)) {
+          el.scrollTop = top;
+          await new Promise((r) => requestAnimationFrame(() => r(null)));
+          const hit = [...el.querySelectorAll('td')].find((td) => td.textContent?.trim() === wanted);
+          if (hit) { hit.scrollIntoView({ block: 'center' }); return true; }
+        }
+        return false;
+      }, matricule);
+      expect(found).toBe(true);
+      await expect(cell).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
   });
 
   test('l\'API confirme l\'étudiant dans l\'établissement', async ({ request }) => {
