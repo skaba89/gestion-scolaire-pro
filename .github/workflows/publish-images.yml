@@ -1,0 +1,73 @@
+name: Publish images
+
+# Images de production (API/worker et frontend) construites ICI, sur les machines
+# de GitHub, et publiées sur ghcr.io à chaque commit de main. deploy/vps/deploy.sh
+# les télécharge au lieu de les construire sur le VPS : construire sur l'hôte
+# partagé (6 cœurs) portait sa charge à 36–45 et ralentissait le site
+# (déploiements du 2026-12-18).
+#
+# Mêmes Dockerfiles et arguments que deploy/vps (VITE_API_URL=/api). Étiquette =
+# SHA complet du commit : le VPS déploie exactement l'image de son `git pull`.
+# Les images ne contiennent aucun secret (configuration lue au démarrage).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-images-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: api, context: ./backend, dockerfile: ./backend/Dockerfile }
+          - { name: frontend, context: ., dockerfile: ./Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+
+      # Même raison que image-scan.yml : sous-module sans .gitmodules, le jeton
+      # git est retiré à la main avant toute construction.
+      - name: Drop the git token
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          ! git config --local --get-all http.https://github.com/.extraheader
+
+      - name: Build
+        env:
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.name }}:${{ github.sha }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          docker build --pull \
+            --build-arg RELEASE_SHA="${GITHUB_SHA::8}" --build-arg VITE_API_URL=/api \
+            --label "org.opencontainers.image.source=$SOURCE" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -f "$DOCKERFILE" -t "$IMAGE" "$CONTEXT"
+
+      - name: Push
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.name }}:${{ github.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker push "$IMAGE"
+          docker logout ghcr.io
+          echo "Publiée : \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"

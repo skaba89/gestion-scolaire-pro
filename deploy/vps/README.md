@@ -24,7 +24,7 @@ plus qu'à la main.
 | Fichier | Rôle |
 |---|---|
 | `docker-compose.vps.yml` | Overlay de production |
-| `deploy.sh` | Mise à jour : attente d'une charge < 8 → pull → images de retour arrière → build image par image → migrations → redémarrage → contrôle de santé |
+| `deploy.sh` | Mise à jour : attente d'une charge < 8 → pull → images de retour arrière → **images de la CI** (`ghcr.io/skaba89/gestion-scolaire-pro-{api,frontend}:<SHA du commit>`, workflow « Publish images ») → migrations → redémarrage → contrôle de santé. Image absente : arrêt sans effet (code 4). Secours : `DEPLOY_BUILD_LOCAL=1 ./deploy/vps/deploy.sh` (construction sur l'hôte, charge 36–45 constatée) |
 | `scripts/attendre-calme.sh` | Attend une charge < `SEUIL_CHARGE` (8) avant toute opération lourde ; abandon sans effet (code 3) après `ATTENTE_MAX_S` (900 s) |
 | `scripts/images-rollback.sh` | Images de retour arrière : `preserver`, `lister`, `restaurer <sha>` |
 | `scripts/configurer-smtp.sh` | Saisie des identifiants Gmail SMTP (interactif) |
@@ -182,3 +182,13 @@ sudo tail /var/log/schoolflow-offsite.log        # dernière copie B2
 sudo tail /var/log/schoolflow-surveillance.log   # derniers contrôles (api, dump, distant, disque)
 sudo rclone ls distant-crypt: | tail             # contenu distant (déchiffré)
 ```
+
+## Images construites par la CI (depuis le 2026-12-18)
+
+Le VPS ne construit plus ses images : `.github/workflows/publish-images.yml` les construit sur GitHub à chaque commit de `main`
+(mêmes Dockerfiles et arguments) et les publie sur `ghcr.io`, étiquetées avec le SHA complet du commit. `deploy.sh` télécharge
+celles du commit obtenu par `git pull`, puis les étiquette `gestion-scolaire-pro-{api,worker,frontend}:latest`.
+
+- Attendre la fin de « Publish images » (≈ 5–10 min après la fusion) avant de déployer.
+- Les deux paquets doivent être **publics** (réglage GitHub du paquet, une fois) : le VPS n'a aucun identifiant de registre.
+- Retour arrière inchangé : `images-rollback.sh` conserve les images en service avant de les remplacer.

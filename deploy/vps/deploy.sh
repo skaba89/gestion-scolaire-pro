@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Mise à jour de la production VPS : pull → images de retour arrière → build → migrations (rôle migrateur) → redémarrage.
+# Mise à jour de la production VPS : pull → images de retour arrière → images de la CI (ghcr.io) → migrations (rôle migrateur) → redémarrage.
+# Construire sur place (ancien comportement) : DEPLOY_BUILD_LOCAL=1 ./deploy/vps/deploy.sh
 # Usage (depuis n'importe où) : ./deploy/vps/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -7,14 +8,34 @@ C="sudo docker compose --env-file .env.docker -f docker-compose.yml -f deploy/vp
 # Hôte partagé : ne rien commencer tant qu'il est chargé (abandon sans effet après 15 min).
 ./deploy/vps/scripts/attendre-calme.sh
 git pull --ff-only
-# Avant le build, qui réattribue :latest : garder les images en service pour un retour arrière.
+# Avant de remplacer :latest : garder les images en service pour un retour arrière.
 ./deploy/vps/scripts/images-rollback.sh preserver
-# Une image à la fois : construites ensemble, API et frontend ont porté la charge à 36 (2026-12-18).
-# Le worker reprend les couches de l'API (même contexte, même Dockerfile) depuis le cache.
-SHA="$(git rev-parse --short HEAD)"
-for service in api worker frontend; do
-  $C build --build-arg RELEASE_SHA="$SHA" "$service"
-done
+if [ "${DEPLOY_BUILD_LOCAL:-0}" = 1 ]; then
+  # Secours : construction sur l'hôte, une image à la fois (charge 36–45 constatée le 2026-12-18).
+  SHA="$(git rev-parse --short=8 HEAD)"
+  for service in api worker frontend; do
+    $C build --build-arg RELEASE_SHA="$SHA" "$service"
+  done
+else
+  # Images construites par la CI (.github/workflows/publish-images.yml) pour CE commit exactement.
+  # Absente (CI pas finie, paquet privé) : arrêt, les services en place continuent de tourner.
+  REG="${GSP_IMAGE_REGISTRY:-ghcr.io/skaba89/gestion-scolaire-pro}"
+  REV="$(git rev-parse HEAD)"
+  # Noms locaux attendus par compose (projet-service:latest), lus dans la configuration.
+  PROJECT="$($C config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
+  for image in api frontend; do
+    if ! sudo docker pull -q "$REG-$image:$REV"; then
+      echo "ERREUR : image $REG-$image:$REV introuvable. Attendre la fin de « Publish images » sur GitHub," >&2
+      echo "vérifier que le paquet est public, ou construire sur place : DEPLOY_BUILD_LOCAL=1 $0" >&2
+      exit 4
+    fi
+  done
+  sudo docker tag "$REG-api:$REV" "$PROJECT-api:latest"
+  sudo docker tag "$REG-api:$REV" "$PROJECT-worker:latest"
+  sudo docker tag "$REG-frontend:$REV" "$PROJECT-frontend:latest"
+  # Seules les étiquettes locales restent (les couches sont partagées) : pas d'accumulation.
+  sudo docker rmi "$REG-api:$REV" "$REG-frontend:$REV" >/dev/null
+fi
 $C up -d --wait postgres redis minio
 $C run --rm --no-deps api alembic upgrade head
 $C up -d --wait
