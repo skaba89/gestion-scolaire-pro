@@ -159,8 +159,42 @@ def test_restore_fails_when_another_version_answers(host):
     assert host.run("restaurer", "bbbbbbb1").returncode != 0
 
 
+def _deploy_lines():
+    # Lignes de commande de deploy.sh, sans commentaires ; l'indentation (boucles) est ignorée.
+    lines = [l.strip() for l in (VPS / "deploy.sh").read_text().splitlines()]
+    return [l for l in lines if l and not l.startswith("#")]
+
+
 def test_deploy_keeps_the_images_before_building():
-    lines = [l for l in (VPS / "deploy.sh").read_text().splitlines() if not l.startswith("#")]
+    lines = _deploy_lines()
     keep = next(i for i, l in enumerate(lines) if "images-rollback.sh preserver" in l)
-    build = next(i for i, l in enumerate(lines) if l.startswith("$C build"))
-    assert keep < build
+    builds = [i for i, l in enumerate(lines) if l.startswith("$C build")]
+    assert builds and all(keep < b for b in builds)
+
+
+def test_deploy_waits_for_a_calm_host_before_changing_anything():
+    # Hôte partagé (2026-12-18 : charge 36 pendant la construction) : rien ne doit
+    # commencer, pas même le pull, avant que la charge soit retombée.
+    lines = _deploy_lines()
+    calm = next(i for i, l in enumerate(lines) if "attendre-calme.sh" in l)
+    first_change = next(i for i, l in enumerate(lines) if l.startswith(("git pull", "./deploy/vps/scripts/images-rollback.sh", "$C ")))
+    assert calm < first_change
+
+
+def test_deploy_builds_one_image_at_a_time():
+    lines = _deploy_lines()
+    builds = [l for l in lines if l.startswith("$C build")]
+    # Une seule commande de build, dans une boucle par service : jamais « build » sans service.
+    assert builds == ['$C build --build-arg RELEASE_SHA="$SHA" "$service"']
+    assert "for service in api worker frontend; do" in lines
+
+
+def test_calm_guard_gives_up_without_side_effects(tmp_path):
+    load = tmp_path / "loadavg"
+    load.write_text("36.41 13.39 6.69 1/100 1\n")
+    env = {**os.environ, "FICHIER_CHARGE": str(load), "ATTENTE_MAX_S": "1", "PAS_S": "1"}
+    busy = subprocess.run([str(VPS / "scripts" / "attendre-calme.sh")], env=env, capture_output=True, text=True)
+    assert busy.returncode == 3 and "abandon" in busy.stderr
+    load.write_text("2.10 2.00 2.00 1/100 1\n")
+    calm = subprocess.run([str(VPS / "scripts" / "attendre-calme.sh")], env=env, capture_output=True, text=True)
+    assert calm.returncode == 0

@@ -4,10 +4,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 C="sudo docker compose --env-file .env.docker -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml"
+# Hôte partagé : ne rien commencer tant qu'il est chargé (abandon sans effet après 15 min).
+./deploy/vps/scripts/attendre-calme.sh
 git pull --ff-only
 # Avant le build, qui réattribue :latest : garder les images en service pour un retour arrière.
 ./deploy/vps/scripts/images-rollback.sh preserver
-$C build --build-arg RELEASE_SHA="$(git rev-parse --short HEAD)"
+# Une image à la fois : construites ensemble, API et frontend ont porté la charge à 36 (2026-12-18).
+# Le worker reprend les couches de l'API (même contexte, même Dockerfile) depuis le cache.
+SHA="$(git rev-parse --short HEAD)"
+for service in api worker frontend; do
+  $C build --build-arg RELEASE_SHA="$SHA" "$service"
+done
 $C up -d --wait postgres redis minio
 $C run --rm --no-deps api alembic upgrade head
 $C up -d --wait
