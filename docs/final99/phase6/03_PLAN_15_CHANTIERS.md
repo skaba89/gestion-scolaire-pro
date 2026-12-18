@@ -58,3 +58,11 @@
 11. **Dépendances** : OK pour rafraîchir le lockfile (`semver`) et figer les dépendances Python ?
 12. **Production** : mise à jour de la démo et de la production sur `main` (fenêtre, sauvegarde préalable).
 13. **Mobile** : résultat du test Android du 18-12, s'il a eu lieu.
+
+### Décisions reçues le 18-12 (fin d'après-midi)
+
+- Publication de ces livrables : **accordée**.
+- Point 2 : images GHCR **publiques voulues**.
+- Point 3 (P601) : **OK** pour publier seulement après la CI verte, vérifier le SHA démarré, épingler les actions, SBOM et provenance.
+- Point 4 : **retirer « Hébergé en France »** en attendant la localisation confirmée ; corriger `STATUT_ACTUEL.md` (Mobile Money et SMS).
+- Point 5 : **retirer** l'interrupteur et les mentions Stripe.
