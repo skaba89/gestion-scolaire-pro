@@ -103,6 +103,13 @@ export const EnrollmentManager = () => {
     estimateSize: () => 50,
     overscan: 10,
   });
+  const enrolledItems = enrolledVirtualizer.getVirtualItems();
+  const enrolledPadding = {
+    top: enrolledItems.length > 0 ? enrolledItems[0].start : 0,
+    bottom: enrolledItems.length > 0
+      ? enrolledVirtualizer.getTotalSize() - enrolledItems[enrolledItems.length - 1].end
+      : 0,
+  };
 
   const handleEnrollStudents = async () => {
     if (!selectedYear || !selectedClassroom || selectedStudents.length === 0 || !tenant?.id) {
@@ -337,66 +344,70 @@ export const EnrollmentManager = () => {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      <StaggerContainer className="contents">
+                      <>
+                        {/* Tableau virtualisé : des lignes vides réservent la hauteur des lignes
+                            non dessinées, sinon la liste ne défile pas au-delà de la première
+                            fenêtre (~17 élèves) et les suivants restent invisibles. */}
+                        {enrolledPadding.top > 0 && (
+                          <TableRow aria-hidden="true" data-testid="enrolled-spacer-top">
+                            <TableCell colSpan={4} className="p-0" style={{ height: enrolledPadding.top }} />
+                          </TableRow>
+                        )}
                         {enrolledVirtualizer.getVirtualItems().map((virtualRow) => {
                           const enrollment = classroomEnrollments[virtualRow.index];
                           if (!enrollment) return null;
                           return (
-                            <StaggerItem
-                              key={enrollment.id}
-                              style={{
-                                position: 'absolute',
-                                // `top` et non `transform` : StaggerItem (framer-motion) anime `y`
-                                // et écrasait le translateY — toutes les lignes s'empilaient en haut.
-                                top: virtualRow.start,
-                                width: '100%',
-                                height: `${virtualRow.size}px`
-                              }}
-                              className="contents"
-                            >
-                              <TableRow className="contents">
-                                <TableCell className="w-[35%]">
-                                  {enrollment.student?.last_name} {enrollment.student?.first_name}
-                                </TableCell>
-                                <TableCell className="w-[30%]">
-                                  <Badge variant="outline" className="text-[10px]">{enrollment.student?.registration_number || "-"}</Badge>
-                                </TableCell>
-                                <TableCell className="w-[20%]">
-                                  <Badge variant={enrollment.status === "ACTIVE" ? "default" : "secondary"} className="text-[10px]">
-                                    {enrollment.status === "ACTIVE" ? "Actif" : enrollment.status}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell className="w-[15%] whitespace-nowrap">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-8 w-8 p-0"
-                                    title={t("enrollments.transfer.action")}
-                                    aria-label={t("enrollments.transfer.action")}
-                                    onClick={() => setTransferTarget({
-                                      id: enrollment.id,
-                                      name: `${enrollment.student?.last_name ?? ""} ${enrollment.student?.first_name ?? ""}`.trim(),
-                                      classId: enrollment.class_id,
-                                    })}
-                                  >
-                                    <ArrowRightLeft className="w-4 h-4 text-muted-foreground" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-8 w-8 p-0"
-                                    title={t("enrollments.withdrawAction")}
-                                    aria-label={t("enrollments.withdrawAction")}
-                                    onClick={() => removeEnrollment(enrollment.id)}
-                                  >
-                                    <RefreshCw className="w-4 h-4 text-muted-foreground" />
-                                  </Button>
-                                </TableCell>
-                              </TableRow>
-                            </StaggerItem>
+                          <TableRow
+                            key={enrollment.id}
+                            data-index={virtualRow.index}
+                            ref={enrolledVirtualizer.measureElement}
+                          >
+                            <TableCell className="w-[35%]">
+                              {enrollment.student?.last_name} {enrollment.student?.first_name}
+                            </TableCell>
+                            <TableCell className="w-[30%]">
+                              <Badge variant="outline" className="text-[10px]">{enrollment.student?.registration_number || "-"}</Badge>
+                            </TableCell>
+                            <TableCell className="w-[20%]">
+                              <Badge variant={enrollment.status === "ACTIVE" ? "default" : "secondary"} className="text-[10px]">
+                                {enrollment.status === "ACTIVE" ? "Actif" : enrollment.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="w-[15%] whitespace-nowrap">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                title={t("enrollments.transfer.action")}
+                                aria-label={t("enrollments.transfer.action")}
+                                onClick={() => setTransferTarget({
+                                  id: enrollment.id,
+                                  name: `${enrollment.student?.last_name ?? ""} ${enrollment.student?.first_name ?? ""}`.trim(),
+                                  classId: enrollment.class_id,
+                                })}
+                              >
+                                <ArrowRightLeft className="w-4 h-4 text-muted-foreground" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                title={t("enrollments.withdrawAction")}
+                                aria-label={t("enrollments.withdrawAction")}
+                                onClick={() => removeEnrollment(enrollment.id)}
+                              >
+                                <RefreshCw className="w-4 h-4 text-muted-foreground" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
                           );
                         })}
-                      </StaggerContainer>
+                        {enrolledPadding.bottom > 0 && (
+                          <TableRow aria-hidden="true" data-testid="enrolled-spacer-bottom">
+                            <TableCell colSpan={4} className="p-0" style={{ height: enrolledPadding.bottom }} />
+                          </TableRow>
+                        )}
+                      </>
                     )}
                   </TableBody>
                 </Table>
