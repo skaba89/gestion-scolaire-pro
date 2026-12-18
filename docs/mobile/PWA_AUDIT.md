@@ -9,7 +9,7 @@ livrés depuis par les phases 2-4).
 | Fichier (`public/`) | Rôle | Actif ? |
 |---|---|---|
 | `sw-schoolflow.js` | SW maison : Cache-First assets statiques, Network-First navigation. Enregistré par `src/main.tsx` en production uniquement. | ✅ **actif** |
-| `sw-killer.js` | Chargé par `index.html` : désinscrit les anciens SW corrompus au chargement. | ✅ actif (nettoyage) |
+| `sw-killer.js` | Chargé par `index.html` : désinscrit les **anciens** SW (tout sauf `sw-schoolflow.js`) et leurs caches. Depuis le 2026-12-18, il ne touche plus au SW hors ligne ni à ses caches : il les effaçait à chaque page (réinstallation par page, navigations figées, cache hors ligne perdu). `VITE_FORCE_SW_RESET` n'est plus forcé dans l'image Docker. | ✅ actif (nettoyage ciblé) |
 | `sw.js`, `service-worker.js` | Reliquats d'itérations précédentes. | ⚠️ morts, à supprimer |
 | SW généré par VitePWA | Workbox `autoUpdate`, denylist API complète, CacheFirst statique 7 j. | ⛔ seulement si `VITE_ENABLE_PWA=true` en build prod |
 
