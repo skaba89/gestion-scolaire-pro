@@ -24,7 +24,8 @@ plus qu'à la main.
 | Fichier | Rôle |
 |---|---|
 | `docker-compose.vps.yml` | Overlay de production |
-| `deploy.sh` | Mise à jour : pull → images de retour arrière → build → migrations → redémarrage → contrôle de santé |
+| `deploy.sh` | Mise à jour : attente d'une charge < 8 → pull → images de retour arrière → build image par image → migrations → redémarrage → contrôle de santé |
+| `scripts/attendre-calme.sh` | Attend une charge < `SEUIL_CHARGE` (8) avant toute opération lourde ; abandon sans effet (code 3) après `ATTENTE_MAX_S` (900 s) |
 | `scripts/images-rollback.sh` | Images de retour arrière : `preserver`, `lister`, `restaurer <sha>` |
 | `scripts/configurer-smtp.sh` | Saisie des identifiants Gmail SMTP (interactif) |
 | `scripts/configurer-sauvegarde-b2.sh` | Saisie des clés Backblaze B2 + création des clés de chiffrement (interactif) |
