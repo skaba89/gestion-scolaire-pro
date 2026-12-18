@@ -29,7 +29,11 @@ SEND = "/api/v1/payments/send-reminders/"
 PREVIEW = "/api/v1/payments/reminders/preview/"
 OVERVIEW = "/api/v1/payments/overview/"
 HEADERS = {"Authorization": "Bearer mock-token"}
+# Dates relatives calculées à l'import : marges de 10 et 30 jours, insensibles au passage de minuit.
+# « Aujourd'hui » exact, lui, est relu au moment de créer la facture (voir School.invoice) : une série
+# collectée avant minuit et exécutée après comparait une date de la veille (CI du 18-12, 00:03 UTC).
 TODAY = date.today()
+DUE_TODAY = "today"
 LATE, LATER = TODAY - timedelta(days=10), TODAY + timedelta(days=30)
 
 
@@ -72,6 +76,8 @@ class School:
         return parent_ids, student_ids
 
     def invoice(self, student, total=100000.0, paid=0.0, status="PENDING", due=LATE, schedule=()):
+        if due == DUE_TODAY:
+            due = date.today()
         iid = str(uuid.uuid4())
         with SessionLocal() as db:
             db.add(Invoice(id=iid, tenant_id=self.id, student_id=student, invoice_number=f"F-{iid[:8]}",
@@ -113,7 +119,7 @@ class School:
     ("envoyée", dict(status="SENT"), 100000.0),
     ("statut repris", dict(status="OVERDUE", due=LATER), 100000.0),
     ("pas encore échue", dict(due=LATER), 0.0),
-    ("échue aujourd'hui", dict(due=TODAY), 0.0),
+    ("échue aujourd'hui", dict(due=DUE_TODAY), 0.0),
     ("brouillon", dict(status="DRAFT"), 0.0),
     ("annulée", dict(status="CANCELLED"), 0.0),
     ("soldée", dict(paid=100000.0, status="PAID"), 0.0),
