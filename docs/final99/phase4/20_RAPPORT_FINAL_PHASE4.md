@@ -10,13 +10,13 @@
 
 - Restauration depuis la sauvegarde distante B2 réussie (17 h 20 UTC, RTO 19 s, RPO 17 h, production en lecture seule).
 
-## Score : **59/100** sur preuves (18). GO / NO-GO : 17.
+## Score : **60/100** sur preuves (18). GO / NO-GO : 17.
 
 ## Décisions et accords attendus du propriétaire
 1. Mise en production de la RC3 (fenêtre de maintenance).
 2. Mentions légales (informations éditeur).
 3. Trois décisions RGPD (#799) et case « Importer automatiquement les matières ».
-4. Test d'alerte, campagne de charge.
+4. Alerte sur panne simulée (canal prouvé le 17-12), campagne de charge.
 5. Mise à jour `semver` (dépendances).
 6. Rotation du mot de passe de la base de démo.
 7. Étiquette de la RC.

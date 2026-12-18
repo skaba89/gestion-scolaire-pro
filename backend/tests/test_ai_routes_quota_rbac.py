@@ -15,6 +15,7 @@ est remplacé par un double qui enregistre ses appels.
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from types import SimpleNamespace
 
@@ -178,3 +179,39 @@ def test_rate_limit_is_per_account_not_per_ip(env):
     # Même IP (même TestClient), autre élève : son propre compteur.
     env.as_role("STUDENT")
     assert env.client.post("/ai/chat", json=body).status_code == 200
+
+
+# ─── Journaux et erreurs : aucune donnée personnelle ni détail technique ──────
+
+def test_ai_logs_carry_the_account_id_never_the_email(env, caplog):
+    """P512 : l'e-mail (donnée personnelle) ne doit pas être écrit dans les journaux."""
+    user = env.as_role("TENANT_ADMIN")
+    with caplog.at_level(logging.INFO, logger=ai.logger.name):
+        assert env.client.post("/ai/chat", json={"message": "Bonjour"}).status_code == 200
+        assert env.client.post("/ai/audit", json=AUDIT_BODY).status_code == 200
+    assert user["email"] not in caplog.text
+    assert caplog.text.count(user["id"]) >= 2
+
+
+@pytest.mark.parametrize("path,body", [
+    ("/ai/chat", {"message": "Bonjour", "stream": True}),
+    ("/ai/audit", {**AUDIT_BODY, "stream": True}),
+])
+def test_stream_failure_hides_the_internal_error(env, monkeypatch, path, body):
+    """Une erreur du fournisseur pendant le flux ne renvoie pas son détail au client."""
+    env.as_role("TENANT_ADMIN")
+
+    async def broken_stream():
+        yield "début"
+        raise RuntimeError("detail-interne http://fournisseur.invalid/cle")
+
+    async def returns_broken_stream(**_kwargs):
+        return broken_stream()
+
+    monkeypatch.setattr(env.groq, "chat_completion", returns_broken_stream)
+    monkeypatch.setattr(env.groq, "audit_analysis", returns_broken_stream)
+    resp = env.client.post(path, json=body)
+    assert resp.status_code == 200
+    assert "début" in resp.text
+    assert "detail-interne" not in resp.text and "fournisseur.invalid" not in resp.text
+    assert "réponse interrompue" in resp.text

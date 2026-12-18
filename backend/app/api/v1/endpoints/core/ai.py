@@ -175,8 +175,8 @@ async def chat(
         platform_name = current_user["tenant_name"]
 
     logger.info(
-        "AI chat request from user=%s platform=%s (stream=%s)",
-        current_user.get("email"),
+        "AI chat request from user_id=%s platform=%s (stream=%s)",
+        current_user.get("id"),
         platform_name,
         stream,
     )
@@ -194,9 +194,11 @@ async def chat(
                 async for chunk in chunks:
                     yield f"data: {chunk}\n\n"
                 yield "data: [DONE]\n\n"
-            except Exception as exc:
+            except Exception:
+                # Le détail (fournisseur, URL, configuration) reste dans les
+                # journaux du serveur ; l'utilisateur reçoit un message neutre.
                 logger.exception("Error in chat stream")
-                yield f"data: Erreur de streaming : {exc}\n\n"
+                yield "data: Erreur de streaming : réponse interrompue, veuillez réessayer.\n\n"
 
         return StreamingResponse(
             event_generator(),
@@ -249,8 +251,8 @@ async def audit(
         platform_name = current_user["tenant_name"]
 
     logger.info(
-        "AI audit request from user=%s module=%s platform=%s (stream=%s)",
-        current_user.get("email"),
+        "AI audit request from user_id=%s module=%s platform=%s (stream=%s)",
+        current_user.get("id"),
         req.module_description,
         platform_name,
         req.stream,
@@ -269,9 +271,9 @@ async def audit(
                 async for chunk in chunks:
                     yield f"data: {chunk}\n\n"
                 yield "data: [DONE]\n\n"
-            except Exception as exc:
+            except Exception:
                 logger.exception("Error in audit stream")
-                yield f"data: ❌ Erreur de streaming : {exc}\n\n"
+                yield "data: ❌ Erreur de streaming : réponse interrompue, veuillez réessayer.\n\n"
 
         return StreamingResponse(
             event_generator(),

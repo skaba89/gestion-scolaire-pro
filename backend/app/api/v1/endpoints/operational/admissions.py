@@ -916,7 +916,10 @@ async def public_upload_document(
 
     await file.seek(0)
     object_name = f"admissions/{tenant_id}/{uuid.uuid4()}.{extension}"
-    storage_client.upload_file(file_data=file.file, object_name=object_name, content_type=file.content_type)
+    # Type enregistré = type DÉTECTÉ par le serveur (liste blanche ci-dessus),
+    # jamais celui déclaré par l'envoyeur : un fichier image déclaré « text/html »
+    # serait sinon servi comme page HTML sur le domaine de l'application (XSS).
+    storage_client.upload_file(file_data=file.file, object_name=object_name, content_type=mime_type)
     url = storage_client.get_presigned_url(object_name)
 
     return {
