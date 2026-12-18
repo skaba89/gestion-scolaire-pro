@@ -29,9 +29,9 @@ export const getParentDocs = (studentLabel: string = "élève"): ModuleDoc[] => 
         icon: <CreditCard className="h-5 w-5" />,
         category: "parent",
         description: "Paiement des frais de scolarité.",
-        features: ["Paiement Stripe", "Historique", "Téléchargement reçus"],
-        howToUse: ["Menu Factures", "Réglez en ligne par carte"],
-        tips: ["Paiement sécurisé et instantané"]
+        features: ["Paiement Mobile Money (si l'établissement l'a activé)", "Historique", "Téléchargement reçus"],
+        howToUse: ["Menu Factures", "Réglez par Mobile Money lorsque l'établissement le propose"],
+        tips: ["Téléchargez et conservez le reçu de chaque paiement"]
     },
     {
         id: "parent-messages",
