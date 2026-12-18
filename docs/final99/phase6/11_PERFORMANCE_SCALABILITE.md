@@ -79,6 +79,18 @@ Il reprend le rang 3 d'A2 §6. Le contrat est précisé ci-dessous pour une déc
 2. Ordre des lots L1–L5.
 3. Accès en lecture seule au VPS et créneau/budget de la campagne de charge.
 
+### Décisions retenues (2026-12-18, par délégation du propriétaire)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Seuil de bascule asynchrone | **1 000 lignes** ; le comportement synchrone ne change pas en dessous | La plupart des exports d'établissement restent instantanés |
+| Validité du lien | **24 h**, téléchargement par l'API uniquement | Usage du jour même ; aucune URL MinIO publique |
+| Conservation des fichiers d'export | **7 jours**, puis purge | Ce sont des données financières nominatives : le minimum utile |
+| Conservation des lignes `jobs` | **30 jours** (statut seulement ; les résultats volumineux sont purgés avec les fichiers) | Assez pour le support et le diagnostic |
+| Ordre des lots | 1) **L2** login hors de la boucle d'événements ; 2) **exports asynchrones** (§3) ; 3) **L1** index ; 4) **L4** cache ; 5) **L5** période, alignée sur D-KPI-6 ; **L3** (VPS) seulement quand l'accès au VPS existe | Du plus petit gain sûr au plus large ; L1 exige un `EXPLAIN` en recette ; L3 touche l'hôte mutualisé |
+
+Les durées de conservation sont des valeurs de configuration, modifiables sans migration. Elles restent à rapprocher de la politique RGPD (décisions D1–D11) lorsqu'elle sera arrêtée.
+
 ## 7. Effet sur le score
 
 Aucun. E9 est corrigé mais non mesuré. Les autres constats sont ouverts et aucune mesure nouvelle n'existe. La dimension performance de `26_SCORE_MATURITE.md` est **inchangée**.

@@ -76,6 +76,21 @@ Classement : finance + contrat d'API + plus de 3 fichiers, donc **changement imp
 | D-KPI-5 | Moyenne : pondérée, par année | A / B |
 | D-KPI-6 | Période par défaut des indicateurs | année scolaire / 30 jours / autre |
 
+### Décisions retenues (2026-12-18, par délégation du propriétaire)
+
+Le propriétaire a délégué ces choix (« je te laisse prendre une meilleure décision à ma place »). Ils sont prudents et réversibles, et un responsable d'établissement peut les revoir avant la publication commerciale.
+
+| # | Décision | Raison |
+|---|---|---|
+| D-KPI-1 | **Option B** : un retrait (`WITHDRAWN`) de l'année courante compte comme abandon. Libellé : « Retraits (transferts inclus) ». L'option A suppose un motif de retrait, absent du modèle (`models/enrollment.py:14` : `ACTIVE, WITHDRAWN, GRADUATED`) ; elle sera réexaminée si ce champ est ajouté (migration, plan séparé) | Corrige le 0 structurel sans changer le schéma ; libellé honnête |
+| D-KPI-2 | **Option A** : « Restant dû » = encours des factures émises, avec plancher à 0, une définition unique partagée par tous les écrans. L'« échu » vient en indicateur secondaire, libellé « dont échu » | Une seule valeur par écran ; le comptable voit les deux |
+| D-KPI-3 | Recouvré = `payments` `COMPLETED`. La bascule n'a lieu **qu'après** un rapprochement en recette avec un écart nul | `paid_amount` est dénormalisé, sans contrôle |
+| D-KPI-4 | **Option A** : `LATE` = présent, `EXCUSED` sort du dénominateur | Usage scolaire courant ; à confirmer par un responsable pédagogique |
+| D-KPI-5 | **Option A** : moyenne pondérée de l'année courante, qui **réutilise** le calcul des bulletins (pas de seconde implémentation) | Le chiffre doit correspondre au bulletin |
+| D-KPI-6 | Période par défaut : **année scolaire courante**. Exception : la présence de l'accueil reste sur 30 jours glissants. La période est affichée sous chaque KPI | Coût borné (cf. P606 L5) et lecture non ambiguë |
+
+Ces décisions valent accord pour **écrire le plan d'implémentation**. Chaque lot reste une PR distincte, avec des tests rouges avant / verts après, et passe par la suite PostgreSQL (RLS réelle).
+
 ## 5. Limites
 
 - Analyse statique uniquement : aucun KPI n'a été calculé, aucun rapprochement exécuté.
