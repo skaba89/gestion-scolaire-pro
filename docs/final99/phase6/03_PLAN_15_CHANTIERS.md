@@ -16,7 +16,7 @@
 | P606 Performance | P0 | A | analyse statique des N+1, COUNT, exports synchrones ; plan exports asynchrones | campagne de charge (environnement isolé, accord, budget CPU/RAM) | analyse statique livrée (`11_PERFORMANCE_SCALABILITE.md`, 2026-12-18) ; implémentation en attente d'OK |
 | P607 IA Gateway | P1 | A | audit du connecteur existant (#711) ; jeu d'évaluation synthétique (100 scénarios) sans appel modèle | accès au Gateway ; exécution des évaluations ; DPIA ; aucune donnée réelle | à lancer |
 | P608 Mobile | P1 | A | protocole de test pour le propriétaire | essais sur appareils physiques (propriétaire) | protocole à écrire |
-| P609 Data/BI | P1 | A | référentiel KPI proposé (définitions candidates) | choix des définitions abandon/impayés/recouvré | à lancer |
+| P609 Data/BI | P1 | A | référentiel KPI proposé (définitions candidates) | choix des définitions abandon/impayés/recouvré | définitions candidates livrées (`15_DATA_ENGINEERING_BI.md`, 2026-12-18) ; décisions D-KPI-1 à 6 attendues |
 | P610 Sauvegardes | P1 | A | relecture des scripts MinIO/B2 | exercice sur serveur isolé (dépense possible) ; alerte sur panne simulée | à lancer |
 | P611 Mobile Money | P1 | B | revue du code fournisseurs, scénarios simulés | sandbox (identifiants), contrats, transactions réelles | **bloqué** (contrats) |
 | P612 WhatsApp/SMS | P1 | B | scénarios P0 simulés | sandbox, opt-in, envois réels | **bloqué** (accord) |
