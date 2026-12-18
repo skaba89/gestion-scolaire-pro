@@ -6,6 +6,7 @@ le site pendant ~4 min, même image par image. Les images viennent désormais de
 Docker, git, sudo et curl sont simulés : aucun service réel n'est touché.
 """
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -26,7 +27,7 @@ def _stub(path: Path, body: str) -> None:
     path.chmod(0o755)
 
 
-def _run(tmp_path: Path, *, pull_ok: bool, build_local: bool = False):
+def _run(tmp_path: Path, *, pull_ok: bool, build_local: bool = False, running_sha: str = REV[:8]):
     repo = tmp_path / "gestion-scolaire-pro"
     (repo / "deploy" / "vps" / "scripts").mkdir(parents=True)
     shutil.copy(VPS / "deploy.sh", repo / "deploy" / "vps" / "deploy.sh")
@@ -44,7 +45,7 @@ case "$*" in
 esac
 exit 0
 ''')
-    _stub(bin_dir / "curl", 'echo \'{"status": "healthy", "release_sha": "01234567"}\'\n')
+    _stub(bin_dir / "curl", f'echo \'{{"status": "healthy", "release_sha": "{running_sha}"}}\'\n')
     load = tmp_path / "loadavg"
     load.write_text("1.00 1.00 1.00 1/1 1\n")
     log = tmp_path / "calls.log"
@@ -89,11 +90,41 @@ def test_local_build_remains_available_as_a_fallback(tmp_path):
     assert not [c for c in calls if c.startswith("docker pull")]
 
 
+def test_deploy_fails_when_another_version_answers(tmp_path):
+    """P601 : l'API qui répond doit être la version demandée, sinon échec explicite (retour arrière indiqué)."""
+    proc, _ = _run(tmp_path, pull_ok=True, running_sha="deadbeef")
+    assert proc.returncode == 5
+    assert REV[:8] in proc.stderr and "images-rollback.sh" in proc.stderr
+
+
 def test_publish_workflow_builds_like_the_vps_and_tags_the_commit():
     text = WORKFLOW.read_text()
     assert "branches: [main]" in text
     assert "packages: write" in text
     assert "--build-arg VITE_API_URL=/api" in text
-    assert "${{ github.sha }}" in text
+    assert "${{ needs.gate.outputs.sha }}" in text
     for name, dockerfile in (("api", "./backend/Dockerfile"), ("frontend", "./Dockerfile")):
         assert f"name: {name}," in text and f"dockerfile: {dockerfile}" in text
+
+
+def test_publish_waits_for_a_green_ci_of_the_same_commit():
+    """P601 (R16) : plus de publication à chaque push ; seulement après la CI verte du même commit."""
+    text = WORKFLOW.read_text()
+    on_block = text.split("\non:\n", 1)[1].split("\nconcurrency:", 1)[0]
+    assert "workflow_run:" in on_block and "workflows: [CI]" in on_block
+    assert "push:" not in on_block, "une publication déclenchée par push contournerait la CI"
+    assert "github.event.workflow_run.conclusion == 'success'" in text
+    assert "github.event.workflow_run.event == 'push'" in text
+    assert "status=success" in text and "event=push" in text
+    assert "needs: gate" in text
+    # La version publiée est celle du run CI, jamais le dernier commit de main.
+    assert "github.sha" not in text
+
+
+def test_publish_attests_and_pins_actions():
+    text = WORKFLOW.read_text()
+    assert "--sbom=true" in text and "--provenance=mode=max" in text
+    uses = [line.split("uses:", 1)[1].strip() for line in text.splitlines() if "uses:" in line]
+    assert uses, "actions attendues"
+    for ref in uses:
+        assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", ref), f"action non épinglée par SHA : {ref}"
