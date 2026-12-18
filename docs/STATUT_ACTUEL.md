@@ -27,8 +27,8 @@ document concerné (voir le format utilisé dans `PROJECT_ANALYSIS.md` et
 
 | Domaine | État | Preuve dans le code |
 |---|---|---|
-| Paiement mobile money (Wave, Orange Money, MTN, CinetPay) | ✅ En production | `backend/app/services/payment_gateways.py`, `backend/app/api/v1/endpoints/finance/payments.py` |
-| SMS (Android SMS Gateway, Africa's Talking) | ✅ En production | `backend/app/services/notifications.py` |
+| Paiement mobile money (Wave, Orange Money, MTN, CinetPay) | 🟡 Code présent et déployé ; **aucune transaction réelle qualifiée**, pas de remboursement (corrigé le 2026-12-18, FINAL99 phase 6 R7 — l'ancienne mention « En production » était inexacte) | `backend/app/services/payment_gateways.py`, `backend/app/api/v1/endpoints/finance/payments.py` |
+| SMS (Android SMS Gateway, Africa's Talking) | 🟡 Code présent et déployé ; **aucun envoi réel qualifié** (corrigé le 2026-12-18, FINAL99 phase 6 — l'ancienne mention « En production » était inexacte) | `backend/app/services/notifications.py` |
 | Génération de relevés de notes / transcripts | ✅ En production | `backend/app/api/v1/endpoints/academic/transcripts.py` |
 | Jobs asynchrones WhatsApp (absence, note, bulletin) | 🟡 Code présent, **worker de production démarré** (2026-10-04, en `schoolflow_worker` depuis le 2026-10-05) ; envoi WhatsApp réel non vérifié en production | `backend/app/workers/tasks.py`, voir le journal 2026-10-06 ci-dessous |
 | MFA (TOTP + codes de secours) | ✅ En production | `backend/tests/test_mfa_enforcement.py` |
