@@ -18,15 +18,17 @@ if [ "${DEPLOY_BUILD_LOCAL:-0}" = 1 ]; then
   done
 else
   # Images construites par la CI (.github/workflows/publish-images.yml) pour CE commit exactement.
-  # Absente (CI pas finie, paquet privé) : arrêt, les services en place continuent de tourner.
+  # Publiées seulement si la CI de ce commit est verte (porte de qualité P601).
+  # Absente (CI en cours ou en échec, paquet privé) : arrêt, les services en place continuent de tourner.
   REG="${GSP_IMAGE_REGISTRY:-ghcr.io/skaba89/gestion-scolaire-pro}"
   REV="$(git rev-parse HEAD)"
   # Noms locaux attendus par compose (projet-service:latest), lus dans la configuration.
   PROJECT="$($C config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
   for image in api frontend; do
     if ! sudo docker pull -q "$REG-$image:$REV"; then
-      echo "ERREUR : image $REG-$image:$REV introuvable. Attendre la fin de « Publish images » sur GitHub," >&2
-      echo "vérifier que le paquet est public, ou construire sur place : DEPLOY_BUILD_LOCAL=1 $0" >&2
+      echo "ERREUR : image $REG-$image:$REV introuvable. Elle n'est publiée qu'après une CI verte :" >&2
+      echo "attendre « CI » puis « Publish images » sur GitHub, vérifier que la CI de ce commit a réussi" >&2
+      echo "et que le paquet est public, ou construire sur place : DEPLOY_BUILD_LOCAL=1 $0" >&2
       exit 4
     fi
   done
@@ -48,7 +50,14 @@ sudo docker builder prune -f --filter until=168h >/dev/null
 # Contrôle de bout en bout (proxy commun ~/vps-proxy → nginx → API) sur le vrai
 # domaine, résolu localement : un simple `curl http://localhost` n'atteint aucun
 # site Caddy (réponse vide, que curl -f considère pourtant comme un succès).
+# La version qui répond doit être celle demandée (P601) : même contrôle que
+# `images-rollback.sh restaurer`. Images CI et construction locale portent le SHA court (8).
 DOMAIN="$(grep -E '^VPS_DOMAIN=' .env.docker | cut -d= -f2-)"
-curl -fsS --retry 5 --retry-delay 3 --retry-all-errors \
+ATTENDU="$(git rev-parse --short=8 HEAD)"
+if ! curl -fsS --retry 5 --retry-delay 3 --retry-all-errors \
   --resolve "${DOMAIN}:443:127.0.0.1" "https://${DOMAIN}/api/health/ready" \
-  | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d.get("release_sha")); sys.exit(d["status"] != "healthy")'
+  | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d.get("release_sha")); sys.exit(d["status"] != "healthy" or d.get("release_sha") != sys.argv[1])' "$ATTENDU"; then
+  echo "ERREUR : l'API ne répond pas « healthy » en version $ATTENDU." >&2
+  echo "Retour arrière : ./deploy/vps/scripts/images-rollback.sh lister, puis restaurer <sha>." >&2
+  exit 5
+fi
