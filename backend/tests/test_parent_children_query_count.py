@@ -49,7 +49,10 @@ def _count_selects(fn):
     statements: list[str] = []
 
     def _record(_conn, _cursor, statement, *_args):
-        if statement.lstrip().upper().startswith("SELECT"):
+        sql = statement.lstrip().upper()
+        # Sous PostgreSQL, chaque transaction commence par poser le contexte RLS
+        # (SELECT set_config(...)) : ce n'est pas une lecture de données.
+        if sql.startswith("SELECT") and not sql.startswith("SELECT SET_CONFIG("):
             statements.append(statement)
 
     event.listen(engine, "before_cursor_execute", _record)
