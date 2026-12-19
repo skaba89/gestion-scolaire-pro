@@ -4,35 +4,25 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageCircle, X, Send, Bot, User, Loader2, Trash2 } from "lucide-react";
+import { MessageCircle, X, Send, Bot, User, Loader2, Trash2, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { useSettings } from "@/hooks/useSettings";
 import { resolveUploadUrl } from "@/utils/url";
-import { isPlanRequiredError, PlanRequiredError } from "@/lib/plan-required";
+import { isPlanRequiredError } from "@/lib/plan-required";
 import { PlanRequiredNotice } from "@/components/ai/PlanRequiredNotice";
-import { isJsonResponse, readJsonChatReply } from "@/lib/ai-chat-response";
+import { ChatStreamError } from "@/lib/ai-chat-response";
+import { streamChatWithAI } from "@/queries/ai";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
   /** Bulle locale « abonnement requis » : jamais renvoyée à l'API. */
   planRequired?: boolean;
+  incomplete?: boolean;
 }
-
-// Resolve API base URL (same logic as apiClient)
-function resolveChatApiBaseUrl(): string {
-  const runtimeCfg = (window as any).__SCHOOLFLOW_CONFIG__;
-  if (runtimeCfg?.API_URL) return runtimeCfg.API_URL.trim();
-  const buildUrl = import.meta.env.VITE_API_URL?.trim();
-  if (buildUrl && !/localhost|127\.0\.0\.1/.test(buildUrl)) return buildUrl;
-  if (/localhost|127\.0\.0\.1/.test(window.location.hostname)) return 'http://localhost:8000';
-  return '/api-proxy';
-}
-
-const CHAT_URL = `${resolveChatApiBaseUrl()}/api/v1/ai/chat`;
 
 // AI assistant avatar: shows the tenant's custom photo if configured,
 // otherwise falls back to a branded gradient badge with a bot icon.
@@ -78,22 +68,12 @@ export const ChatBot = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [sessionId] = useState(() => {
-    // Fallback for non-secure contexts (HTTP) where crypto.randomUUID is not available
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-      return crypto.randomUUID();
-    }
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0;
-      const v = c === 'x' ? r : (r & 0x3) | 0x8;
-      return v.toString(16);
-    });
-  });
+  const active = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { profile } = useAuth();
   const { tenant } = useTenant();
   const { settings } = useSettings();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   const assistantAvatarUrl = settings.ai_assistant_avatar_url;
   const assistantName =
@@ -107,20 +87,20 @@ export const ChatBot = () => {
     t("chatbot.suggestions.contactAdmin"),
   ];
 
-  // Initialize with welcome message
+  // Initialiser à chaque changement de session/établissement sans réutiliser l'historique.
   useEffect(() => {
-    if (messages.length === 0) {
-      const institutionName = tenant?.name || "votre établissement";
-      const greeting = profile?.first_name
-        ? `${t("dashboard.welcome")} ${profile.first_name} ! 👋`
-        : `${t("dashboard.welcome")} ! 👋`;
-
-      setMessages([{
-        role: "assistant",
-        content: `${greeting}\n\n${t("chatbot.welcome")}\n\n${institutionName}`,
-      }]);
-    }
-  }, [profile, tenant, t]);
+    const institutionName = tenant?.name || "votre établissement";
+    const greeting = profile?.first_name
+      ? `${t("dashboard.welcome")} ${profile.first_name} ! 👋`
+      : `${t("dashboard.welcome")} ! 👋`;
+    setMessages([{ role: "assistant", content: `${greeting}\n\n${t("chatbot.welcome")}\n\n${institutionName}` }]);
+    setIsLoading(false);
+    setInput("");
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [profile?.id, profile?.first_name, tenant?.id, tenant?.name, t]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -128,124 +108,42 @@ export const ChatBot = () => {
     }
   }, [messages]);
 
-  const streamChat = async (userMessages: Message[]) => {
-    const userContext = profile ? {
-      name: `${profile.first_name} ${profile.last_name}`,
-      email: profile.email,
-      role: 'user',
-    } : null;
-
-    const token = localStorage.getItem('schoolflow:access_token') || sessionStorage.getItem('schoolflow:access_token');
-    const lastTenantId = localStorage.getItem('last_tenant_id');
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-    if (lastTenantId) headers["X-Tenant-ID"] = lastTenantId;
-
-    const resp = await fetch(CHAT_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        messages: userMessages,
-        sessionId,
-        userContext,
-        tenantId: tenant?.id,
-        tenantName: tenant?.name,
-        userId: profile?.id,
-        language: i18n.language,
-      }),
-    });
-
-    if (resp.status === 402) throw new PlanRequiredError();
-    if (!resp.ok) {
-      const error = await resp.json();
-      throw new Error(error.error || "Connection error");
-    }
-
-    if (isJsonResponse(resp)) {
-      const reply = await readJsonChatReply(resp);
-      if (!reply) throw new Error("Invalid response");
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
-      return;
-    }
-
-    if (!resp.body) throw new Error("No response");
-
-    const reader = resp.body.getReader();
-    const decoder = new TextDecoder();
-    let textBuffer = "";
-    let assistantContent = "";
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      textBuffer += decoder.decode(value, { stream: true });
-
-      let newlineIndex: number;
-      while ((newlineIndex = textBuffer.indexOf("\n")) !== -1) {
-        let line = textBuffer.slice(0, newlineIndex);
-        textBuffer = textBuffer.slice(newlineIndex + 1);
-
-        if (line.endsWith("\r")) line = line.slice(0, -1);
-        if (line.startsWith(":") || line.trim() === "") continue;
-        if (!line.startsWith("data: ")) continue;
-
-        const jsonStr = line.slice(6).trim();
-        if (jsonStr === "[DONE]") break;
-
-        try {
-          const parsed = JSON.parse(jsonStr);
-          const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-          if (content) {
-            assistantContent += content;
-            setMessages((prev) => {
-              const last = prev[prev.length - 1];
-              if (last?.role === "assistant" && prev.length > 1) {
-                return prev.map((m, i) =>
-                  i === prev.length - 1 ? { ...m, content: assistantContent } : m
-                );
-              }
-              return [...prev, { role: "assistant", content: assistantContent }];
-            });
-          }
-        } catch {
-          textBuffer = line + "\n" + textBuffer;
-          break;
-        }
-      }
-    }
-  };
-
   const handleSend = async (text?: string) => {
-    const messageText = text || input.trim();
-    if (!messageText || isLoading) return;
-
-    const userMessage: Message = { role: "user", content: messageText };
-    const newMessages = [...messages, userMessage];
+    const messageText = (text ?? input).trim();
+    if (!messageText || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const newMessages: Message[] = [...messages, { role: "user", content: messageText }];
     setMessages(newMessages);
     setInput("");
     setIsLoading(true);
-
+    let response = "";
     try {
-      const apiMessages = newMessages
-        .slice(1)
-        .filter((m) => !m.planRequired)
+      const apiMessages = newMessages.slice(1)
+        .filter((m) => !m.planRequired && !m.incomplete)
         .map(({ role, content }) => ({ role, content }));
-      await streamChat(apiMessages);
+      await streamChatWithAI(apiMessages, controller.signal, (chunk) => {
+        if (controller.signal.aborted) return;
+        response += chunk;
+        const reply: Message = { role: "assistant", content: response };
+        setMessages([...newMessages, reply]);
+      });
     } catch (error) {
-      if (isPlanRequiredError(error)) {
-        setMessages((prev) => [...prev, { role: "assistant", content: "", planRequired: true }]);
-        return;
+      if (active.current !== controller) return;
+      if (controller.signal.aborted) {
+        setMessages([...newMessages, { role: "assistant", content: response || t("aiChat.stopped"), incomplete: true }]);
+      } else if (isPlanRequiredError(error)) {
+        setMessages([...newMessages, { role: "assistant", content: "", planRequired: true }]);
+      } else {
+        const message = error instanceof ChatStreamError && error.message ? error.message : t("aiChat.genericError");
+        toast.error(t("aiChat.toastError"));
+        setMessages([...newMessages, { role: "assistant", content: [response, message].filter(Boolean).join("\n\n"), incomplete: true }]);
       }
-      toast.error(error instanceof Error ? error.message : "Connection error");
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: "Sorry, an error occurred. Please try again." },
-      ]);
     } finally {
-      setIsLoading(false);
+      if (active.current === controller) {
+        active.current = null;
+        setIsLoading(false);
+      }
     }
   };
 
@@ -257,6 +155,9 @@ export const ChatBot = () => {
   };
 
   const clearChat = () => {
+    active.current?.abort();
+    active.current = null;
+    setIsLoading(false);
     const institutionName = tenant?.name || "votre établissement";
     setMessages([{
       role: "assistant",
@@ -347,6 +248,7 @@ export const ChatBot = () => {
                       )}
                     >
                       {message.planRequired ? <PlanRequiredNotice /> : message.content}
+                      {message.incomplete && <p className="text-xs opacity-70 mt-1">{t("aiChat.incomplete")}</p>}
                     </div>
                     {message.role === "user" && (
                       <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center flex-shrink-0">
@@ -397,12 +299,12 @@ export const ChatBot = () => {
                   aria-label={t("chatbot.inputLabel", "Votre message")}
                 />
                 <Button
-                  onClick={() => handleSend()}
-                  disabled={isLoading || !input.trim()}
+                  onClick={() => isLoading ? active.current?.abort() : handleSend()}
+                  disabled={!isLoading && !input.trim()}
                   size="icon"
-                  aria-label={t("chatbot.send", "Envoyer")}
+                  aria-label={isLoading ? t("aiChat.stop") : t("chatbot.send", "Envoyer")}
                 >
-                  <Send className="h-4 w-4" aria-hidden="true" />
+                  {isLoading ? <Square className="h-4 w-4" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
                 </Button>
               </div>
             </div>

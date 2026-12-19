@@ -3108,6 +3108,9 @@
     "viewPlans": "View plans"
   },
   "aiChat": {
+      "stop": "Stop generating",
+      "stopped": "Generation stopped.",
+      "incomplete": "Incomplete response",
     "defaultInstitution": "your institution",
     "greetingNamed": "Hello {{name}}! 👋",
     "greeting": "Hello! 👋",

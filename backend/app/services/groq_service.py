@@ -14,6 +14,8 @@ GSP-AI-01 : avec AI_PROVIDER_MODE=dsig_only, la passerelle IA DSIG (inférence
 locale) remplace toute la chaîne ci-dessus, sans aucun repli externe.
 """
 
+import asyncio
+import json
 import logging
 from typing import Any, AsyncGenerator, Optional
 
@@ -117,7 +119,7 @@ class _OpenAICompatibleClient:
 # ---------------------------------------------------------------------------
 
 # Contrat POST /v1/chat de la passerelle : un seul prompt (≤ 6000 caractères),
-# réponse ≤ 256 tokens, pas de streaming.
+# réponse ≤ 256 tokens, SSE réel sur /v1/chat/stream.
 DSIG_MAX_PROMPT_CHARS = 6000
 DSIG_MAX_TOKENS = 256
 
@@ -130,6 +132,7 @@ _DSIG_ERRORS = {
     ),
     "unavailable": "Le service IA local est indisponible. Veuillez réessayer plus tard.",
     "misconfigured": "Le service IA local est mal configuré. Contactez l'administrateur.",
+    "truncated": "La réponse est incomplète. Précisez votre question puis réessayez.",
 }
 _ROLE_LABELS = {"user": "Utilisateur", "assistant": "Assistant"}
 
@@ -183,6 +186,91 @@ class _DsigGatewayClient:
         self._headers = {"Authorization": f"Bearer {api_key}"}
         self._timeout = timeout
         self._transport = transport
+
+    async def stream(self, messages: list[dict[str, str]], max_tokens: int) -> AsyncGenerator[str, None]:
+        """Relay only actual SSE deltas; missing done is an explicit failure.
+        Closing this generator closes the upstream HTTP connection.
+        """
+        prompt = build_dsig_prompt(messages)
+        if prompt is None:
+            raise DsigGatewayError("too_large")
+        cap = max(1, min(max_tokens, DSIG_MAX_TOKENS))
+        body = {"prompt": prompt, "max_tokens": cap}
+        try:
+            async with asyncio.timeout(self._timeout):
+                async with httpx.AsyncClient(
+                    timeout=self._timeout, transport=self._transport, trust_env=False
+                ) as client:
+                    async with client.stream(
+                        "POST", self._url + "/stream", json=body,
+                        headers={**self._headers, "Accept": "text/event-stream"},
+                    ) as response:
+                        if response.status_code in (401, 403):
+                            raise DsigGatewayError("misconfigured")
+                        if response.status_code == 429:
+                            await response.aread()
+                            try:
+                                code = response.json()["error"]["code"]
+                            except (ValueError, KeyError, TypeError):
+                                code = None
+                            raise DsigGatewayError("quota" if code == "quota_exceeded" else "busy")
+                        if response.status_code in (413, 422):
+                            raise DsigGatewayError("too_large")
+                        if response.status_code != 200 or "text/event-stream" not in response.headers.get("content-type", ""):
+                            raise DsigGatewayError("unavailable")
+                        event = ""
+                        data_lines = []
+                        seen_text = False
+                        async for line in response.aiter_lines():
+                            if line.startswith(":"):
+                                continue
+                            if line.startswith("event:"):
+                                event = line[6:].lstrip()
+                            elif line.startswith("data:"):
+                                data_lines.append(line[5:].lstrip())
+                                if sum(map(len, data_lines)) > 64_000:
+                                    raise DsigGatewayError("unavailable")
+                            elif not line and data_lines:
+                                try:
+                                    payload = json.loads("\n".join(data_lines))
+                                    if not isinstance(payload, dict):
+                                        raise ValueError
+                                    if event == "delta":
+                                        text = payload.get("text")
+                                        if not isinstance(text, str):
+                                            raise ValueError
+                                        if text:
+                                            seen_text = seen_text or bool(text.strip())
+                                            yield text
+                                    elif event == "done":
+                                        usage = payload.get("usage")
+                                        if not seen_text or not isinstance(usage, dict):
+                                            raise ValueError
+                                        token_count = usage.get("completion_tokens")
+                                        if type(token_count) is not int or token_count < 0:
+                                            raise ValueError
+                                        if payload.get("finish_reason") == "length" or token_count >= cap:
+                                            raise DsigGatewayError("truncated")
+                                        return
+                                    elif event == "error":
+                                        code = payload.get("code")
+                                        reason = {
+                                            "quota_exceeded": "quota", "busy": "busy", "rate_limited": "busy",
+                                            "unauthorized": "misconfigured", "forbidden": "misconfigured",
+                                            "body_size": "too_large", "validation_error": "too_large",
+                                        }.get(code, "unavailable") if isinstance(code, str) else "unavailable"
+                                        raise DsigGatewayError(reason)
+                                    else:
+                                        raise ValueError
+                                except (ValueError, TypeError):
+                                    raise DsigGatewayError("unavailable") from None
+                                event, data_lines = "", []
+                            elif not line:
+                                event = ""
+                        raise DsigGatewayError("unavailable")
+        except (httpx.HTTPError, TimeoutError) as exc:
+            logger.warning("Flux IA DSIG interrompu : %s", type(exc).__name__)
+            raise DsigGatewayError("unavailable") from None
 
     async def complete(self, messages: list[dict[str, str]], max_tokens: int) -> dict[str, Any]:
         prompt = build_dsig_prompt(messages)
@@ -355,9 +443,11 @@ class GroqService:
             return
 
         if self._dsig:
-            # La passerelle ne diffuse pas : un seul fragment (réponse ou erreur).
-            result = await self._dsig_completion(messages, max_tokens)
-            yield result["content"]
+            # Aucun appel bloquant à /v1/chat, ni repli externe en cas d'erreur.
+            from contextlib import aclosing
+            async with aclosing(self._dsig.stream(messages, max_tokens or self._max_tokens)) as chunks:
+                async for chunk in chunks:
+                    yield chunk
             return
 
         tokens = max_tokens or self._max_tokens
@@ -512,6 +602,20 @@ class GroqService:
             A structured dict (stream=False) or an async generator (stream=True).
         """
         system_prompt = CHAT_SYSTEM_PROMPT.format(platform_name=platform_name)
+        max_tokens = None
+        if self._dsig:
+            system_prompt = (
+                f"Assistant de gestion scolaire de {platform_name}. "
+                "Réponds en français, clairement et brièvement. "
+                "Aide à naviguer (notes, présences, paiements, planning). "
+                "Redirige les questions hors contexte. Ne divulgue aucune donnée sensible. "
+                "N'invente ni données, ni chiffres, ni fonctions. "
+                "Pour un solde ou autre calcul financier, renvoie aux données calculées par l'application."
+            )
+            # Budget adapté au contexte sans couper le dernier message.
+            # Un plafond atteint est signalé, pas présenté comme réponse achevée.
+            max_tokens = 128 if len(message) <= 120 and not history else DSIG_MAX_TOKENS
+            history = (history or [])[-8:]
         messages: list[dict[str, str]] = [
             {"role": "system", "content": system_prompt},
         ]
@@ -520,9 +624,9 @@ class GroqService:
         messages.append({"role": "user", "content": message})
 
         if stream:
-            return self._stream_completion(messages, temperature=0.7)
+            return self._stream_completion(messages, max_tokens=max_tokens, temperature=0.7)
 
-        return await self._full_completion(messages, temperature=0.7)
+        return await self._full_completion(messages, max_tokens=max_tokens, temperature=0.7)
 
     async def audit_analysis(
         self,

@@ -97,16 +97,85 @@ def test_dsig_only_answers_through_gateway_without_external_provider(dsig):
     assert "Utilisateur : Comment saisir une note ?" in body["prompt"]
 
 
-def test_dsig_only_streaming_yields_single_chunk(dsig):
+class _Stream(httpx.AsyncByteStream):
+    def __init__(self, chunks):
+        self.chunks = chunks
+        self.closed = False
+        self.sent = 0
+
+    async def __aiter__(self):
+        for chunk in self.chunks:
+            self.sent += 1
+            yield chunk
+
+    async def aclose(self):
+        self.closed = True
+
+
+def test_dsig_only_streaming_yields_real_chunks_and_closes(dsig):
+    upstream = _Stream([
+        b'event: delta\ndata: {"text":"Bon"}\n\n',
+        b'event: delta\ndata: {"text":"jour"}\n\n',
+        b'event: done\ndata: {"model":"qwen3:8b","usage":{"completion_tokens":2}}\n\n',
+    ])
+
+    def handler(request):
+        assert str(request.url) == URL + "/v1/chat/stream"
+        assert request.headers["authorization"] == f"Bearer {KEY}"
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=upstream)
+
     gw = _Gateway()
+    gw.handler = handler
     service = dsig(gw)
 
     async def collect():
         chunks = await service.chat_completion("Bonjour", stream=True)
-        return [c async for c in chunks]
+        assert await anext(chunks) == "Bon"
+        assert upstream.sent == 1  # second fragment pas encore consommé
+        assert await anext(chunks) == "jour"
+        with pytest.raises(StopAsyncIteration):
+            await anext(chunks)
 
-    assert run(collect()) == ["Réponse locale"]
+    run(collect())
+    assert upstream.closed
 
+
+def test_dsig_stream_closes_on_consumer_cancel(dsig):
+    upstream = _Stream([b'event: delta\ndata: {"text":"Bon"}\n\n'] * 2)
+    gw = _Gateway()
+    gw.handler = lambda _request: httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=upstream)
+    service = dsig(gw)
+
+    async def collect():
+        chunks = await service.chat_completion("Bonjour", stream=True)
+        assert await anext(chunks) == "Bon"
+        await chunks.aclose()
+
+    run(collect())
+    assert upstream.closed and upstream.sent == 1
+
+
+@pytest.mark.parametrize("terminal,reason", [
+    (b'', "unavailable"),
+    (b'event: error\ndata: {"code":"quota_exceeded"}\n\n', "quota"),
+    (b'event: done\ndata: {"usage":{"completion_tokens":128},"finish_reason":"length"}\n\n', "truncated"),
+    (b'event: done\ndata: not-json\n\n', "unavailable"),
+])
+def test_dsig_stream_errors_are_terminal(dsig, terminal, reason):
+    upstream = _Stream([b'event: delta\ndata: {"text":"Bon"}\n\n', terminal])
+    gw = _Gateway()
+    gw.handler = lambda _request: httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=upstream)
+    service = dsig(gw)
+
+    async def collect():
+        chunks = await service.chat_completion("Bonjour", stream=True)
+        assert await anext(chunks) == "Bon"
+        with pytest.raises(svc_module.DsigGatewayError) as err:
+            await anext(chunks)
+        assert err.value.reason == reason
+
+    run(collect())
+    assert upstream.closed
 
 @pytest.mark.parametrize(("gateway", "error", "fragment"), [
     (_Gateway(503, {"error": {"code": "no_model_available"}}), "dsig_unavailable", "indisponible"),
@@ -258,3 +327,24 @@ def test_config_default_is_external(monkeypatch):
 def test_config_refuses_incomplete_dsig_only(overrides, message):
     with pytest.raises(ValidationError, match=message):
         _settings(**overrides)
+
+
+def test_stream_read_timeout_releases_connection(dsig):
+    class SlowStream(_Stream):
+        async def __aiter__(self):
+            yield b'event: delta\ndata: {"text":"Bon"}\n\n'
+            raise httpx.ReadTimeout("timeout")
+
+    upstream = SlowStream([])
+    gw = _Gateway()
+    gw.handler = lambda _request: httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=upstream)
+
+    async def collect():
+        chunks = await dsig(gw).chat_completion("Bonjour", stream=True)
+        assert await anext(chunks) == "Bon"
+        with pytest.raises(svc_module.DsigGatewayError) as err:
+            await anext(chunks)
+        assert err.value.reason == "unavailable"
+
+    run(collect())
+    assert upstream.closed

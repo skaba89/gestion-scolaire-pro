@@ -1,224 +1,88 @@
-import { useState, useCallback, useRef } from "react";
-import { apiClient } from "../api/client";
-import { isJsonResponse, readJsonChatReply } from "../lib/ai-chat-response";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { streamChatWithAI } from "../queries/ai";
+import { ChatStreamError } from "../lib/ai-chat-response";
+import { useTranslation } from "react-i18next";
+import { useTenant } from "@/contexts/TenantContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp: Date;
+  incomplete?: boolean;
 }
 
 interface UseAIStreamOptions {
   onError?: (error: string) => void;
 }
 
-// Reuse the fully-resolved base URL from apiClient (runtime config + build-time env + defaults)
-// This avoids duplicating URL resolution logic and ensures AI streaming uses the same host.
-const CHAT_URL = `${apiClient.defaults.baseURL}/ai/chat`;
-
 export function useAIStream(options: UseAIStreamOptions = {}) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const active = useRef<AbortController | null>(null);
+  const { t } = useTranslation();
+  const { tenant } = useTenant();
+  const { profile } = useAuth();
+
+  useEffect(() => {
+    setMessages([]);
+    setIsStreaming(false);
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [tenant?.id, profile?.id]);
 
   const sendMessage = useCallback(async (
     userMessage: string,
-    context?: {
-      tenantId?: string;
-      tenantName?: string;
-      language?: string;
-      systemContext?: string;
-    }
+    context?: { tenantId?: string; tenantName?: string; language?: string; systemContext?: string }
   ) => {
-    if (!userMessage.trim() || isStreaming) return;
-
-    // Add user message
-    const userMsg: Message = {
-      role: "user",
-      content: userMessage,
-      timestamp: new Date(),
-    };
-    
-    setMessages(prev => [...prev, userMsg]);
+    if (!userMessage.trim() || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const newMessages: Message[] = [...messages, { role: "user", content: userMessage, timestamp: new Date() }];
+    setMessages(newMessages);
     setIsStreaming(true);
-
-    // Prepare messages for API
-    const apiMessages = [
-      ...messages.map(m => ({ role: m.role, content: m.content })),
-      { 
-        role: "user" as const, 
-        content: context?.systemContext 
-          ? `${context.systemContext}\n\nQuestion: ${userMessage}`
-          : userMessage 
-      }
-    ];
-
-    abortControllerRef.current = new AbortController();
-
+    let response = "";
+    const timestamp = new Date();
     try {
-      const token = localStorage.getItem('schoolflow:access_token') || sessionStorage.getItem('schoolflow:access_token');
-      const lastTenantId = localStorage.getItem('last_tenant_id');
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-      if (lastTenantId) headers["X-Tenant-ID"] = lastTenantId;
-
-      const resp = await fetch(CHAT_URL, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          messages: apiMessages,
-          tenantId: context?.tenantId,
-          tenantName: context?.tenantName,
-          language: context?.language || "fr",
-        }),
-        signal: abortControllerRef.current.signal,
+      const apiMessages = [
+        ...messages.filter(m => !m.incomplete).map(({ role, content }) => ({ role, content })),
+        { role: "user" as const, content: context?.systemContext
+          ? `${context.systemContext}\n\nQuestion: ${userMessage}`
+          : userMessage },
+      ];
+      await streamChatWithAI(apiMessages, controller.signal, (chunk) => {
+        if (controller.signal.aborted) return;
+        response += chunk;
+        setMessages([...newMessages, { role: "assistant", content: response, timestamp }]);
       });
-
-      // Handle error responses
-      if (!resp.ok) {
-        const errorData = await resp.json().catch(() => ({}));
-        const errorMessage = errorData.error || "Une erreur s'est produite";
-        options.onError?.(errorMessage);
-        
-        setMessages(prev => [...prev, {
-          role: "assistant",
-          content: errorMessage,
-          timestamp: new Date(),
-        }]);
-        setIsStreaming(false);
-        return;
-      }
-
-      if (isJsonResponse(resp)) {
-        const reply = await readJsonChatReply(resp);
-        if (!reply) throw new Error("Invalid response");
-        setMessages(prev => [...prev, {
-          role: "assistant",
-          content: reply,
-          timestamp: new Date(),
-        }]);
-        return;
-      }
-
-      if (!resp.body) {
-        throw new Error("No response body");
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let textBuffer = "";
-      let assistantContent = "";
-      let streamDone = false;
-
-      // Add initial assistant message
-      setMessages(prev => [...prev, {
-        role: "assistant",
-        content: "",
-        timestamp: new Date(),
-      }]);
-
-      while (!streamDone) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        textBuffer += decoder.decode(value, { stream: true });
-
-        let newlineIndex: number;
-        while ((newlineIndex = textBuffer.indexOf("\n")) !== -1) {
-          let line = textBuffer.slice(0, newlineIndex);
-          textBuffer = textBuffer.slice(newlineIndex + 1);
-
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (line.startsWith(":") || line.trim() === "") continue;
-          if (!line.startsWith("data: ")) continue;
-
-          const jsonStr = line.slice(6).trim();
-          if (jsonStr === "[DONE]") {
-            streamDone = true;
-            break;
-          }
-
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-            if (content) {
-              assistantContent += content;
-              setMessages(prev => {
-                const updated = [...prev];
-                const lastIndex = updated.length - 1;
-                if (lastIndex >= 0 && updated[lastIndex].role === "assistant") {
-                  updated[lastIndex] = {
-                    ...updated[lastIndex],
-                    content: assistantContent,
-                  };
-                }
-                return updated;
-              });
-            }
-          } catch {
-            // Incomplete JSON, put it back
-            textBuffer = line + "\n" + textBuffer;
-            break;
-          }
-        }
-      }
-
-      // Final flush
-      if (textBuffer.trim()) {
-        for (let raw of textBuffer.split("\n")) {
-          if (!raw) continue;
-          if (raw.endsWith("\r")) raw = raw.slice(0, -1);
-          if (raw.startsWith(":") || raw.trim() === "") continue;
-          if (!raw.startsWith("data: ")) continue;
-          const jsonStr = raw.slice(6).trim();
-          if (jsonStr === "[DONE]") continue;
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-            if (content) {
-              assistantContent += content;
-              setMessages(prev => {
-                const updated = [...prev];
-                const lastIndex = updated.length - 1;
-                if (lastIndex >= 0 && updated[lastIndex].role === "assistant") {
-                  updated[lastIndex] = {
-                    ...updated[lastIndex],
-                    content: assistantContent,
-                  };
-                }
-                return updated;
-              });
-            }
-          } catch { /* ignore */ }
-        }
-      }
     } catch (error) {
-      if ((error as Error).name !== "AbortError") {
-        options.onError?.("Erreur de connexion. Veuillez réessayer.");
-      }
+      if (active.current !== controller) return;
+      const message = controller.signal.aborted
+        ? t("aiChat.stopped")
+        : error instanceof ChatStreamError && error.message ? error.message : t("aiChat.genericError");
+      if (!controller.signal.aborted) options.onError?.(message);
+      setMessages([...newMessages, {
+        role: "assistant", content: [response, message].filter(Boolean).join("\n\n"),
+        timestamp, incomplete: true,
+      }]);
     } finally {
-      setIsStreaming(false);
-      abortControllerRef.current = null;
+      if (active.current === controller) {
+        active.current = null;
+        setIsStreaming(false);
+      }
     }
-  }, [messages, isStreaming, options]);
+  }, [messages, options, t]);
 
   const clearHistory = useCallback(() => {
+    active.current?.abort();
+    active.current = null;
     setMessages([]);
+    setIsStreaming(false);
   }, []);
 
-  const stopStream = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-  }, []);
+  const stopStream = useCallback(() => active.current?.abort(), []);
 
-  return {
-    messages,
-    isStreaming,
-    sendMessage,
-    clearHistory,
-    stopStream,
-  };
+  return { messages, isStreaming, sendMessage, clearHistory, stopStream };
 }
