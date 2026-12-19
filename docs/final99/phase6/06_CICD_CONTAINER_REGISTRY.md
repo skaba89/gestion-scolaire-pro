@@ -46,3 +46,30 @@ Les deux images portent les étiquettes OCI `revision` et `source`. Commandes : 
 2. **SHA démarré** : `deploy.sh` compare `release_sha` renvoyé par `/api/health/ready` au SHA court de `HEAD` et échoue sinon (avec retour arrière documenté).
 3. **Chaîne d'approvisionnement** : épingler les actions par SHA ; SBOM et provenance (`docker buildx build --sbom=true --provenance=mode=max`) ; scan Trivy de l'image publiée ; `USER` non privilégié pour le frontend (nginx non root, port > 1024, à vérifier avec Caddy).
 4. Avec ton accord et un accès en lecture seule : exercer un déploiement en recette et mesurer CPU, RAM, durée et interruption, avant/après.
+
+## Mise à jour du 2026-12-19 — porte de qualité livrée (#837) et observée
+
+Code : `publish-images.yml` est déclenché par `workflow_run` après « CI » sur `main` ; le job `gate` exige une CI `push` réussie du **même SHA** ; actions épinglées par SHA ; `docker buildx build --sbom=true --provenance=mode=max`. `deploy.sh` compare désormais `release_sha` au SHA court de `HEAD` et échoue (code 5, indication de retour arrière) en cas d'écart.
+
+Observé sur GitHub (preuves = identifiants de runs) :
+
+| Commit `main` | CI | Publication | Constat |
+|---|---|---|---|
+| `238963c2` | 50346456206 **annulée** | `workflow_run` 50352122380 **skipped** | une CI non réussie ne publie plus rien |
+| `b0dd27ff` (#837) | 50352058689 succès | 50355437426 succès | publication après la CI verte |
+| `d09c8266` | 50357640042 succès | 50361244004 succès | idem |
+| `8e4f4000` | 50431703219 succès | 50433562882 succès : jobs « CI verte du commit », « Publish api », « Publish frontend » | journal : `generating sbom using docker.io/docker/buildkit-syft-scanner`, `exporting attestation manifest sha256:37c642ff…`, `pushing manifest for …-api:8e4f4000…@sha256:54c7fcb7…` |
+
+Couleurs mises à jour :
+
+| Exigence | Avant | Maintenant |
+|---|---|---|
+| Aucune publication avant validation des contrôles | ROUGE | **VERT** (code + 4 observations) |
+| SBOM et provenance | ORANGE | **VERT** pour la production (attestations BuildKit poussées avec l'image) ; non vérifiées côté VPS (pas de `docker buildx imagetools inspect` exécuté d'ici, Docker local indisponible) |
+| Actions épinglées (publication) | ORANGE | **VERT** pour `publish-images.yml` |
+| SHA démarré = SHA demandé | ORANGE | **VERT (code)**, non exercé (aucun déploiement depuis) |
+| Scan de l'image publiée | ORANGE | ORANGE (`image-scan.yml` vert sur `8e4f4000`, mais il construit sa propre image : le scan du digest publié reste à faire) |
+| Frontend exécuté en root | ORANGE | ORANGE (inchangé) |
+| Déploiement exercé, mesures avant/après | GRIS | GRIS (pas d'accès au VPS depuis ce poste) |
+
+Effet : l'image publiée est maintenant une **liste de manifestes** (image + attestation) ; `docker pull` par étiquette la résout normalement, mais le premier déploiement après #837 devra le confirmer.
