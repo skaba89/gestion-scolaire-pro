@@ -1,4 +1,4 @@
-import { EducationModuleGate, EducationModuleFeature } from "@/components/EducationModuleGate";
+import { EducationModuleGate } from "@/components/EducationModuleGate";
 import { Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
@@ -16,7 +16,6 @@ import {
   BarChart3,
   CalendarCheck
 } from "lucide-react";
-import { ChatBot } from "@/components/chat/ChatBot";
 import { ResponsiveSidebar } from "@/components/layouts/ResponsiveSidebar";
 import { sidebarOffsetClass, useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
 import { cn } from "@/lib/utils";
@@ -73,8 +72,7 @@ export const ParentLayout = () => {
       {/* Mobile Bottom Nav */}
       <MobileBottomNav items={mobileNavItems} />
 
-      {/* ChatBot */}
-      <EducationModuleFeature module="ai"><ChatBot /></EducationModuleFeature>
+      {/* Assistant IA réservé au personnel (décision du 2026-12-19, IA-2) : pas de ChatBot ici */}
     </div>
   );
 };
