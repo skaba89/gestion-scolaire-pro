@@ -19,8 +19,8 @@
 
 | # | Constat | Preuve | Gravité | Correction proposée |
 |---|---|---|---|---|
-| IA-1 | Le module « ai » d'un établissement n'est contrôlé **que par l'interface** (`EducationModuleFeature module="ai"`, `App.tsx:136`, `DepartmentLayout.tsx:87`). `POST /ai/chat` ne le vérifie pas : un appel direct à l'API fonctionne même si l'établissement a désactivé l'IA | `core/ai.py` n'importe aucune garde de module | **ORANGE** (impact nul en production tant qu'aucun fournisseur n'est configuré, cf. phase 5) | Ajouter une dépendance serveur « module ai actif pour le tenant » sur `/ai/*`, avec un test rouge avant |
-| IA-2 | En mode `external`, **tout rôle**, élèves compris (donc des mineurs), peut envoyer du texte libre à un fournisseur hors UE, sans filtre de données personnelles | `_chat_user` = `get_current_user` | **ORANGE** (bloquant avant toute activation) | Décision : rôles autorisés (proposition : personnel uniquement) ; `dsig_only` pour les données scolaires ; DPIA |
+| IA-1 | ~~Module « ai » contrôlé seulement par l'interface~~ **Constat retiré le 2026-12-19 (erreur d'analyse)** : `get_current_user` applique déjà côté serveur le garde par chemin (`security.py:574-580`, `module_for_path`), et `/ai` appartient au module « ai » (`education_paths.py:14`). Seule réserve : un établissement dont les modules n'ont **jamais été configurés** (`education_modules_configured` différent de `True`) garde l'accès historique à tous les modules, IA comprise | `security.py:574-580` ; `education_paths.py:14` | Faible (réserve historique) | Aucune correction de code. Point à décider : faut-il exiger une configuration explicite avant d'ouvrir l'IA ? |
+| IA-2 | En mode `external`, **tout rôle**, élèves compris (donc des mineurs), pouvait envoyer du texte libre à un fournisseur hors UE | `_chat_user` = `get_current_user` | ORANGE → **corrigé par #845** (décision du propriétaire du 2026-12-19) | Liste blanche `AI_CHAT_ROLES` (personnel uniquement, rôle inconnu refusé) ; assistant retiré des espaces parent et élève ; tests rouges avant / verts après. Restent : `dsig_only` et DPIA |
 | IA-3 | `tenantName` (corps de requête, 200 caractères maximum) et `platform_name` (audit) sont **choisis par le client** et insérés dans le prompt système | `core/ai.py:170-176` et `/audit` | Faible (l'utilisateur ne vise que sa propre session) | Prendre uniquement le nom du tenant côté serveur (`current_user["tenant_name"]`) |
 | IA-4 | `/ai/audit` accepte n'importe quelles données du client, qui peuvent être des données d'élèves envoyées au fournisseur | `AuditRequest.data: Any` | ORANGE (code mort côté interface) | Retirer l'endpoint, ou le restreindre à des agrégats calculés par le serveur |
 | IA-5 | Calculs financiers produits par le modèle (erreur observée en phase 5 : 2 500 000 − 1 750 000 → « 250 000 ») | phase 5 P513 | ORANGE | Les montants viennent du code (SQL) ; le modèle reformule seulement. Couvert par la catégorie C du jeu d'évaluation (`13_QUALIFICATION_IA_RAG.md`) |
@@ -30,10 +30,10 @@ Aucune donnée n'est envoyée à une IA en production aujourd'hui, puisqu'aucun 
 
 ## 3. Conditions avant toute activation en production (proposition)
 
-1. IA-1 et IA-2 corrigés (garde serveur du module + rôles autorisés).
+1. IA-2 corrigé (#845). Le garde serveur du module existe déjà (IA-1 retiré).
 2. `AI_PROVIDER_MODE=dsig_only` (passerelle sous contrôle, aucun fournisseur externe pour les données scolaires).
 3. DPIA rédigée et **validée par le propriétaire**. Traitement de données personnelles par l'IA = décision réservée.
 4. Jeu d'évaluation `13_QUALIFICATION_IA_RAG.md` exécuté sur la passerelle de **démo**, avec des données synthétiques, et des seuils atteints.
 5. IA-4 : endpoint retiré ou restreint.
 
-Les corrections IA-1, IA-3 et IA-4 touchent l'auth, le contrat d'API et le RBAC : plan + OK requis.
+Les corrections IA-3 et IA-4 touchent le contrat d'API : plan + OK requis.
