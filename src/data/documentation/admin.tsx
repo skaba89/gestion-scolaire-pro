@@ -201,7 +201,7 @@ export const getAdminDocs = (
             description: "Gestion comptable de la scolarité.",
             features: [
                 "Facturation automatique",
-                "Paiements Stripe",
+                "Paiements Mobile Money (passerelles configurées par l'établissement)",
                 "Relances impayés"
             ],
             howToUse: [

@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Wallet, Save, CreditCard, CheckCircle, Globe, AlertCircle, Smartphone } from "lucide-react";
+import { Wallet, Save, CheckCircle, Globe, AlertCircle, Smartphone } from "lucide-react";
 
 interface FinanceConfig {
   currency: string;
@@ -615,29 +615,6 @@ const FinanceSettings = () => {
           <p className="text-xs text-muted-foreground">
             Utilisé quand le personnel initie un paiement Mobile Money depuis une facture.
           </p>
-        </div>
-
-        {/* Online Payments (Stripe) */}
-        <div className="flex items-center justify-between p-4 rounded-lg border bg-card">
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-primary" />
-              <Label className="text-base font-medium">Paiements par Carte Bancaire</Label>
-              {formData.enableOnlinePayments && (
-                <Badge variant="outline" className="gap-1 bg-green-500/10 text-green-700 border-green-500/30">
-                  <CheckCircle className="w-3 h-3" />
-                  Actif
-                </Badge>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Permettre les paiements par carte bancaire via Stripe
-            </p>
-          </div>
-          <Switch
-            checked={formData.enableOnlinePayments}
-            onCheckedChange={(checked) => setFormData({ ...formData, enableOnlinePayments: checked })}
-          />
         </div>
 
         <div className="flex justify-end">

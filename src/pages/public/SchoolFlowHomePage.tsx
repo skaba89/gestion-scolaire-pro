@@ -473,7 +473,7 @@ export default function SchoolFlowHomePage() {
 
             {/* Trust badges */}
             <div className="flex flex-wrap gap-4 pt-2">
-              {["Outils RGPD intégrés", "Hébergé en France"].map((badge) => (
+              {["Outils RGPD intégrés"].map((badge) => (
                 <div key={badge} className="flex items-center gap-1.5 text-gray-500 text-sm">
                   <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
                   {badge}
@@ -761,8 +761,6 @@ export default function SchoolFlowHomePage() {
             <div className="flex items-center gap-2 text-xs">
               <Shield className="w-3.5 h-3.5 text-green-400" />
               <span className="text-green-400">Outils RGPD intégrés</span>
-              <span className="mx-2 text-gray-700">|</span>
-              <span>Hébergé en France</span>
             </div>
           </div>
         </div>
