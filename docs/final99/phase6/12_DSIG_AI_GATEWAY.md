@@ -1,0 +1,39 @@
+# P607 — Audit du connecteur IA et de la passerelle DSIG
+
+- **Date** : 2026-12-19. **Base** : `origin/main`, lecture du code uniquement.
+- **Aucun appel à un modèle. Aucune donnée réelle. Aucun accès à la passerelle depuis ce poste.**
+- **Référence** : `docs/final99/phase5/08_DSIG_AI_GATEWAY.md` (état des environnements, P511–P513).
+- Les modes `external` / `dsig_only` viennent de #711 et `config.py:444-519`.
+
+## 1. Surface
+
+| Élément | Code | Constat |
+|---|---|---|
+| `POST /ai/chat` | `core/ai.py:125` | Tout utilisateur **authentifié**, avec l'offre `standard` (`require_plan`). Limite de 20 requêtes/min **par compte**. Message de 4 000 caractères maximum, historique de 20 tours. Les tours `system` venant du client sont filtrés (`_bounded_history`) |
+| `POST /ai/audit` | `core/ai.py:227` | Permission `ai:audit` (direction), 10 requêtes/min, `data` **arbitraire** de 50 Ko maximum. L'interface ne l'appelle pas (phase 5 : `AIAuditButton` n'est importé nulle part) |
+| Fournisseur | `services/groq_service.py` | Mode `external` **par défaut** (`config.py:448`) : Groq, puis des replis compatibles OpenAI. Mode `dsig_only` : la passerelle seule, avec un prompt aplati de 6 000 caractères maximum. Le démarrage est **refusé** sans URL, sans clé de 32 caractères et sans `DSIG_AI_SYNTHETIC_DATA=1` (`config.py:509-519`) |
+| Accès aux données | — | L'assistant **n'a aucun outil** : aucune lecture SQL, aucune écriture. Il ne voit que ce que l'utilisateur tape |
+| Journaux | #826 | Pas d'e-mail ; l'erreur du fournisseur n'est pas renvoyée au client |
+
+## 2. Constats
+
+| # | Constat | Preuve | Gravité | Correction proposée |
+|---|---|---|---|---|
+| IA-1 | Le module « ai » d'un établissement n'est contrôlé **que par l'interface** (`EducationModuleFeature module="ai"`, `App.tsx:136`, `DepartmentLayout.tsx:87`). `POST /ai/chat` ne le vérifie pas : un appel direct à l'API fonctionne même si l'établissement a désactivé l'IA | `core/ai.py` n'importe aucune garde de module | **ORANGE** (impact nul en production tant qu'aucun fournisseur n'est configuré, cf. phase 5) | Ajouter une dépendance serveur « module ai actif pour le tenant » sur `/ai/*`, avec un test rouge avant |
+| IA-2 | En mode `external`, **tout rôle**, élèves compris (donc des mineurs), peut envoyer du texte libre à un fournisseur hors UE, sans filtre de données personnelles | `_chat_user` = `get_current_user` | **ORANGE** (bloquant avant toute activation) | Décision : rôles autorisés (proposition : personnel uniquement) ; `dsig_only` pour les données scolaires ; DPIA |
+| IA-3 | `tenantName` (corps de requête, 200 caractères maximum) et `platform_name` (audit) sont **choisis par le client** et insérés dans le prompt système | `core/ai.py:170-176` et `/audit` | Faible (l'utilisateur ne vise que sa propre session) | Prendre uniquement le nom du tenant côté serveur (`current_user["tenant_name"]`) |
+| IA-4 | `/ai/audit` accepte n'importe quelles données du client, qui peuvent être des données d'élèves envoyées au fournisseur | `AuditRequest.data: Any` | ORANGE (code mort côté interface) | Retirer l'endpoint, ou le restreindre à des agrégats calculés par le serveur |
+| IA-5 | Calculs financiers produits par le modèle (erreur observée en phase 5 : 2 500 000 − 1 750 000 → « 250 000 ») | phase 5 P513 | ORANGE | Les montants viennent du code (SQL) ; le modèle reformule seulement. Couvert par la catégorie C du jeu d'évaluation (`13_QUALIFICATION_IA_RAG.md`) |
+| IA-6 | Aucun journal d'usage par tenant (volumes, refus) exploitable pour un quota commercial | — | Faible | Compteur agrégé sans contenu de message |
+
+Aucune donnée n'est envoyée à une IA en production aujourd'hui, puisqu'aucun fournisseur n'est configuré (relevé de la phase 5, **non revérifié** depuis ce poste).
+
+## 3. Conditions avant toute activation en production (proposition)
+
+1. IA-1 et IA-2 corrigés (garde serveur du module + rôles autorisés).
+2. `AI_PROVIDER_MODE=dsig_only` (passerelle sous contrôle, aucun fournisseur externe pour les données scolaires).
+3. DPIA rédigée et **validée par le propriétaire**. Traitement de données personnelles par l'IA = décision réservée.
+4. Jeu d'évaluation `13_QUALIFICATION_IA_RAG.md` exécuté sur la passerelle de **démo**, avec des données synthétiques, et des seuils atteints.
+5. IA-4 : endpoint retiré ou restreint.
+
+Les corrections IA-1, IA-3 et IA-4 touchent l'auth, le contrat d'API et le RBAC : plan + OK requis.
