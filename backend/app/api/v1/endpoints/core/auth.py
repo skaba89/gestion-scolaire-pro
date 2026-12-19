@@ -783,7 +783,7 @@ async def change_password(
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
-    if not verify_password(body.current_password, getattr(user, "password_hash", None)):
+    if not await run_in_threadpool(verify_password, body.current_password, getattr(user, "password_hash", None)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect")
 
     validate_password_strength(body.new_password)
@@ -797,7 +797,7 @@ async def change_password(
         for i in range(5):
             hist_key = f"sfp:pw_history:{user_id}:{i}"
             old_hash = await client.get(hist_key)
-            if old_hash and verify_password(body.new_password, old_hash):
+            if old_hash and await run_in_threadpool(verify_password, body.new_password, old_hash):
                 raise HTTPException(
                     status_code=422,
                     detail="Ce mot de passe a été utilisé récemment. Veuillez en choisir un différent."
@@ -817,7 +817,7 @@ async def change_password(
     except Exception as exc:
         logger.warning("Password history check failed (Redis unavailable): %s", exc)
 
-    user.password_hash = get_password_hash(body.new_password)
+    user.password_hash = await run_in_threadpool(get_password_hash, body.new_password)
     user.updated_at = datetime.now(timezone.utc)
     db.commit()
 
@@ -978,7 +978,7 @@ async def reset_forced_password(
         for i in range(5):
             hist_key = f"sfp:pw_history:{user_id}:{i}"
             old_hash = await client.get(hist_key)
-            if old_hash and verify_password(body.new_password, old_hash):
+            if old_hash and await run_in_threadpool(verify_password, body.new_password, old_hash):
                 raise HTTPException(
                     status_code=422,
                     detail="Ce mot de passe a été utilisé récemment. Veuillez en choisir un différent."
@@ -995,7 +995,7 @@ async def reset_forced_password(
     except Exception as exc:
         logger.warning("Password history check failed (Redis unavailable): %s", exc)
 
-    user.password_hash = get_password_hash(body.new_password)
+    user.password_hash = await run_in_threadpool(get_password_hash, body.new_password)
     # Clear the forced password change flag so the user is not prompted again
     if hasattr(user, "must_change_password"):
         user.must_change_password = False
@@ -1090,7 +1090,7 @@ async def register(
 
     # 4. Create user with hashed password
     new_id = str(uuid.uuid4())
-    password_hash = get_password_hash(body.password)
+    password_hash = await run_in_threadpool(get_password_hash, body.password)
 
     new_user = User(
         id=new_id,
@@ -1287,7 +1287,7 @@ async def register_school(
         username=body.email,
         first_name=body.first_name,
         last_name=body.last_name,
-        password_hash=get_password_hash(body.password),
+        password_hash=await run_in_threadpool(get_password_hash, body.password),
         tenant_id=tenant.id,
         is_active=True,
     )
@@ -1631,7 +1631,7 @@ async def login_diagnostics(
         else:
             password_check = "skipped"
             if settings.ADMIN_DEFAULT_PASSWORD and admin.password_hash:
-                password_check = "ok" if verify_password(settings.ADMIN_DEFAULT_PASSWORD, admin.password_hash) else "mismatch"
+                password_check = "ok" if await run_in_threadpool(verify_password, settings.ADMIN_DEFAULT_PASSWORD, admin.password_hash) else "mismatch"
             result["components"]["admin_user"] = {
                 "status": "exists",
                 "is_active": bool(admin.is_active),
@@ -1814,7 +1814,7 @@ async def reset_password(
         for i in range(5):
             hist_key = f"sfp:pw_history:{user_id}:{i}"
             old_hash = await client.get(hist_key)
-            if old_hash and verify_password(body.new_password, old_hash):
+            if old_hash and await run_in_threadpool(verify_password, body.new_password, old_hash):
                 raise HTTPException(
                     status_code=422,
                     detail="Ce mot de passe a été utilisé récemment. Veuillez en choisir un différent."
@@ -1843,7 +1843,7 @@ async def reset_password(
         )
 
     # Update password
-    user.password_hash = get_password_hash(body.new_password)
+    user.password_hash = await run_in_threadpool(get_password_hash, body.new_password)
     user.must_change_password = False
     user.updated_at = datetime.now(timezone.utc)
     db.commit()
