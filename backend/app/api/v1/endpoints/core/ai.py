@@ -130,6 +130,14 @@ class AuditRequest(BaseModel):
     )
 
 
+def _server_platform_name(current_user: dict) -> str:
+    """Nom inséré dans le prompt système : uniquement celui du tenant lu en base
+    par get_current_user (IA-3, docs/final99/phase6/12_DSIG_AI_GATEWAY.md).
+    `tenantName` / `platform_name` du client restent acceptés pour la
+    rétrocompatibilité du contrat, mais ne sont jamais recopiés dans le prompt."""
+    return current_user.get("tenant_name") or "Academy Guinéenne"
+
+
 # `POST /ai/generate/` (retiré le 2026-11-11) renvoyait un résumé et un QCM
 # FICTIFS (« Résumé généré par IA pour la leçon … », « Question 1 générée par
 # IA? ») que la page e-learning présentait comme du contenu généré. Aucune
@@ -178,15 +186,7 @@ async def chat(
             detail=f"Message trop long : {MAX_MESSAGE_CHARS} caractères maximum.",
         )
 
-    # Determine the platform name to use in AI responses
-    # If tenant name is provided (tenant context), use it instead of "Academy Guinéenne"
-    platform_name = "Academy Guinéenne"
-    if isinstance(body, ChatRequestV2) and body.tenantName:
-        platform_name = body.tenantName
-
-    # Also check current_user tenant if available
-    if platform_name == "Academy Guinéenne" and current_user.get("tenant_name"):
-        platform_name = current_user["tenant_name"]
+    platform_name = _server_platform_name(current_user)
 
     logger.info(
         "AI chat request from user_id=%s platform=%s (stream=%s)",
@@ -260,9 +260,7 @@ async def audit(
             detail=f"Données trop volumineuses : {MAX_AUDIT_DATA_BYTES // 1000} Ko maximum.",
         )
     # Determine platform name for branded audit responses
-    platform_name = req.platform_name or "Academy Guinéenne"
-    if platform_name == "Academy Guinéenne" and current_user.get("tenant_name"):
-        platform_name = current_user["tenant_name"]
+    platform_name = _server_platform_name(current_user)
 
     logger.info(
         "AI audit request from user_id=%s module=%s platform=%s (stream=%s)",
