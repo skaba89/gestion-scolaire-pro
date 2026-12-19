@@ -22,7 +22,7 @@
 | P612 WhatsApp/SMS | P1 | B | scénarios P0 simulés | sandbox, opt-in, envois réels | **bloqué** (accord) |
 | P613 SYSCOHADA/RH/paie | P2 | B | comparaison des options A/B/C (B = Kora Finance) | règles comptables et sociales (professionnels) | étude |
 | P614 Modules scolaires | P2 | B | inventaire et parcours E2E primaire/lycée | périmètre (cantine, transport, internat…) | étude |
-| P615 Commercial | P1 | A | benchmark daté (sources publiques) | prix, offres, contact d'établissements | à lancer |
+| P615 Commercial | P1 | A | benchmark daté (sources publiques) | prix, offres, contact d'établissements | benchmark livré (`21_BENCHMARK_CONCURRENTIEL.md`, 2026-12-19) ; positionnement et prix = décision propriétaire |
 
 ## Graphe des dépendances (résumé ; détail en 04 à venir)
 
