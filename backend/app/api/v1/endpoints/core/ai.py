@@ -42,7 +42,21 @@ def _ai_rate_key(request: Request) -> str:
 limiter = Limiter(key_func=_ai_rate_key)
 
 
+# Décision du propriétaire (2026-12-19, docs/final99/phase6/12_DSIG_AI_GATEWAY.md
+# IA-2) : l'assistant est réservé au personnel de l'établissement. Élèves
+# (mineurs), parents, anciens élèves et rôles ministériels n'envoient pas de
+# texte libre à un fournisseur d'IA. Liste blanche : un rôle nouveau ou inconnu
+# est refusé tant qu'il n'est pas ajouté ici explicitement.
+AI_CHAT_ROLES = frozenset({
+    "SUPER_ADMIN", "TENANT_ADMIN", "DIRECTOR", "DEPARTMENT_HEAD",
+    "TEACHER", "STAFF", "ACCOUNTANT", "SECRETARY",
+})
+
+
 def _chat_user(request: Request, current_user: dict = Depends(get_current_user)) -> dict:
+    roles = {str(role).upper() for role in (current_user.get("roles") or [])}
+    if not roles & AI_CHAT_ROLES:
+        raise HTTPException(status_code=403, detail="Assistant réservé au personnel de l'établissement.")
     request.state.ai_rate_key = f"user:{current_user['id']}"
     return current_user
 

@@ -924,7 +924,7 @@ restent réservées à l'offre « pro » (`require_plan("pro")`).
 
 | Route | Rôles autorisés | Limites |
 |---|---|---|
-| `POST /ai/chat` | tout compte connecté (chatbot des espaces élève, parent, enseignant + widget global) | 20/min **par compte** ; message ≤ 4 000 caractères (sinon 422) ; historique tronqué aux 20 derniers tours, sans tour `system` fourni par le client |
+| `POST /ai/chat` | **personnel de l'établissement** depuis le 2026-12-19 (`AI_CHAT_ROLES` : SUPER_ADMIN, TENANT_ADMIN, DIRECTOR, DEPARTMENT_HEAD, TEACHER, STAFF, ACCOUNTANT, SECRETARY ; 403 pour élève, parent, ancien élève, rôles ministériels et tout rôle inconnu). Plus de chatbot dans les espaces élève et parent ; module « ai » vérifié côté serveur (`education_paths.py`) | 20/min **par compte** ; message ≤ 4 000 caractères (sinon 422) ; historique tronqué aux 20 derniers tours, sans tour `system` fourni par le client |
 | `POST /ai/audit` | `ai:audit` : SUPER_ADMIN, TENANT_ADMIN, DIRECTOR (403 sinon) | 10/min **par compte** ; données ≤ 50 Ko (sinon 422) |
 
 Frontend : `ai:audit` ajouté aux mêmes trois rôles dans `src/lib/permissions.ts`
