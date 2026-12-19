@@ -268,3 +268,69 @@ def test_v2_stream_same_role_guard(env):
     resp = env.client.post("/ai/chat", json={"messages": [{"role": "user", "content": "Bonjour"}], "stream": True})
     assert resp.status_code == 403
     assert not env.groq.calls
+
+
+# P05/P06 : utiliser le même routeur et la même matrice RBAC réelle.
+_SIMULATION = "simulation frais=1500000 GNF; remise=0 GNF; payé=950000 GNF"
+
+
+def test_business_simulation_is_local_with_exact_amount_and_no_provider_call(env, monkeypatch):
+    monkeypatch.setattr(ai.settings, "DSIG_AI_SYNTHETIC_DATA", True)
+    env.as_role("TENANT_ADMIN")
+    resp = env.client.post("/ai/chat", json={"message": _SIMULATION})
+    assert resp.status_code == 200
+    assert resp.json()["model"] == "dsig-business-rules"
+    assert resp.json()["tokens"] == {"prompt": 0, "completion": 0, "total": 0}
+    assert "Reste à payer : 550 000 GNF" in resp.json()["response"]
+    assert not env.groq.calls
+
+
+def test_business_simulation_cannot_bypass_role_scope_or_synthetic_gate(env, monkeypatch):
+    monkeypatch.setattr(ai.settings, "DSIG_AI_SYNTHETIC_DATA", True)
+    env.as_role("TEACHER")
+    denied = env.client.post("/ai/chat", json={"message": _SIMULATION})
+    assert denied.status_code == 200 and "vos droits" in denied.json()["response"]
+    env.as_role("STUDENT")
+    assert env.client.post("/ai/chat", json={"message": _SIMULATION}).status_code == 403
+    env.as_role("TENANT_ADMIN")
+    monkeypatch.setattr(ai.settings, "DSIG_AI_SYNTHETIC_DATA", False)
+    denied = env.client.post("/ai/chat", json={"message": _SIMULATION})
+    assert denied.status_code == 200 and "réservée" in denied.json()["response"]
+    assert not env.groq.calls
+
+
+def test_business_v2_sse_has_local_origin_and_terminal(env, monkeypatch):
+    monkeypatch.setattr(ai.settings, "DSIG_AI_SYNTHETIC_DATA", True)
+    env.as_role("TENANT_ADMIN")
+    resp = env.client.post("/ai/chat", json={
+        "messages": [{"role": "user", "content": _SIMULATION}], "stream": True,
+    })
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/event-stream")
+    assert "Reste à payer : 550 000 GNF" in resp.text
+    assert resp.text.count("event: delta") == 1
+    assert 'event: done\ndata: {"model": "dsig-business-rules"}' in resp.text
+    assert not env.groq.calls
+
+
+def test_business_v1_legacy_stream_preserved(env):
+    env.as_role("TEACHER")
+    resp = env.client.post("/ai/chat", json={"message": "Voir les notes", "stream": True})
+    assert resp.status_code == 200
+    assert "menu Notes" in resp.text and resp.text.endswith("data: [DONE]\n\n")
+    assert not env.groq.calls
+
+
+def test_business_ordinary_educational_chat_still_uses_provider(env):
+    env.as_role("TEACHER")
+    prompt = "Combien de planètes dans le système solaire ?"
+    resp = env.client.post("/ai/chat", json={"message": prompt})
+    assert resp.status_code == 200
+    assert env.groq.calls[0][1]["message"] == prompt
+
+
+def test_business_statistics_require_source_without_provider(env):
+    env.as_role("TENANT_ADMIN")
+    resp = env.client.post("/ai/chat", json={"message": "Quel est le nombre total d'étudiants ?"})
+    assert resp.status_code == 200 and "statistiques vérifiées" in resp.json()["response"]
+    assert not env.groq.calls

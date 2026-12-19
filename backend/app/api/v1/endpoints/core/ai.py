@@ -16,7 +16,9 @@ from pydantic import BaseModel, Field
 from slowapi import Limiter
 from app.core.client_ip import get_client_ip
 
-from app.core.security import get_current_user, require_permission, require_plan
+from app.core.security import get_current_user, require_permission, require_plan, user_has_permission
+from app.core.config import settings
+from app.services.ai_business_assistant import BUSINESS_MODEL, answer_local
 from app.services.groq_service import groq_service, DsigGatewayError
 
 logger = logging.getLogger(__name__)
@@ -196,6 +198,42 @@ async def chat(
         current_user.get("id"),
         stream,
     )
+
+    # Voie rapide métier : uniquement règles locales, après tous les
+    # contrôles de la route. Aucun historique, accès aux dossiers ou LLM.
+    local_answer = answer_local(
+        message,
+        roles=current_user.get("roles") or [],
+        can=lambda permission: user_has_permission(current_user, permission),
+        synthetic_enabled=settings.DSIG_AI_SYNTHETIC_DATA,
+    )
+    if local_answer is not None:
+        if not stream:
+            return {
+                "response": local_answer,
+                "conversation_id": None,
+                "model": BUSINESS_MODEL,
+                "tokens": {"prompt": 0, "completion": 0, "total": 0},
+            }
+
+        async def local_events():
+            # Une réponse calculée localement est disponible immédiatement.
+            # Pas de simulation de génération token par token.
+            if isinstance(body, ChatRequestV2):
+                yield f"event: delta\ndata: {json.dumps({'text': local_answer}, ensure_ascii=False)}\n\n"
+                yield f"event: done\ndata: {json.dumps({'model': BUSINESS_MODEL})}\n\n"
+            else:
+                yield f"data: {local_answer}\n\n"
+                yield "data: [DONE]\n\n"
+
+        return StreamingResponse(
+            local_events(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache, no-store, no-transform",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     if stream:
         chunks = await groq_service.chat_completion(
