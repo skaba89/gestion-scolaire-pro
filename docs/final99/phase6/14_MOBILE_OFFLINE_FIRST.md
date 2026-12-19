@@ -67,3 +67,38 @@ Envoyer la grille remplie et les captures. Je consignerai les résultats sans le
 ## 6. Résultats
 
 Aucun pour l'instant. Le test Android annoncé pour le 18-12 n'a pas été reçu.
+
+## 7. Plan : chiffrement des données hors ligne (décidé le 2026-12-19, par délégation du propriétaire)
+
+**Constat** : `SchoolFlowOfflineDB` (Dexie) stocke en clair :
+- les noms et matricules des élèves (`cachedStudents` : `firstName`, `lastName`, `registrationNumber`) ;
+- les appels et notes en attente (`pendingAttendance.reason`, `pendingGrades.score`, `comments`) ;
+- la file d'envoi (`offline_actions`, `src/offline/outbox.ts`).
+
+**Décision** : chiffrer le **contenu** des enregistrements, mais pas les champs d'index. `tenantId`, `classroomId`, `synced`, `syncStatus`, `createdAt` et `localId` restent en clair, car aucun ne contient de nom.
+
+| Élément | Choix |
+|---|---|
+| Algorithme | AES-GCM 256 (`crypto.subtle`), IV aléatoire de 12 octets par enregistrement ; `localId` ou `id` en données authentifiées (un chiffré déplacé sur une autre ligne est refusé) |
+| Clé | `generateKey(..., extractable: false)`, une par **utilisateur et établissement**, conservée dans une table Dexie dédiée (un `CryptoKey` se stocke sans être exportable) |
+| Déconnexion | `purgeAllOfflineData()` **supprime aussi la clé** (effacement cryptographique) : si la purge d'une table échoue, ses données restent illisibles |
+| Session expirée (V15) | la clé de l'auteur est conservée tant que ses saisies non envoyées le sont ; elle est effacée par `settleKeptOfflineWork()` si un autre utilisateur se connecte |
+| Migration | à l'ouverture, les lignes en clair existantes sont chiffrées puis réécrites (version Dexie 3), sans perte de saisie non envoyée |
+| Contexte non sécurisé | sans `crypto.subtle` (HTTP hors localhost), le mode hors ligne **refuse de mettre en cache** les données nominatives au lieu de les écrire en clair |
+
+**Ce que cela protège** :
+- la lecture des fichiers du navigateur par une autre application ou une copie à froid, pour les données déjà purgées ;
+- l'inspection rapide de la base (outils de développement) ;
+- les restes après une purge incomplète.
+
+**Ce que cela ne protège pas** (limite assumée et affichée) : une personne qui utilise le navigateur **avec la session ouverte** lit les données comme l'application.
+
+**Tests requis (rouges avant)** :
+- vitest : un enregistrement écrit puis relu en brut ne contient ni `firstName` ni `lastName` ;
+- un chiffré déplacé sur une autre ligne est refusé ;
+- après déconnexion, la clé est supprimée et l'ancien chiffré est illisible ;
+- la migration des lignes en clair se fait sans perte ;
+- en contexte non sécurisé, aucune écriture nominative ;
+- E2E « hors connexion » existants inchangés.
+
+**Lot** : une PR frontend (`src/lib/offlineDb.ts`, `src/offline/outbox.ts`, `src/offline/purge.ts` et un nouveau `src/offline/crypto.ts`), sans changement d'API ni de schéma serveur. Elle sera implémentée après les lots IA en cours. Des essais sur appareil (M10, M11) suivront la livraison.
