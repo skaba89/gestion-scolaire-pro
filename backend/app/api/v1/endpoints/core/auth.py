@@ -2,6 +2,7 @@ import logging
 import os
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordRequestForm
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -336,7 +337,11 @@ async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends
             # SECURITY: Perform a dummy password hash to prevent timing-based
             # user enumeration. Without this, "user not found" returns faster
             # than "wrong password" because bcrypt verification is skipped.
-            verify_password(form_data.password, "$2b$12$V2NPLcxm.TXE23pmyVwOKORVvLb7Fwt6prAeWA4nfhdYjoltWYDdy")
+            # PERFORMANCE (P606 L2): bcrypt off the event loop — called inline
+            # in this async endpoint it froze the whole worker for every attempt.
+            await run_in_threadpool(
+                verify_password, form_data.password, "$2b$12$V2NPLcxm.TXE23pmyVwOKORVvLb7Fwt6prAeWA4nfhdYjoltWYDdy"
+            )
             logger.warning("Login failed: no user found for '%s'", form_data.username)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -382,7 +387,7 @@ async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends
 
         # Verify password (wrap in try/except to handle malformed hashes gracefully)
         try:
-            password_ok = verify_password(form_data.password, stored_hash)
+            password_ok = await run_in_threadpool(verify_password, form_data.password, stored_hash)
         except Exception as pw_err:
             logger.error("Password verification crashed for user '%s': %s", user.email, pw_err, exc_info=True)
             raise HTTPException(
