@@ -79,7 +79,7 @@ def env(monkeypatch):
     app.state.limiter = ai.limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.include_router(ai.router, prefix="/ai")
-    state = {"user": _user("STUDENT")}
+    state = {"user": _user("TEACHER")}  # rôle du personnel : le chat lui est ouvert
     app.dependency_overrides[get_current_user] = lambda: state["user"]
 
     def as_role(role: str) -> dict:
@@ -119,14 +119,26 @@ def test_audit_rejects_oversized_data(env):
     assert env.groq.calls == []
 
 
-# ─── /ai/chat : ouvert à tous les rôles, mais borné ────────────────────────────
+# ─── /ai/chat : réservé au personnel de l'établissement, et borné ─────────────
+# Décision du 2026-12-19 (propriétaire, docs/final99/phase6/12_DSIG_AI_GATEWAY.md
+# IA-2) : élèves (mineurs), parents et anciens élèves n'envoient plus de texte
+# libre à un fournisseur d'IA. Remplace l'ancienne règle « ouvert à tous les rôles ».
 
-@pytest.mark.parametrize("role", ["STUDENT", "PARENT", "TEACHER"])
-def test_chat_still_open_to_school_roles(env, role):
+@pytest.mark.parametrize("role", ["TEACHER", "SECRETARY", "ACCOUNTANT", "STAFF", "DEPARTMENT_HEAD",
+                                  "DIRECTOR", "TENANT_ADMIN", "SUPER_ADMIN"])
+def test_chat_open_to_school_staff(env, role):
     env.as_role(role)
     resp = env.client.post("/ai/chat", json={"messages": [{"role": "user", "content": "Bonjour"}]})
     assert resp.status_code == 200, resp.text
     assert env.groq.calls[0][1]["message"] == "Bonjour"
+
+
+@pytest.mark.parametrize("role", ["STUDENT", "PARENT", "ALUMNI", "MINISTRY_ADMIN", "UNKNOWN_ROLE"])
+def test_chat_refused_outside_school_staff(env, role):
+    env.as_role(role)
+    resp = env.client.post("/ai/chat", json={"messages": [{"role": "user", "content": "Bonjour"}]})
+    assert resp.status_code == 403, resp.text
+    assert env.groq.calls == []
 
 
 @pytest.mark.parametrize("body", [
@@ -171,13 +183,13 @@ def test_chat_unrecognised_body_is_422_not_500(env):
 
 def test_rate_limit_is_per_account_not_per_ip(env):
     body = {"messages": [{"role": "user", "content": "Bonjour"}]}
-    env.as_role("STUDENT")
+    env.as_role("TEACHER")
     for _ in range(20):
         assert env.client.post("/ai/chat", json=body).status_code == 200
     assert env.client.post("/ai/chat", json=body).status_code == 429
 
-    # Même IP (même TestClient), autre élève : son propre compteur.
-    env.as_role("STUDENT")
+    # Même IP (même TestClient), autre enseignant : son propre compteur.
+    env.as_role("TEACHER")
     assert env.client.post("/ai/chat", json=body).status_code == 200
 
 
