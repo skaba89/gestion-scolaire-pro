@@ -227,3 +227,44 @@ def test_stream_failure_hides_the_internal_error(env, monkeypatch, path, body):
     assert "début" in resp.text
     assert "detail-interne" not in resp.text and "fournisseur.invalid" not in resp.text
     assert "réponse interrompue" in resp.text
+
+
+def test_v2_stream_opt_in_preserves_newlines_and_done(env, monkeypatch):
+    async def stream(**kwargs):
+        assert kwargs["stream"] is True
+
+        async def chunks():
+            yield "Premier\n"
+            yield "Deuxième"
+        return chunks()
+
+    monkeypatch.setattr(env.groq, "chat_completion", stream)
+    resp = env.client.post("/ai/chat", json={"messages": [{"role": "user", "content": "Bonjour"}], "stream": True})
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/event-stream")
+    assert resp.headers["x-accel-buffering"] == "no"
+    assert 'event: delta\ndata: {"text": "Premier\\n"}\n\n' in resp.text
+    assert 'event: delta\ndata: {"text": "Deuxième"}\n\n' in resp.text
+    assert resp.text.endswith("event: done\ndata: {}\n\n")
+
+
+def test_v2_stream_error_has_no_done(env, monkeypatch):
+    async def stream(**_kwargs):
+        async def chunks():
+            yield "partiel"
+            raise ai.DsigGatewayError("quota")
+        return chunks()
+
+    monkeypatch.setattr(env.groq, "chat_completion", stream)
+    resp = env.client.post("/ai/chat", json={"messages": [{"role": "user", "content": "Bonjour"}], "stream": True})
+    assert resp.status_code == 200
+    assert "event: error" in resp.text
+    assert "quota" in resp.text
+    assert "event: done" not in resp.text
+
+
+def test_v2_stream_same_role_guard(env):
+    env.as_role("STUDENT")
+    resp = env.client.post("/ai/chat", json={"messages": [{"role": "user", "content": "Bonjour"}], "stream": True})
+    assert resp.status_code == 403
+    assert not env.groq.calls

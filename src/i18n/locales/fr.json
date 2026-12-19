@@ -3108,6 +3108,9 @@
         "viewPlans": "Voir les offres"
     },
     "aiChat": {
+        "stop": "Arrêter la génération",
+        "stopped": "Génération arrêtée.",
+        "incomplete": "Réponse incomplète",
         "defaultInstitution": "votre établissement",
         "greetingNamed": "Bonjour {{name}} ! 👋",
         "greeting": "Bonjour ! 👋",

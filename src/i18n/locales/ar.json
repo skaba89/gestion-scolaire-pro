@@ -3154,6 +3154,9 @@
     "viewPlans": "عرض العروض"
   },
   "aiChat": {
+      "stop": "إيقاف التوليد",
+      "stopped": "تم إيقاف التوليد.",
+      "incomplete": "إجابة غير مكتملة",
     "defaultInstitution": "مؤسستك",
     "greetingNamed": "مرحبًا {{name}}! 👋",
     "greeting": "مرحبًا! 👋",

@@ -16,12 +16,14 @@ import {
   MessageSquare,
   Minimize2,
   Maximize2,
+  Square,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
-import { chatWithAI, type ChatMessage } from "@/queries/ai";
+import { streamChatWithAI } from "@/queries/ai";
+import { ChatStreamError } from "@/lib/ai-chat-response";
 import { isPlanRequiredError } from "@/lib/plan-required";
 import { PlanRequiredNotice } from "./PlanRequiredNotice";
 
@@ -31,6 +33,7 @@ interface DisplayMessage {
   role: "user" | "assistant";
   content: string;
   isError?: boolean;
+  incomplete?: boolean;
   /** Bulle locale « abonnement requis » : jamais renvoyée à l'API. */
   planRequired?: boolean;
 }
@@ -61,7 +64,8 @@ export const AIChatWidget = () => {
   const { profile } = useAuth();
   const { tenant } = useTenant();
   const { pathname } = useLocation();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const active = useRef<AbortController | null>(null);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -89,59 +93,51 @@ export const AIChatWidget = () => {
     }
   }, [isOpen, messages.length, profile?.first_name, tenant?.name, t]);
 
-  const handleSend = async () => {
-    const messageText = input.trim();
-    if (!messageText || isLoading) return;
+  useEffect(() => {
+    setMessages([]);
+    setIsLoading(false);
+    setInput("");
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [tenant?.id, profile?.id]);
 
-    const userMessage: DisplayMessage = { role: "user", content: messageText };
-    const updatedMessages = [...messages, userMessage];
+  const handleSend = async (text?: string) => {
+    const messageText = (text ?? input).trim();
+    if (!messageText || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const updatedMessages: DisplayMessage[] = [...messages, { role: "user", content: messageText }];
     setMessages(updatedMessages);
     setInput("");
     setIsLoading(true);
-
+    let response = "";
     try {
-      // Build conversation history (everything before the current user message)
-      const history = updatedMessages
-        .slice(0, -1)
-        .filter((m) => !m.isError && !m.planRequired)
-        .map((m) => ({ role: m.role, content: m.content })) as ChatMessage[];
-
-      // Pass tenant context so AI uses establishment name instead of platform name
-      const result = await chatWithAI(messageText, history, {
-        tenantId: tenant?.id,
-        tenantName: tenant?.name,
-        userId: profile?.id,
-        language: i18n.language,
+      const apiMessages = updatedMessages.slice(1)
+        .filter((m) => !m.isError && !m.planRequired && !m.incomplete)
+        .map(({ role, content }) => ({ role, content }));
+      await streamChatWithAI(apiMessages, controller.signal, (chunk) => {
+        if (controller.signal.aborted) return;
+        response += chunk;
+        setMessages([...updatedMessages, { role: "assistant", content: response }]);
       });
-
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: result.response },
-      ]);
-    } catch (error: unknown) {
-      if (isPlanRequiredError(error)) {
-        setMessages((prev) => [...prev, PLAN_REQUIRED_MESSAGE]);
-        return;
+    } catch (error) {
+      if (active.current !== controller) return;
+      if (controller.signal.aborted) {
+        setMessages([...updatedMessages, { role: "assistant", content: response || t("aiChat.stopped"), incomplete: true }]);
+      } else if (isPlanRequiredError(error)) {
+        setMessages([...updatedMessages, PLAN_REQUIRED_MESSAGE]);
+      } else {
+        const message = error instanceof ChatStreamError && error.message ? error.message : t("aiChat.genericError");
+        setMessages([...updatedMessages, { role: "assistant", content: [response, message].filter(Boolean).join("\n\n"), isError: true, incomplete: true }]);
+        toast.error(t("aiChat.toastError"));
       }
-      console.error("AI Chat error:", error);
-
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : t("aiChat.genericError");
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: `${t("aiChat.errorPrefix")}\n${errorMessage}`,
-          isError: true,
-        },
-      ]);
-
-      toast.error(t("aiChat.toastError"));
     } finally {
-      setIsLoading(false);
+      if (active.current === controller) {
+        active.current = null;
+        setIsLoading(false);
+      }
     }
   };
 
@@ -153,6 +149,9 @@ export const AIChatWidget = () => {
   };
 
   const clearChat = () => {
+    active.current?.abort();
+    active.current = null;
+    setIsLoading(false);
     setMessages([
       {
         role: "assistant",
@@ -317,6 +316,7 @@ export const AIChatWidget = () => {
                         )}
                       >
                         {message.planRequired ? <PlanRequiredNotice /> : message.content}
+                        {message.incomplete && <p className="text-xs opacity-70 mt-1">{t("aiChat.incomplete")}</p>}
                       </div>
                       {message.role === "user" && (
                         <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center flex-shrink-0">
@@ -357,61 +357,7 @@ export const AIChatWidget = () => {
                     {suggestions.map((suggestion, i) => (
                       <button
                         key={i}
-                        onClick={() => {
-                          setInput(suggestion);
-                          // Auto-send after setting input
-                          setTimeout(() => {
-                            const userMsg: DisplayMessage = {
-                              role: "user",
-                              content: suggestion,
-                            };
-                            const updated = [...messages, userMsg];
-                            setMessages(updated);
-                            setInput("");
-                            setIsLoading(true);
-
-                            const history = updated
-                              .slice(0, -1)
-                              .filter((m) => !m.isError && !m.planRequired)
-                              .map((m) => ({
-                                role: m.role,
-                                content: m.content,
-                              })) as ChatMessage[];
-
-                            chatWithAI(suggestion, history, {
-                              tenantId: tenant?.id,
-                              tenantName: tenant?.name,
-                              userId: profile?.id,
-                              language: i18n.language,
-                            })
-                              .then((result) => {
-                                setMessages((prev) => [
-                                  ...prev,
-                                  {
-                                    role: "assistant",
-                                    content: result.response,
-                                  },
-                                ]);
-                              })
-                              .catch((error: unknown) => {
-                                if (isPlanRequiredError(error)) {
-                                  setMessages((prev) => [...prev, PLAN_REQUIRED_MESSAGE]);
-                                  return;
-                                }
-                                setMessages((prev) => [
-                                  ...prev,
-                                  {
-                                    role: "assistant",
-                                    content:
-                                      t("aiChat.retryError"),
-                                    isError: true,
-                                  },
-                                ]);
-                                toast.error(t("aiChat.toastError"));
-                              })
-                              .finally(() => setIsLoading(false));
-                          }, 0);
-                        }}
+                        onClick={() => handleSend(suggestion)}
                         className="text-xs bg-muted hover:bg-muted/80 text-foreground px-3 py-1.5 rounded-full transition-colors focus:ring-2 focus:ring-violet-500 focus:outline-none"
                       >
                         {suggestion}
@@ -435,13 +381,13 @@ export const AIChatWidget = () => {
                     aria-label={t("aiChat.inputLabel")}
                   />
                   <Button
-                    onClick={handleSend}
-                    disabled={isLoading || !input.trim()}
+                    onClick={() => isLoading ? active.current?.abort() : handleSend()}
+                    disabled={!isLoading && !input.trim()}
                     size="icon"
                     className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground border-0"
-                    aria-label={t("aiChat.send")}
+                    aria-label={isLoading ? t("aiChat.stop") : t("aiChat.send")}
                   >
-                    <MessageSquare className="h-4 w-4" />
+                    {isLoading ? <Square className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}
                   </Button>
                 </div>
               </div>

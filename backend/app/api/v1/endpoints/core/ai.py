@@ -7,6 +7,7 @@ All endpoints require JWT authentication.
 
 import json
 import logging
+from contextlib import aclosing
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,7 +17,7 @@ from slowapi import Limiter
 from app.core.client_ip import get_client_ip
 
 from app.core.security import get_current_user, require_permission, require_plan
-from app.services.groq_service import groq_service
+from app.services.groq_service import groq_service, DsigGatewayError
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +110,7 @@ class ChatRequestV2(BaseModel):
     tenantName: Optional[str] = Field(None, max_length=200)
     userId: Optional[str] = None
     language: Optional[str] = "fr"
+    stream: bool = False
 
 
 class AuditRequest(BaseModel):
@@ -166,11 +168,12 @@ async def chat(
     if isinstance(body, ChatRequestV2) and body.messages:
         # V2 format from ChatBot.tsx / useAIStream.ts
         # Extract last user message as the primary message
-        user_messages = [m for m in body.messages if m.get("role") == "user"]
-        message = (user_messages[-1].get("content") or "") if user_messages else ""
+        if body.messages[-1].get("role") != "user":
+            raise HTTPException(status_code=422, detail="Le dernier message doit venir de l'utilisateur.")
+        message = body.messages[-1].get("content")
         # Build history from all messages except the last user message
         history_dicts = _bounded_history([(m.get("role"), m.get("content")) for m in body.messages[:-1]])
-        stream = False  # V2 callers handle streaming themselves via fetch
+        stream = body.stream
     elif isinstance(body, ChatRequest):
         message = body.message
         history_dicts = _bounded_history([(m.role, m.content) for m in body.history or []])
@@ -180,7 +183,7 @@ async def chat(
         # any JSON object lands here) — previously a 500 on `req.stream`.
         raise HTTPException(status_code=422, detail="Requête invalide : 'message' ou 'messages' requis.")
 
-    if not isinstance(message, str) or len(message) > MAX_MESSAGE_CHARS:
+    if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE_CHARS:
         raise HTTPException(
             status_code=422,
             detail=f"Message trop long : {MAX_MESSAGE_CHARS} caractères maximum.",
@@ -189,9 +192,8 @@ async def chat(
     platform_name = _server_platform_name(current_user)
 
     logger.info(
-        "AI chat request from user_id=%s platform=%s (stream=%s)",
+        "AI chat request from user_id=%s (stream=%s)",
         current_user.get("id"),
-        platform_name,
         stream,
     )
 
@@ -203,22 +205,33 @@ async def chat(
             platform_name=platform_name,
         )
 
+        typed_sse = isinstance(body, ChatRequestV2)
+
+        def frame(event: str, payload: dict) -> str:
+            return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
         async def event_generator():
             try:
-                async for chunk in chunks:
-                    yield f"data: {chunk}\n\n"
-                yield "data: [DONE]\n\n"
+                async with aclosing(chunks) as active:
+                    async for chunk in active:
+                        if typed_sse:
+                            yield frame("delta", {"text": chunk})
+                        else:
+                            yield "".join(f"data: {line}\n" for line in chunk.split("\n")) + "\n"
+                yield frame("done", {}) if typed_sse else "data: [DONE]\n\n"
+            except DsigGatewayError as exc:
+                yield frame("error", {"message": exc.user_message}) if typed_sse else f"data: {exc.user_message}\n\n"
             except Exception:
-                # Le détail (fournisseur, URL, configuration) reste dans les
-                # journaux du serveur ; l'utilisateur reçoit un message neutre.
-                logger.exception("Error in chat stream")
-                yield "data: Erreur de streaming : réponse interrompue, veuillez réessayer.\n\n"
+                # Ne journaliser ni texte utilisateur ni détail fournisseur.
+                logger.warning("Flux IA interrompu")
+                message = "Erreur de streaming : réponse interrompue, veuillez réessayer."
+                yield frame("error", {"message": message}) if typed_sse else f"data: {message}\n\n"
 
         return StreamingResponse(
             event_generator(),
             media_type="text/event-stream",
             headers={
-                "Cache-Control": "no-cache",
+                "Cache-Control": "no-cache, no-store, no-transform",
                 "X-Accel-Buffering": "no",
             },
         )
@@ -280,11 +293,14 @@ async def audit(
 
         async def event_generator():
             try:
-                async for chunk in chunks:
-                    yield f"data: {chunk}\n\n"
+                async with aclosing(chunks) as active:
+                    async for chunk in active:
+                        yield "".join(f"data: {line}\n" for line in chunk.split("\n")) + "\n"
                 yield "data: [DONE]\n\n"
+            except DsigGatewayError as exc:
+                yield f"data: {exc.user_message}\n\n"
             except Exception:
-                logger.exception("Error in audit stream")
+                logger.warning("Flux d'audit IA interrompu")
                 yield "data: ❌ Erreur de streaming : réponse interrompue, veuillez réessayer.\n\n"
 
         return StreamingResponse(

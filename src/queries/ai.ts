@@ -1,4 +1,5 @@
 import { apiClient } from "@/api/client";
+import { ChatStreamError, readChatStream } from "@/lib/ai-chat-response";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -112,4 +113,26 @@ export async function auditModule(
   }
   const { data: result } = await apiClient.post<AuditResponse>("/ai/audit", payload);
   return result;
+}
+
+/** Flux V2 explicite, via apiClient (mêmes règles d'auth, tenant et refresh).
+ * Pas de replay de POST ni de fallback vers la réponse bloquante. */
+export async function streamChatWithAI(
+  messages: ChatMessage[],
+  signal: AbortSignal,
+  onDelta: (text: string) => void,
+): Promise<void> {
+  const { data, headers } = await apiClient.post<ReadableStream<Uint8Array>>(
+    "/ai/chat", { messages, stream: true },
+    {
+      adapter: "fetch", responseType: "stream", signal,
+      timeout: 190_000, // délai serveur configurable jusqu'à 180 s + marge réseau
+      headers: { Accept: "text/event-stream" },
+    },
+  );
+  if (!String(headers["content-type"] ?? "").includes("text/event-stream") || !data?.getReader) {
+    await data?.cancel?.();
+    throw new ChatStreamError();
+  }
+  await readChatStream(data, onDelta);
 }

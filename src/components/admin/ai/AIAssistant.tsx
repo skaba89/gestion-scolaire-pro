@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
-import { Bot, Trash2, Send, Sparkles, Loader2 } from "lucide-react";
+import { Bot, Trash2, Send, Sparkles, Loader2, Square } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { toast } from "sonner";
@@ -39,7 +39,7 @@ export function AIAssistant({ studentRisks, kpis }: AIAssistantProps) {
     const { studentsLabel } = useStudentLabel();
     const [aiQuestion, setAiQuestion] = useState("");
 
-    const { messages: aiMessages, isStreaming, sendMessage: sendAIMessage, clearHistory } = useAIStream({
+    const { messages: aiMessages, isStreaming, sendMessage: sendAIMessage, clearHistory, stopStream } = useAIStream({
         onError: (error) => toast.error(error),
     });
 
@@ -118,6 +118,7 @@ export function AIAssistant({ studentRisks, kpis }: AIAssistantProps) {
                                             }`}
                                     >
                                         <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                        {msg.incomplete && <p className="text-xs opacity-70">{t("aiChat.incomplete")}</p>}
                                         <p className="text-xs opacity-60 mt-1">
                                             {format(msg.timestamp, "HH:mm", { locale: fr })}
                                         </p>
@@ -166,8 +167,8 @@ export function AIAssistant({ studentRisks, kpis }: AIAssistantProps) {
                         onKeyDown={(e) => e.key === "Enter" && handleAskAI()}
                         disabled={isStreaming}
                     />
-                    <Button onClick={handleAskAI} disabled={!aiQuestion.trim() || isStreaming}>
-                        {isStreaming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                    <Button onClick={isStreaming ? stopStream : handleAskAI} disabled={!isStreaming && !aiQuestion.trim()} aria-label={isStreaming ? t("aiChat.stop") : t("aiChat.send")}>
+                        {isStreaming ? <Square className="h-4 w-4" /> : <Send className="h-4 w-4" />}
                     </Button>
                 </div>
             </CardContent>

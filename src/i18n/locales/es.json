@@ -3150,6 +3150,9 @@
     "viewPlans": "Ver los planes"
   },
   "aiChat": {
+      "stop": "Detener generación",
+      "stopped": "Generación detenida.",
+      "incomplete": "Respuesta incompleta",
     "defaultInstitution": "su centro",
     "greetingNamed": "¡Hola {{name}}! 👋",
     "greeting": "¡Hola! 👋",
