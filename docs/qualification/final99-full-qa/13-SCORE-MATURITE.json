@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-20",
+  "cible": "OVH DEMO",
+  "commit": null,
+  "points_démontrés": 0,
+  "maximum": 100,
+  "maturité_réelle": null,
+  "verdict": "NO-GO",
+  "motif": "Aucune preuve sur la version déployée. Tests locaux hors score.",
+  "axes": {
+    "métier": {
+      "maximum": 25,
+      "points": 0,
+      "statut": "BLOCKED"
+    },
+    "données": {
+      "maximum": 15,
+      "points": 0,
+      "statut": "BLOCKED"
+    },
+    "sécurité": {
+      "maximum": 15,
+      "points": 0,
+      "statut": "BLOCKED"
+    },
+    "tests": {
+      "maximum": 15,
+      "points": 0,
+      "statut": "BLOCKED"
+    },
+    "UX": {
+      "maximum": 10,
+      "points": 0,
+      "statut": "BLOCKED"
+    },
+    "performance": {
+      "maximum": 5,
+      "points": 0,
+      "statut": "BLOCKED"
+    },
+    "offline": {
+      "maximum": 5,
+      "points": 0,
+      "statut": "BLOCKED"
+    },
+    "IA": {
+      "maximum": 5,
+      "points": 0,
+      "statut": "BLOCKED"
+    },
+    "exploitation": {
+      "maximum": 5,
+      "points": 0,
+      "statut": "BLOCKED"
+    }
+  }
+}

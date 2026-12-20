@@ -1,0 +1,7 @@
+id,profil,tenant,route,action,attendu,obtenu,API_candidate,HTTP,JS,logs,capture,commit_DEMO,statut_DEMO
+P0-01,plateforme,à vérifier,/admin,ouvrir les blocs,mesures réconciliées,indisponibilité signalée,à tracer,non obtenu,non observé,inaccessibles,aucune,inconnu,BLOCKED
+P0-02,plateforme,à vérifier,/admin/analytics,charger et filtrer,aucun faux zéro,signalement et défaut de rendu local isolé,/analytics/dashboard-kpis/,non obtenu,non observé,inaccessibles,aucune,inconnu,BLOCKED
+P0-03,plateforme,à vérifier,/admin/decision-support,ouvrir les quatre vues,formules réconciliées,à reproduire,/analytics/financial-kpis/ et academic-kpis/ et operational-kpis/,non obtenu,non observé,inaccessibles,aucune,inconnu,BLOCKED
+P0-04,plateforme,à vérifier,/admin,sélectionner un établissement autorisé,contexte propagé et isolé,à reproduire,à tracer,non obtenu,non observé,inaccessibles,aucune,inconnu,BLOCKED
+P0-05,à vérifier,à vérifier,/admin/certificates,sélectionner classe et élève,trois PDF et impressions conformes,à reproduire,à tracer,non obtenu,non observé,inaccessibles,aucune,inconnu,BLOCKED
+P0-06,à vérifier,à vérifier,/admin/semesters,charger et vérifier les périodes,dates et droits cohérents,à reproduire,à tracer,non obtenu,non observé,inaccessibles,aucune,inconnu,BLOCKED
