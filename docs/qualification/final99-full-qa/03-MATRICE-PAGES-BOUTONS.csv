@@ -1,0 +1,159 @@
+route,source_route,composant,source_page,controles_JSX_directs_lignes,DEMO
+/super-admin,src/App.tsx@150,SuperAdminDashboard,src/pages/superadmin/SuperAdminDashboard.tsx,Button@126 Button@197 Input@212 Button@280 Button@293 Button@330 Button@410 Button@534 form@545 Input@549 Input@553 Input@558 Select@562 Button@578 Button@580 Button@629 Select@647 Button@663 Button@665 Button@703 Button@747 Button@748,NOT TESTED
+/super-admin/saas-dashboard,src/App.tsx@151,SaaSDashboard,src/pages/superadmin/SaaSDashboard.tsx,Button@300 TabsTrigger@329 TabsTrigger@330 TabsTrigger@331 Link@386 Button@523 Button@532 Input@557 Select@564 Select@575 Button@638 Button@647 Button@678 Button@691,NOT TESTED
+/super-admin/subscription-requests,src/App.tsx@152,SubscriptionRequests,src/pages/superadmin/SubscriptionRequests.tsx,Button@108 Input@184 Button@190 Button@199 Textarea@207 Button@214 Button@224 Button@231 Button@239,NOT TESTED
+/super-admin/tenants,src/App.tsx@153,SuperAdminDashboard,src/pages/superadmin/SuperAdminDashboard.tsx,Button@126 Button@197 Input@212 Button@280 Button@293 Button@330 Button@410 Button@534 form@545 Input@549 Input@553 Input@558 Select@562 Button@578 Button@580 Button@629 Select@647 Button@663 Button@665 Button@703 Button@747 Button@748,NOT TESTED
+/super-admin/tenants/:tenantId/settings,src/App.tsx@154,TenantSettings,src/pages/superadmin/TenantSettings.tsx,Button@303 Button@315 Input@326 Button@333 Button@341 Button@353 Button@369 TabsTrigger@381 TabsTrigger@385 TabsTrigger@389 TabsTrigger@393 Input@413 Input@421 Select@431 Input@450 Input@461 Input@473 Input@483 Input@491 Input@503 Input@522 Input@530 Textarea@538 Button@579 Input@618 Input@636 input@669 Input@675 input@686 Input@692 button@726 Select@763 Select@776 Select@791 Select@820 Select@837 Button@861,NOT TESTED
+/super-admin/create-tenant,src/App.tsx@155,CreateTenantWithAdmin,src/pages/superadmin/CreateTenantWithAdmin.tsx,Button@140 Button@151 Button@161 Button@174 form@187 Input@203 Input@213 Select@229 Input@244 Input@254 Input@265 Input@291 Input@301 Input@313 Button@351 Button@354,NOT TESTED
+/super-admin/profile,src/App.tsx@156,SuperAdminProfile,src/pages/admin/ProfileSettings.tsx,Button@158 Input@179 Input@183 Input@190 Input@197 Switch@225 Button@248 Button@281 Button@311 Button@358 Input@368 Button@383 Button@384 Input@402 Button@411 Button@412,NOT TESTED
+/:tenantSlug/pages/:pageSlug,src/App.tsx@254,PublicPageView,src/pages/public/PublicPageView.tsx,Link@136 Link@142 Link@189 Link@215 Link@227 button@242 Link@257 Link@319 a@352 a@363 Link@388 Link@396 a@405 a@426 a@436 a@446 a@456 a@466 a@564 a@579 button@961 button@969 button@979 Link@1043 a@1053 form@1206 input@1218 Input@1233 Input@1244 Input@1256 Input@1267 Textarea@1279 Button@1290,NOT TESTED
+/:tenantSlug/auth,src/App.tsx@257,TenantAuth,src/pages/TenantAuth.tsx,form@397 Input@400 Input@415 button@425 Button@436,NOT TESTED
+/:tenantSlug/login,src/App.tsx@258,TenantAuth,src/pages/TenantAuth.tsx,form@397 Input@400 Input@415 button@425 Button@436,NOT TESTED
+/:tenantSlug/change-password,src/App.tsx@261,ChangePassword,src/pages/ChangePassword.tsx,form@103 Input@108 button@117 Input@131 button@140 Button@169,NOT TESTED
+/:tenantSlug,src/App.tsx@270,TenantLanding,src/pages/public/TenantLanding.tsx,Link@91 Link@98 a@127 Link@257 Link@276 Link@338 a@375,NOT TESTED
+*,src/App.tsx@273,NotFound,src/pages/NotFound.tsx,a@16,NOT TESTED
+/:tenantSlug/admin,src/routes/AdminRoutes.tsx@84,Dashboard,src/pages/admin/Dashboard.tsx,Link@88 Button@89 AnalyticsReportButton@141 Button@143 Link@144 Link@240 Button@241,NOT TESTED
+/:tenantSlug/admin/onboarding,src/routes/AdminRoutes.tsx@85,Onboarding,src/pages/admin/Onboarding.tsx,,NOT TESTED
+/:tenantSlug/admin/admissions,src/routes/AdminRoutes.tsx@86,Admissions,src/pages/admin/Admissions.tsx,,NOT TESTED
+/:tenantSlug/admin/students,src/routes/AdminRoutes.tsx@87,Students,src/pages/admin/Students.tsx,TabsTrigger@125 TabsTrigger@129,NOT TESTED
+/:tenantSlug/admin/class-lists,src/routes/AdminRoutes.tsx@88,ClassLists,src/pages/admin/ClassLists.tsx,Select@154 Select@173 Input@190 Button@233 Button@303 Button@312,NOT TESTED
+/:tenantSlug/admin/grades,src/routes/AdminRoutes.tsx@89,Grades,src/pages/admin/Grades.tsx,Button@197 Button@201 Input@270 Select@277 Input@380 Select@389 Select@405 Select@422 Select@441 Input@457 Input@467 Input@475 Button@484 Button@485,NOT TESTED
+/:tenantSlug/admin/finances,src/routes/AdminRoutes.tsx@90,Finances,src/pages/admin/Finances.tsx,Button@118 TabsTrigger@130 TabsTrigger@134 TabsTrigger@138 TabsTrigger@142,NOT TESTED
+/:tenantSlug/admin/orders,src/routes/AdminRoutes.tsx@91,OrderReception,src/pages/admin/OrderReception.tsx,,NOT TESTED
+/:tenantSlug/admin/orders/history,src/routes/AdminRoutes.tsx@92,OrderHistory,src/pages/admin/OrderHistory.tsx,Input@79 Button@158 Button@167,NOT TESTED
+/:tenantSlug/admin/inventory,src/routes/AdminRoutes.tsx@93,InventoryManagement,src/pages/admin/InventoryManagement.tsx,Button@151 form@160 Input@163 Select@168 Input@182 Input@188 Input@192 Button@196 Button@203 TabsTrigger@248 TabsTrigger@249 Input@258 Select@265 Button@330 Button@341 Button@344 form@441 Select@445 Input@458 Input@463 Button@466 form@481 Input@484 Select@489 Input@503 Input@509 Input@513 Button@517,NOT TESTED
+/:tenantSlug/admin/inventory/analytics,src/routes/AdminRoutes.tsx@94,InventoryDashboard,src/pages/admin/InventoryDashboard.tsx,Button@80,NOT TESTED
+/:tenantSlug/admin/academic-years,src/routes/AdminRoutes.tsx@95,AcademicYears,src/pages/admin/AcademicYears.tsx,,NOT TESTED
+/:tenantSlug/admin/terms,src/routes/AdminRoutes.tsx@96,Terms,src/pages/admin/Terms.tsx,,NOT TESTED
+/:tenantSlug/admin/levels,src/routes/AdminRoutes.tsx@97,Levels,src/pages/admin/Levels.tsx,,NOT TESTED
+/:tenantSlug/admin/classrooms,src/routes/AdminRoutes.tsx@98,Classrooms,src/pages/admin/Classrooms.tsx,TabsTrigger@232 TabsTrigger@236 Button@287 Button@290,NOT TESTED
+/:tenantSlug/admin/subjects,src/routes/AdminRoutes.tsx@99,Subjects,src/pages/admin/Subjects.tsx,Checkbox@312,NOT TESTED
+/:tenantSlug/admin/campuses,src/routes/AdminRoutes.tsx@100,Campuses,src/pages/admin/Campuses.tsx,,NOT TESTED
+/:tenantSlug/admin/schedule,src/routes/AdminRoutes.tsx@101,Schedule,src/pages/admin/Schedule.tsx,,NOT TESTED
+/:tenantSlug/admin/calendar,src/routes/AdminRoutes.tsx@102,SchoolCalendar,src/pages/admin/SchoolCalendar.tsx,a@132 Button@207 Button@213 Input@225 Select@234 Input@257 Input@265 Checkbox@274 Input@288 Input@296 Textarea@307 Button@315 Button@346 Button@349 Button@352 Button@448,NOT TESTED
+/:tenantSlug/admin/report-cards,src/routes/AdminRoutes.tsx@103,AdminReportCards,src/pages/admin/ReportCards.tsx,Select@388 Select@403 Button@417 button@436 Select@460 Textarea@473 Switch@485 TabsTrigger@503 TabsTrigger@507 Button@598 Button@613,NOT TESTED
+/:tenantSlug/admin/settings,src/routes/AdminRoutes.tsx@104,Settings,src/pages/admin/Settings.tsx,Link@73,NOT TESTED
+/:tenantSlug/admin/users,src/routes/AdminRoutes.tsx@105,UsersPage,src/pages/admin/Users.tsx,Button@110 TabsTrigger@133 TabsTrigger@134 TabsTrigger@138 TabsTrigger@139,NOT TESTED
+/:tenantSlug/admin/teachers,src/routes/AdminRoutes.tsx@106,TeachersPage,src/pages/admin/Teachers.tsx,Input@103,NOT TESTED
+/:tenantSlug/admin/audit-logs,src/routes/AdminRoutes.tsx@107,AuditLogs,src/pages/admin/AuditLogs.tsx,,NOT TESTED
+/:tenantSlug/admin/badges,src/routes/AdminRoutes.tsx@108,Badges,src/pages/admin/Badges.tsx,TabsTrigger@348 TabsTrigger@352,NOT TESTED
+/:tenantSlug/admin/teacher-hours,src/routes/AdminRoutes.tsx@109,TeacherHours,src/pages/admin/TeacherHours.tsx,Button@217 Select@229 Select@246 Select@261 Button@281 Input@298 Input@312 Button@319 TabsTrigger@371 TabsTrigger@372 Select@433 Select@446,NOT TESTED
+/:tenantSlug/admin/live-attendance,src/routes/AdminRoutes.tsx@110,LiveAttendance,src/pages/admin/LiveAttendance.tsx,Button@224 Input@342 Select@344,NOT TESTED
+/:tenantSlug/admin/messages,src/routes/AdminRoutes.tsx@111,AdminMessages,src/pages/admin/Messages.tsx,TabsTrigger@50 TabsTrigger@55 TabsTrigger@60 TabsTrigger@65,NOT TESTED
+/:tenantSlug/admin/enrollments,src/routes/AdminRoutes.tsx@112,Enrollments,src/pages/admin/Enrollments.tsx,,NOT TESTED
+/:tenantSlug/admin/announcements,src/routes/AdminRoutes.tsx@113,Announcements,src/pages/admin/Announcements.tsx,,NOT TESTED
+/:tenantSlug/admin/students/:studentId,src/routes/AdminRoutes.tsx@114,StudentDetail,src/pages/admin/StudentDetail.tsx,TabsTrigger@168 TabsTrigger@169 TabsTrigger@170 TabsTrigger@171 TabsTrigger@172,NOT TESTED
+/:tenantSlug/admin/departments,src/routes/AdminRoutes.tsx@115,Departments,src/pages/admin/Departments.tsx,,NOT TESTED
+/:tenantSlug/admin/faculties,src/routes/AdminRoutes.tsx@116,Faculties,src/pages/admin/Faculties.tsx,,NOT TESTED
+/:tenantSlug/admin/semesters,src/routes/AdminRoutes.tsx@117,Semesters,src/pages/admin/Semesters.tsx,,NOT TESTED
+/:tenantSlug/admin/teaching-units,src/routes/AdminRoutes.tsx@118,TeachingUnits,src/pages/admin/TeachingUnits.tsx,Button@101 Switch@120 Switch@126 Input@132 Input@138 Switch@146 Button@152 Button@166 Button@184 Button@188 Button@202 Select@222 Input@226 Input@227 Input@229 Switch@230 Button@231 Select@245 Input@251 Input@254 Select@259 Select@264 Input@271 Input@274 Input@277 Button@283,NOT TESTED
+/:tenantSlug/admin/programs,src/routes/AdminRoutes.tsx@119,Programs,src/pages/admin/Programs.tsx,Button@139 Input@152 Button@191 Button@194 Input@215 Input@223 Textarea@231 Button@240 Button@243,NOT TESTED
+/:tenantSlug/admin/certificates,src/routes/AdminRoutes.tsx@120,Certificates,src/pages/admin/Certificates.tsx,Select@484 Input@499 Select@553 Button@594 Button@602,NOT TESTED
+/:tenantSlug/admin/enrollment-stats,src/routes/AdminRoutes.tsx@121,EnrollmentStats,src/pages/admin/EnrollmentStats.tsx,Select@224 Button@237,NOT TESTED
+/:tenantSlug/admin/gamification,src/routes/AdminRoutes.tsx@122,Gamification,src/pages/admin/Gamification.tsx,TabsTrigger@36 TabsTrigger@43 TabsTrigger@50 TabsTrigger@57,NOT TESTED
+/:tenantSlug/admin/analytics,src/routes/AdminRoutes.tsx@123,Analytics,src/pages/admin/Analytics.tsx,TabsTrigger@154 TabsTrigger@155 TabsTrigger@156 TabsTrigger@157,NOT TESTED
+/:tenantSlug/admin/library,src/routes/AdminRoutes.tsx@124,Library,src/pages/admin/Library.tsx,,NOT TESTED
+/:tenantSlug/admin/bookings,src/routes/AdminRoutes.tsx@125,Bookings,src/pages/admin/Bookings.tsx,Button@354 Input@368 Select@376 Textarea@392 Input@401 Input@409 Input@420 Input@428 Switch@437 Button@442 TabsTrigger@456 TabsTrigger@457 TabsTrigger@458 Button@482 Button@540 Button@543 Button@606 Button@615 Input@649 Textarea@657 Input@666 Input@674 Button@686,NOT TESTED
+/:tenantSlug/admin/elearning,src/routes/AdminRoutes.tsx@126,Elearning,src/pages/admin/Elearning.tsx,Button@250 Button@276 Button@320 Input@346 Input@354 Button@362 Button@365 Input@381 Textarea@391 Input@401 select@415 Input@428 Switch@446 Button@454 Button@457,NOT TESTED
+/:tenantSlug/admin/exports,src/routes/AdminRoutes.tsx@127,AdvancedExports,src/pages/admin/AdvancedExports.tsx,TabsTrigger@288 TabsTrigger@289,NOT TESTED
+/:tenantSlug/admin/profile,src/routes/AdminRoutes.tsx@128,ProfileSettings,src/pages/admin/ProfileSettings.tsx,Button@158 Input@179 Input@183 Input@190 Input@197 Switch@225 Button@248 Button@281 Button@311 Button@358 Input@368 Button@383 Button@384 Input@402 Button@411 Button@412,NOT TESTED
+/:tenantSlug/admin/ai-insights,src/routes/AdminRoutes.tsx@129,AIInsights,src/pages/admin/AIInsights.tsx,TabsTrigger@72 TabsTrigger@77 TabsTrigger@82 TabsTrigger@87,NOT TESTED
+/:tenantSlug/admin/events,src/routes/AdminRoutes.tsx@130,Events,src/pages/admin/Events.tsx,,NOT TESTED
+/:tenantSlug/admin/clubs,src/routes/AdminRoutes.tsx@131,Clubs,src/pages/admin/Clubs.tsx,,NOT TESTED
+/:tenantSlug/admin/hr,src/routes/AdminRoutes.tsx@132,HumanResources,src/pages/admin/HumanResources.tsx,TabsTrigger@27 TabsTrigger@28 TabsTrigger@29 TabsTrigger@30,NOT TESTED
+/:tenantSlug/admin/accounting-exports,src/routes/AdminRoutes.tsx@133,AccountingExports,src/pages/admin/AccountingExports.tsx,,NOT TESTED
+/:tenantSlug/admin/tenants,src/routes/AdminRoutes.tsx@134,SuperAdminTenants,src/pages/admin/SuperAdminTenants.tsx,,NOT TESTED
+/:tenantSlug/admin/careers,src/routes/AdminRoutes.tsx@135,Careers,src/pages/admin/Careers.tsx,TabsTrigger@131 TabsTrigger@132 TabsTrigger@133,NOT TESTED
+/:tenantSlug/admin/alumni-mentors,src/routes/AdminRoutes.tsx@136,AlumniMentors,src/pages/admin/AlumniMentors.tsx,TabsTrigger@133 TabsTrigger@134 Input@141 Button@148,NOT TESTED
+/:tenantSlug/admin/forums,src/routes/AdminRoutes.tsx@137,Forums,src/pages/admin/Forums.tsx,,NOT TESTED
+/:tenantSlug/admin/surveys,src/routes/AdminRoutes.tsx@138,Surveys,src/pages/admin/Surveys.tsx,,NOT TESTED
+/:tenantSlug/admin/alumni-requests,src/routes/AdminRoutes.tsx@139,AlumniRequestsManagement,src/pages/admin/AlumniRequestsManagement.tsx,,NOT TESTED
+/:tenantSlug/admin/security,src/routes/AdminRoutes.tsx@140,SecuritySessions,src/pages/admin/SecuritySessions.tsx,select@194 Button@204 TabsTrigger@263 TabsTrigger@264 Button@276 Button@322 Input@373,NOT TESTED
+/:tenantSlug/admin/rgpd,src/routes/AdminRoutes.tsx@141,AdminRGPDPanel,src/pages/admin/RGPDPanel.tsx,Button@236 TabsTrigger@304 TabsTrigger@305 TabsTrigger@306 Button@330 Button@341 Input@467 Button@473 Button@594 Textarea@620 Button@634 Button@643,NOT TESTED
+/:tenantSlug/admin/settings/rgpd,src/routes/AdminRoutes.tsx@142,RGPDSettings,src/pages/settings/RGPDSettings.tsx,Button@131 Button@231 Input@246 Button@249 Button@250,NOT TESTED
+/:tenantSlug/admin/documentation,src/routes/AdminRoutes.tsx@143,Documentation,src/pages/admin/Documentation.tsx,Button@46 TabsTrigger@55,NOT TESTED
+/:tenantSlug/admin/testing-guide,src/routes/AdminRoutes.tsx@144,TestingGuide,src/pages/admin/TestingGuide.tsx,Checkbox@681 Button@739,NOT TESTED
+/:tenantSlug/admin/university-guide,src/routes/AdminRoutes.tsx@145,UniversityGuide,src/pages/admin/UniversityGuide.tsx,Button@79 Button@83 TabsTrigger@102,NOT TESTED
+/:tenantSlug/admin/incidents,src/routes/AdminRoutes.tsx@146,Incidents,src/pages/admin/Incidents.tsx,TabsTrigger@99 TabsTrigger@100,NOT TESTED
+/:tenantSlug/admin/early-warnings,src/routes/AdminRoutes.tsx@147,EarlyWarnings,src/pages/admin/EarlyWarnings.tsx,Button@169 Button@187 TabsTrigger@237 TabsTrigger@243 TabsTrigger@244 Button@249 Button@302 Button@311 Button@328 Button@333 Button@335 Button@342 Button@366 Button@382 Button@387 Button@389 Button@422 Button@427 Button@431 Button@436 Textarea@467 Button@477 Button@484,NOT TESTED
+/:tenantSlug/admin/data-quality,src/routes/AdminRoutes.tsx@150,DataQuality,src/pages/admin/DataQuality.tsx,Button@101 Button@176,NOT TESTED
+/:tenantSlug/admin/academic-rules,src/routes/AdminRoutes.tsx@151,AcademicRules,src/pages/admin/AcademicRules.tsx,Input@41 Input@48 Button@146 Button@164 Button@195 Select@210 Button@219 Button@246 Select@260 Button@267,NOT TESTED
+/:tenantSlug/admin/decision-support,src/routes/AdminRoutes.tsx@152,DecisionDashboard,src/pages/admin/DecisionDashboard.tsx,Button@98 TabsTrigger@110 TabsTrigger@113 TabsTrigger@116,NOT TESTED
+/:tenantSlug/admin/scan,src/routes/AdminRoutes.tsx@153,QrScanPage,src/pages/admin/QrScanPage.tsx,Button@100 Button@182,NOT TESTED
+/:tenantSlug/admin/kiosk-devices,src/routes/AdminRoutes.tsx@154,KioskDevices,src/pages/admin/KioskDevices.tsx,Button@127 Button@194 Input@226 Select@235 Button@252 Button@253 Button@277 Button@291,NOT TESTED
+/:tenantSlug/admin/ministry-reporting,src/routes/AdminRoutes.tsx@155,MinistryDashboard,src/pages/admin/MinistryDashboard.tsx,Button@377 Button@385 Button@402 TabsTrigger@411 TabsTrigger@415 Input@665 Select@677 Select@696 Input@712 Select@736 Input@755 Input@764 Input@776 Input@799 Input@812 Button@848 Button@855,NOT TESTED
+/:tenantSlug/admin/data-import,src/routes/AdminRoutes.tsx@156,DataImport,src/pages/admin/DataImport.tsx,Button@271 input@301 Button@331 Switch@473 Input@477 Button@492 Button@496 Button@578 Button@582,NOT TESTED
+/:tenantSlug/admin/landing,src/routes/AdminRoutes.tsx@157,LandingPageEditor,src/pages/admin/LandingPageEditor.tsx,button@111 input@157 textarea@180 button@207 input@424 input@441 button@466 button@544 select@586 input@599 button@612 button@618 button@659 button@668 button@675 input@731 button@739 button@864 button@881 a@1034 button@1045 TabButton@1069 TabButton@1082 button@1142,NOT TESTED
+/:tenantSlug/admin/create-tenant,src/routes/AdminRoutes.tsx@158,CreateTenant,src/pages/admin/CreateTenant.tsx,form@277 Input@281 Input@294 Select@306 Input@328 Input@342 Input@355 Input@368 Button@377,NOT TESTED
+/:tenantSlug/admin/public-pages,src/routes/AdminRoutes.tsx@159,PublicPagesManager,src/pages/admin/PublicPagesManager.tsx,Button@731 Button@736 Input@765 Select@772 Select@785 Button@818 Button@823 Button@906 TabsTrigger@915 TabsTrigger@916 TabsTrigger@917 TabsTrigger@918 Input@925 Input@935 Select@949 Select@968 Input@988 Switch@1013 Switch@1029 Input@1039 input@1063 Input@1077 input@1097 Input@1111 Input@1175 Textarea@1191 Button@1211 Button@1220 Button@1226 Checkbox@1292 Button@1305 Button@1308 button@1400 Switch@1434 Button@1450 Button@1463 Button@1490 DropdownMenuItem@1502 DropdownMenuItem@1512 DropdownMenuItem@1522 DropdownMenuItem@1533 DropdownMenuItem@1542 DropdownMenuItem@1552,NOT TESTED
+/:tenantSlug/admin/public-pages/messages,src/routes/AdminRoutes.tsx@160,PublicFormSubmissions,src/pages/admin/PublicFormSubmissions.tsx,Button@138 Button@141 Button@144 Button@148 Button@187 Button@196 Button@200 Textarea@255 Button@265 Button@268,NOT TESTED
+/:tenantSlug/admin/billing,src/routes/AdminRoutes.tsx@161,Billing,src/pages/admin/Billing.tsx,Button@280 Button@367 Button@371 a@372 Button@380 Button@393 Button@405 Button@419 Button@424,NOT TESTED
+/:tenantSlug/alumni,src/routes/AlumniRoutes.tsx@13,AlumniDashboard,src/pages/alumni/AlumniDashboard.tsx,Link@70 Link@90 Button@157 Link@158 Button@169 Link@170 Button@200 Link@201 Link@218 Link@233 Link@248,NOT TESTED
+/:tenantSlug/alumni/document-requests,src/routes/AlumniRoutes.tsx@14,AlumniDocumentRequests,src/pages/alumni/AlumniDocumentRequests.tsx,Button@133 Select@148 Textarea@164 Textarea@174 Select@185 Select@198 Textarea@226 Button@235 TabsTrigger@254 TabsTrigger@258 Button@442,NOT TESTED
+/:tenantSlug/alumni/messages,src/routes/AlumniRoutes.tsx@15,AlumniMessages,src/pages/alumni/AlumniMessages.tsx,,NOT TESTED
+/:tenantSlug/alumni/careers,src/routes/AlumniRoutes.tsx@16,AlumniCareers,src/pages/alumni/AlumniCareers.tsx,TabsTrigger@54 TabsTrigger@58 TabsTrigger@62 Button@127 a@128 Button@202 a@203,NOT TESTED
+/:tenantSlug/department,src/routes/DepartmentRoutes.tsx@20,DepartmentDashboard,src/pages/department/DepartmentDashboard.tsx,,NOT TESTED
+/:tenantSlug/department/classrooms,src/routes/DepartmentRoutes.tsx@21,DepartmentClassrooms,src/pages/department/DepartmentClassrooms.tsx,,NOT TESTED
+/:tenantSlug/department/students,src/routes/DepartmentRoutes.tsx@22,DepartmentStudents,src/pages/department/DepartmentStudents.tsx,Input@45 Select@52,NOT TESTED
+/:tenantSlug/department/exams,src/routes/DepartmentRoutes.tsx@23,DepartmentExams,src/pages/department/DepartmentExams.tsx,Button@105 form@114 Input@118 Select@123 Select@135 Select@147 Input@159 Input@163 Input@167 Input@171 Input@175 Select@179 Textarea@191 Button@195 Button@196 Button@250 Button@253,NOT TESTED
+/:tenantSlug/department/attendance,src/routes/DepartmentRoutes.tsx@24,DepartmentAttendance,src/pages/department/DepartmentAttendance.tsx,Select@50 Select@62,NOT TESTED
+/:tenantSlug/department/teachers,src/routes/DepartmentRoutes.tsx@25,DepartmentTeachers,src/pages/department/DepartmentTeachers.tsx,,NOT TESTED
+/:tenantSlug/department/calendar,src/routes/DepartmentRoutes.tsx@26,DepartmentExamCalendar,src/pages/department/DepartmentExamCalendar.tsx,Button@119 Button@127 button@169 Button@250 button@261,NOT TESTED
+/:tenantSlug/department/schedule,src/routes/DepartmentRoutes.tsx@27,DepartmentSchedule,src/pages/department/DepartmentSchedule.tsx,Select@59,NOT TESTED
+/:tenantSlug/department/messages,src/routes/DepartmentRoutes.tsx@28,DepartmentMessages,src/pages/department/DepartmentMessages.tsx,,NOT TESTED
+/:tenantSlug/department/reports,src/routes/DepartmentRoutes.tsx@29,DepartmentReports,src/pages/department/DepartmentReports.tsx,Button@364 Button@368 Select@387 Select@401 Button@425 Button@476 Button@479 Button@482 Button@485,NOT TESTED
+/:tenantSlug/department/alerts-history,src/routes/DepartmentRoutes.tsx@30,DepartmentAlertHistory,src/pages/department/DepartmentAlertHistory.tsx,,NOT TESTED
+/:tenantSlug/parent,src/routes/ParentRoutes.tsx@18,ParentDashboard,src/pages/parent/ParentDashboard.tsx,,NOT TESTED
+/:tenantSlug/parent/children,src/routes/ParentRoutes.tsx@19,Children,src/pages/parent/Children.tsx,Button@83,NOT TESTED
+/:tenantSlug/parent/children/:studentId,src/routes/ParentRoutes.tsx@20,ChildDetail,src/pages/parent/ChildDetail.tsx,Link@178 Button@179 Link@204 Button@205 TabsTrigger@257 TabsTrigger@258 TabsTrigger@259 Link@366 Button@366 Button@367,NOT TESTED
+/:tenantSlug/parent/analytics,src/routes/ParentRoutes.tsx@21,ParentAnalytics,src/pages/parent/Analytics.tsx,TabsTrigger@72,NOT TESTED
+/:tenantSlug/parent/report-cards,src/routes/ParentRoutes.tsx@22,ReportCards,src/pages/parent/ReportCards.tsx,Select@100 Select@110 Button@118,NOT TESTED
+/:tenantSlug/parent/invoices,src/routes/ParentRoutes.tsx@23,Invoices,src/pages/parent/Invoices.tsx,Select@244 Button@302 Button@306 Button@307 Button@349 Button@350 Button@365 Button@375 Button@385 Button@394,NOT TESTED
+/:tenantSlug/parent/messages,src/routes/ParentRoutes.tsx@24,Messages,src/pages/parent/Messages.tsx,,NOT TESTED
+/:tenantSlug/parent/pre-registration,src/routes/ParentRoutes.tsx@25,ParentPreRegistration,src/pages/parent/PreRegistration.tsx,Button@221 Select@232 Textarea@233 Button@236 Button@237,NOT TESTED
+/:tenantSlug/parent/appointments,src/routes/ParentRoutes.tsx@26,Appointments,src/pages/parent/Appointments.tsx,Button@182 Select@194 Select@213 Select@238 Input@260 Textarea@269 Button@276 TabsTrigger@295 TabsTrigger@296 Button@305 a@339 Button@353,NOT TESTED
+/,src/routes/PublicRoutes.tsx@36,SchoolFlowHomePage,src/pages/public/SchoolFlowHomePage.tsx,button@180 button@187 button@347 button@362 button@370 button@377 button@386 button@399 button@407 button@414 button@452 a@459 button@465 button@563 button@654 button@691 button@697 a@733 a@734 a@735 button@744 button@749,NOT TESTED
+/connexion,src/routes/PublicRoutes.tsx@39,ConnectionHub,src/pages/public/ConnectionHub.tsx,button@196 button@203 button@234 button@241 button@351 input@370 button@379 button@394 button@462 button@488,NOT TESTED
+/annuaire,src/routes/PublicRoutes.tsx@42,PublicDirectory,src/pages/public/PublicDirectory.tsx,button@140 button@217 button@227 Link@238 input@347 button@355 select@370 select@383 button@404 select@423 a@491,NOT TESTED
+/app,src/routes/PublicRoutes.tsx@45,Index,src/pages/Index.tsx,Link@59 Button@60 Link@75 Button@76 Link@80 Button@81 Link@126 Button@127,NOT TESTED
+/auth,src/routes/PublicRoutes.tsx@46,Auth,src/pages/Auth.tsx,,NOT TESTED
+/login,src/routes/PublicRoutes.tsx@48,Navigate,,,NOT TESTED
+/change-password,src/routes/PublicRoutes.tsx@49,ChangePassword,src/pages/ChangePassword.tsx,form@103 Input@108 button@117 Input@131 button@140 Button@169,NOT TESTED
+/ecole/:tenantSlug,src/routes/PublicRoutes.tsx@54,TenantLanding,src/pages/public/TenantLanding.tsx,Link@91 Link@98 a@127 Link@257 Link@276 Link@338 a@375,NOT TESTED
+/ecole/:tenantSlug/offre,src/routes/PublicRoutes.tsx@56,PublicOffer,src/pages/public/PublicOffer.tsx,Link@49 Link@66 Link@112 a@157,NOT TESTED
+/info/:tenantSlug,src/routes/PublicRoutes.tsx@57,AdmissionInfo,src/pages/public/AdmissionInfo.tsx,Link@71 Button@71 Link@97 Link@110 Button@110 a@120 a@120 Link@121 Button@121 Link@121,NOT TESTED
+/admissions/:tenantSlug,src/routes/PublicRoutes.tsx@58,AdmissionForm,src/pages/public/AdmissionForm.tsx,Link@251 Button@252 Link@281 Link@284 Button@285 Link@301 form@322 Input@338 Input@351 Input@367 Select@380 Select@401 Input@421 Input@431 Input@456 Input@469 Input@487 Input@504 Input@520 Input@532 Button@575 input@595 Textarea@625 Link@638 Button@639 Button@643,NOT TESTED
+/inscription/:tenantSlug,src/routes/PublicRoutes.tsx@61,EnrollmentHub,src/pages/public/EnrollmentHub.tsx,Button@72 Button@124 Button@141 Button@160 Link@175 a@188 a@193 a@198,NOT TESTED
+/inscription/:tenantSlug/statut,src/routes/PublicRoutes.tsx@62,ApplicationStatus,src/pages/public/ApplicationStatus.tsx,Button@115 form@132 Input@135 Input@149 Button@157,NOT TESTED
+/inscription/:tenantSlug/reinscription,src/routes/PublicRoutes.tsx@63,ReEnrollment,src/pages/public/ReEnrollment.tsx,Button@147 Button@167 Button@174 Button@186 form@222 Input@225 Input@237 Button@254 button@281 form@290 Input@293 Select@301 Textarea@316 Button@331,NOT TESTED
+/demo,src/routes/PublicRoutes.tsx@71,Navigate,,,NOT TESTED
+/demo/admissions,src/routes/PublicRoutes.tsx@72,Navigate,,,NOT TESTED
+/programmes/:tenantSlug,src/routes/PublicRoutes.tsx@74,Programs,src/pages/public/Programs.tsx,Link@62 Button@62 Link@67 Link@67 Button@67 Link@68 Link@72 Button@72 Link@72 Button@72,NOT TESTED
+/calendrier/:tenantSlug,src/routes/PublicRoutes.tsx@75,PublicCalendar,src/pages/public/PublicCalendar.tsx,Link@65 Button@66 Link@108 Link@126 Button@127 Link@140 Link@309 Button@310,NOT TESTED
+/contact/:tenantSlug,src/routes/PublicRoutes.tsx@76,Contact,src/pages/public/Contact.tsx,Link@98 Button@98 Link@104 Link@105 Button@105 Link@112 Link@112 Button@112 Link@113 form@117 input@117 Input@117 Input@117 Input@117 Input@117 Textarea@117 Button@117 a@119 a@119 a@119 Link@122 Button@122,NOT TESTED
+/kiosk/:tenantSlug,src/routes/PublicRoutes.tsx@77,KioskScanPage,src/pages/public/KioskScanPage.tsx,Input@146 Button@154 Button@169 Button@175 Button@182,NOT TESTED
+/install,src/routes/PublicRoutes.tsx@78,Install,src/pages/Install.tsx,Button@135 Button@186,NOT TESTED
+/privacy,src/routes/PublicRoutes.tsx@79,Privacy,src/pages/public/Privacy.tsx,Link@83,NOT TESTED
+/terms,src/routes/PublicRoutes.tsx@80,TermsOfService,src/pages/public/Terms.tsx,Link@65,NOT TESTED
+/admin/create-tenant,src/routes/PublicRoutes.tsx@83,CreateTenant,src/pages/admin/CreateTenant.tsx,form@277 Input@281 Input@294 Select@306 Input@328 Input@342 Input@355 Input@368 Button@377,NOT TESTED
+/forgot-password,src/routes/PublicRoutes.tsx@90,ForgotPassword,src/pages/ForgotPassword.tsx,Link@95 Button@119 form@145 Input@148 Button@162,NOT TESTED
+/reset-password,src/routes/PublicRoutes.tsx@91,ResetPassword,src/pages/ResetPassword.tsx,Link@200 Button@229 Link@230 Button@247 Link@248 form@268 Input@273 button@285 Input@302 button@313 Button@337,NOT TESTED
+/tarifs,src/routes/PublicRoutes.tsx@94,Pricing,src/pages/public/Pricing.tsx,Link@37 Link@41 Button@42 Button@102 a@108 Link@113 Link@179 Button@180 Link@190 Link@192 a@194,NOT TESTED
+/inscription,src/routes/PublicRoutes.tsx@97,Register,src/pages/public/Register.tsx,Link@252 Link@261 Input@279 Select@291 Select@305 Button@317 Input@333 Input@344 Input@356 Input@370 button@378 Input@392 Button@406 Button@409 input@458 Link@466 Link@470 Button@477 Button@480 Link@498,NOT TESTED
+/bootstrap,src/routes/PublicRoutes.tsx@100,Bootstrap,src/pages/Bootstrap.tsx,Button@127 form@151 Input@163 Input@178 Input@195 Button@219,NOT TESTED
+/:tenantSlug/student,src/routes/StudentRoutes.tsx@17,StudentDashboard,src/pages/student/StudentDashboard.tsx,,NOT TESTED
+/:tenantSlug/student/grades,src/routes/StudentRoutes.tsx@18,StudentGrades,src/pages/student/StudentGrades.tsx,,NOT TESTED
+/:tenantSlug/student/schedule,src/routes/StudentRoutes.tsx@19,StudentSchedule,src/pages/student/StudentSchedule.tsx,,NOT TESTED
+/:tenantSlug/student/homework,src/routes/StudentRoutes.tsx@20,StudentHomework,src/pages/student/StudentHomework.tsx,Button@172 Button@230,NOT TESTED
+/:tenantSlug/student/messages,src/routes/StudentRoutes.tsx@21,StudentMessages,src/pages/student/StudentMessages.tsx,,NOT TESTED
+/:tenantSlug/student/pre-registration,src/routes/StudentRoutes.tsx@22,PreRegistration,src/pages/student/PreRegistration.tsx,Select@281 Textarea@306 Button@318 Button@348 Button@351,NOT TESTED
+/:tenantSlug/student/careers,src/routes/StudentRoutes.tsx@23,StudentCareers,src/pages/student/StudentCareers.tsx,TabsTrigger@262 TabsTrigger@266 TabsTrigger@270 TabsTrigger@274 Input@285 Select@292 Button@342 Button@347 Button@357 Textarea@370 Button@377 Button@389 a@390 Button@470 Button@475 Button@579 Button@589 Textarea@604 Textarea@613 Button@620 Button@632 a@633,NOT TESTED
+/:tenantSlug/student/courses,src/routes/StudentRoutes.tsx@24,StudentElearning,src/pages/student/StudentElearning.tsx,Button@88 Button@131 button@155 Button@189 a@190 Button@203,NOT TESTED
+/:tenantSlug/teacher,src/routes/TeacherRoutes.tsx@17,TeacherDashboard,src/pages/teacher/TeacherDashboard.tsx,Button@42 Link@43 Button@54 Link@55,NOT TESTED
+/:tenantSlug/teacher/classes,src/routes/TeacherRoutes.tsx@18,TeacherClasses,src/pages/teacher/TeacherClasses.tsx,,NOT TESTED
+/:tenantSlug/teacher/grades,src/routes/TeacherRoutes.tsx@19,TeacherGrades,src/pages/teacher/TeacherGrades.tsx,Button@117,NOT TESTED
+/:tenantSlug/teacher/attendance,src/routes/TeacherRoutes.tsx@20,TeacherAttendance,src/pages/teacher/TeacherAttendance.tsx,Select@188 Input@203,NOT TESTED
+/:tenantSlug/teacher/homework,src/routes/TeacherRoutes.tsx@21,TeacherHomework,src/pages/teacher/TeacherHomework.tsx,Button@82 Button@182 Button@189 Button@199,NOT TESTED
+/:tenantSlug/teacher/messages,src/routes/TeacherRoutes.tsx@22,TeacherMessages,src/pages/teacher/TeacherMessages.tsx,,NOT TESTED
+/:tenantSlug/teacher/appointment-slots,src/routes/TeacherRoutes.tsx@23,AppointmentSlots,src/pages/teacher/AppointmentSlots.tsx,Button@192 Button@197 Input@209 Input@219 Input@227 Switch@235 Input@244 Input@253 Button@260 TabsTrigger@297 TabsTrigger@298 Button@307 Button@337 Button@408 Button@417,NOT TESTED
+/:tenantSlug/teacher/session-attendance,src/routes/TeacherRoutes.tsx@24,ClassSessionAttendance,src/pages/teacher/ClassSessionAttendance.tsx,,NOT TESTED
