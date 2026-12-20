@@ -114,9 +114,16 @@ export default function Analytics() {
   });
 
   // ANALYTICS-ZERO-01 : indicateurs indisponibles signalés, jamais affichés à zéro.
-  const unavailable = kpiError || atError || gdError || rvError || spError;
+  const validStats = stats && [
+    stats.totalStudents, stats.teacherCount, stats.classroomCount, stats.attendanceRate,
+    stats.avgGrade, stats.collectionRate, stats.totalRevenue, stats.collectedRevenue,
+    stats.pendingRevenue,
+  ].every(Number.isFinite);
+  const showStats = !!tenant?.id && !isKpisLoading && !kpiError && !!validStats;
+  const failedStats = !!tenant?.id && !isKpisLoading && !showStats;
+  const unavailable = failedStats || atError || gdError || rvError || spError;
   const retryUnavailable = () => {
-    for (const [failed, retry] of [[kpiError, kpiRefetch], [atError, atRefetch], [gdError, gdRefetch],
+    for (const [failed, retry] of [[failedStats, kpiRefetch], [atError, atRefetch], [gdError, gdRefetch],
       [rvError, rvRefetch], [spError, spRefetch]] as const) {
       if (failed) void retry();
     }
@@ -133,21 +140,25 @@ export default function Analytics() {
 
       {unavailable && <AnalyticsUnavailable onRetry={retryUnavailable} />}
 
-      <AnalyticsKPIs
-        totalStudents={stats?.totalStudents || 0}
-        attendanceRate={stats?.attendanceRate || 0}
-        avgGrade={stats?.avgGrade || "—"}
-        collectionRate={stats?.collectionRate || 0}
-        studentsLabel={StudentsLabel}
-      />
+      {showStats && (
+        <>
+          <AnalyticsKPIs
+            totalStudents={stats.totalStudents}
+            attendanceRate={stats.attendanceRate}
+            avgGrade={String(stats.avgGrade)}
+            collectionRate={stats.collectionRate}
+            studentsLabel={StudentsLabel}
+          />
 
-      <AnalyticsSecondaryStats
-        teacherCount={stats?.teacherCount || 0}
-        classroomCount={stats?.classroomCount || 0}
-        collectedRevenue={stats?.collectedRevenue || 0}
-        pendingRevenue={stats?.pendingRevenue || 0}
-        formatCurrency={formatCurrency}
-      />
+          <AnalyticsSecondaryStats
+            teacherCount={stats.teacherCount}
+            classroomCount={stats.classroomCount}
+            collectedRevenue={stats.collectedRevenue}
+            pendingRevenue={stats.pendingRevenue}
+            formatCurrency={formatCurrency}
+          />
+        </>
+      )}
 
       <Tabs defaultValue="attendance" className="space-y-6">
         <TabsList className="bg-muted/50 p-1">
@@ -171,14 +182,16 @@ export default function Analytics() {
         </TabsContent>
 
         <TabsContent value="finances" className="space-y-6 focus-visible:outline-none">
-          <AnalyticsFinancesTab
-            revenueData={revenueData || []}
-            totalRevenue={stats?.totalRevenue || 0}
-            collectedRevenue={stats?.collectedRevenue || 0}
-            pendingRevenue={stats?.pendingRevenue || 0}
-            formatCurrency={formatCurrency}
-            formatCurrencyCompact={formatCurrencyCompact}
-          />
+          {showStats && (
+            <AnalyticsFinancesTab
+              revenueData={revenueData || []}
+              totalRevenue={stats.totalRevenue}
+              collectedRevenue={stats.collectedRevenue}
+              pendingRevenue={stats.pendingRevenue}
+              formatCurrency={formatCurrency}
+              formatCurrencyCompact={formatCurrencyCompact}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="ai" className="space-y-6 focus-visible:outline-none">
