@@ -359,7 +359,7 @@ async def list_platform_tenants(
         query = query.filter(Tenant.subscription_status == sub_status.lower())
 
     total = query.count()
-    tenants = query.order_by(Tenant.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    tenants = query.order_by(Tenant.created_at.desc(), Tenant.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
 
     items = []
     for t in tenants:

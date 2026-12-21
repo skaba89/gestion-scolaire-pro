@@ -202,7 +202,7 @@ def list_incidents(
         LEFT JOIN users u1 ON u1.id = i.reported_by
         LEFT JOIN users u2 ON u2.id = i.resolved_by
         WHERE i.tenant_id = :tid AND {scope_sql}
-        ORDER BY i.occurred_at DESC
+        ORDER BY i.occurred_at DESC, i.id DESC
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).fetchall()
 

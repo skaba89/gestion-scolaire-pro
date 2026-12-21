@@ -216,7 +216,7 @@ def list_teachers(
         LEFT JOIN classes c ON c.id = ta.classroom_id
         LEFT JOIN subjects s ON s.id = ta.subject_id
         WHERE {where_sql}
-        ORDER BY u.last_name, u.first_name
+        ORDER BY u.last_name, u.first_name, ta.id
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds), params).fetchall()
 
