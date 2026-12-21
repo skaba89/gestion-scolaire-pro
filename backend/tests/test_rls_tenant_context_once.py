@@ -4,6 +4,8 @@ Chaque cas d'isolation est rejoué avec l'ancienne forme puis la nouvelle, sous 
 NOBYPASSRLS, et doit donner le même résultat.
 """
 import importlib.util
+import threading
+import time
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,8 +71,15 @@ def db():
     """Tout se passe dans une transaction annulée : politiques, rôle et données.
 
     Connexion neuve, hors du pool : un contexte laissé par un autre test fausserait « jamais posé ».
+
+    Les cinq tables sont verrouillées AVANT le GRANT. Le GRANT réécrit leur ligne de
+    ``pg_class`` ; une analyse concurrente (autovacuum) qui tient déjà la table attendrait
+    cette ligne pendant que ``ALTER POLICY`` attend la table : interblocage (CI du
+    2026-12-20). Verrou pris d'abord, l'analyse en cours est annulée par PostgreSQL ou
+    n'entre plus, et aucun cycle n'est possible.
     """
     conn = create_engine(engine.url, poolclass=NullPool).connect()
+    conn.execute(text(f'LOCK TABLE {", ".join(COLUMNS)} IN ACCESS EXCLUSIVE MODE'))
     conn.execute(text(f'CREATE ROLE "{ROLE}" NOLOGIN NOSUPERUSER NOBYPASSRLS'))
     conn.execute(text(f'GRANT SELECT, INSERT, UPDATE, DELETE ON {", ".join(COLUMNS)} TO "{ROLE}"'))
     students = {}
@@ -211,3 +220,49 @@ def test_context_is_evaluated_once(db, table):
     assert "InitPlan" in plan() and "SubPlan" not in plan()
     migration.downgrade()
     assert "InitPlan" not in plan()
+
+
+def test_concurrent_analyze_cannot_deadlock_the_migration(db):
+    """Régression CI 2026-12-20 : ANALYZE concurrent pendant ``ALTER POLICY``.
+
+    Une autre connexion lance ``ANALYZE students`` (ce que fait l'autovacuum) une fois la
+    fixture prête ; on attend qu'elle soit en attente de verrou, puis la migration réécrit
+    les politiques. Sans verrouillage préalable des tables, PostgreSQL signale un
+    interblocage ; avec, la migration passe et l'analyse se termine après l'annulation.
+    """
+    conn, _ = db
+    migration = _migration(conn)
+    other = create_engine(engine.url, poolclass=NullPool)
+    outcome = {}
+    started = threading.Event()
+
+    def analyze():
+        try:
+            with other.connect() as analyzer:
+                outcome["pid"] = analyzer.execute(text("SELECT pg_backend_pid()")).scalar()
+                started.set()
+                analyzer.execute(text("ANALYZE students"))
+                analyzer.commit()
+            outcome["ok"] = True
+        except DBAPIError as exc:  # rapporté par l'assertion finale
+            outcome["error"] = exc
+        finally:
+            started.set()
+
+    worker = threading.Thread(target=analyze, daemon=True)
+    worker.start()
+    assert started.wait(10)
+    with other.connect() as watcher:
+        for _ in range(100):
+            waiting = watcher.execute(
+                text("SELECT wait_event_type = 'Lock' FROM pg_stat_activity WHERE pid = :p"),
+                {"p": outcome.get("pid")}).scalar()
+            if waiting or "error" in outcome or "ok" in outcome:
+                break
+            time.sleep(0.05)
+    migration.downgrade()  # réécrit les cinq politiques : interblocage ici sans le correctif
+    conn.rollback()
+    worker.join(30)
+    other.dispose()
+    assert not worker.is_alive()
+    assert outcome.get("ok") and "error" not in outcome, outcome.get("error")
