@@ -13,3 +13,18 @@
 
 Statut QA_VERIFIED : aucun pour l'instant. Il exige le rejeu sur la DEMO après promotion d'un
 candidat contenant les correctifs, promotion soumise à l'accord du propriétaire.
+
+# Rejeux — cycle 4 (2026-12-21, candidat c7ae45e6)
+
+Candidat basculé sur main c7ae45e6 (#860 à #872). La migration `20261221_0001` a été appliquée par une étape séparée, avec le rôle propriétaire. Le candidat est revenu sain en 18 s.
+
+| Anomalie | Rejeu | Résultat |
+|---|---|---|
+| V2-013 rejeu TOTP | compte fictif du candidat : code faux, bon code, même code (même jeton), même code (nouveau jeton MFA), puis MFA désactivé | refusé dans les deux cas de rejeu (accepté avant) |
+| V2-017 pagination finances | `finance.py` complet | 19/19 ; 680 factures uniques (avant : 580) |
+| V2-018 pagination transverse | 9 listes par pages de 7 | 0 doublon ; 4 listes vides dans la démo non mesurables (couvertes en CI) |
+| V2-019 responsive | règle CSS injectée, 4 rôles d'administration | 16 → 4 pages rognées ; les 4 corrigées dans #871 (parcours E2E 34) |
+
+Lot responsive (390×844, lecture seule) : 189 pages et 7 rôles. Les portails enseignant, parent et élève sont sans défaut (24/24). Seul l'espace administration est concerné (V2-019).
+
+Statut QA_VERIFIED : toujours aucun. Il exige le rejeu sur la DEMO après promotion, et la promotion reste soumise à l'accord du propriétaire.

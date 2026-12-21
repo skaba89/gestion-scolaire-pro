@@ -76,8 +76,31 @@
       "en_ci": [
         "#868 (V2-013)"
       ],
-      "non_regression": "en cours (6 établissements + finances)",
+      "non_regression": "PASS : 6 établissements (2 397 contrôles, 0 anomalie) ; finances révèlent V2-017",
       "verdict": "NO-GO"
+    },
+    {
+      "cycle": 4,
+      "date": "2026-12-21",
+      "cible": [
+        "candidat c7ae45e6 (main : #860–#872)"
+      ],
+      "rejeux": {
+        "V2-013": "PASS",
+        "V2-017": "PASS",
+        "V2-018": "PASS",
+        "finances": "PASS 19/19"
+      },
+      "nouveaux": {
+        "V2-019": "P3 responsive, 16 pages admin rognées en 390 px ; #871"
+      },
+      "en_ci": [
+        "#871 (V2-019)"
+      ],
+      "lots_couverts": [
+        "responsive 390x844 : 189 pages, 7 rôles"
+      ],
+      "verdict": "NO-GO (V2-015 P1 bloqué propriétaire ; décisions D-KPI ; promotion DEMO non autorisée)"
     }
   ]
 }
