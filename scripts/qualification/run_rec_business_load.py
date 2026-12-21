@@ -2,13 +2,15 @@
 """Charge par parcours métier sur une REC isolée (loopback, données fictives).
 
 Reprend l'outil des campagnes des 7 et 12 décembre 2026, qui n'existait que sur le serveur de REC,
-et corrige trois défauts de mesure :
+et corrige les défauts de mesure suivants :
 
 - les refus 429 ATTENDUS (établissement au-dessus de son quota) ont leur propre parcours et leur
   propre compteur : ni comptés comme des pannes, ni retirés du rapport ;
 - un parcours dont les listes reviennent vides est signalé « non représentatif » ;
 - la saturation de l'hôte est relevée pendant chaque mesure, et la part de CPU consommée HORS des
-  conteneurs de la REC est isolée : sur un serveur partagé, elle dit si le palier est exploitable.
+  conteneurs de la REC est isolée : sur un serveur partagé, elle dit si le palier est exploitable ;
+- un échantillonnage Docker absent ou interrompu bloque le verdict : un PASS requiert une
+  observation exploitable de la REC. Les mesures partielles restent dans le rapport.
 
 Chaque utilisateur virtuel a son jeton de rôle et sa propre adresse de test (198.18.0.0/15). Aucune
 dérogation de limite de débit n'est utilisée.
@@ -84,6 +86,8 @@ def verdict(overall: dict, empty: list[str], host: dict) -> tuple[str, list[str]
         blocked.append("aucune requête mesurée")
     if empty:
         blocked.append("listes vides : " + ", ".join(empty))
+    if host.get("sampling_error"):
+        blocked.append("échantillonnage de l’hôte incomplet : " + host["sampling_error"])
     foreign = host.get("foreign_cpu_pct_avg")
     if foreign is None:
         blocked.append("saturation de l'hôte non relevée")
@@ -128,19 +132,37 @@ class HostSampler(threading.Thread):
     def __init__(self, prefix: str):
         super().__init__(daemon=True)
         self.prefix, self.points, self._halt = prefix, [], threading.Event()
+        self.sampling_error: str | None = None
 
     def _containers(self) -> dict[str, dict]:
         out = subprocess.run(
             ["docker", "stats", "--no-stream", "--format", "{{.Name}}\t{{.CPUPerc}}\t{{.MemPerc}}"],
             capture_output=True, text=True, timeout=30)
+        if out.returncode != 0:
+            raise RuntimeError(f"docker stats a échoué (code {out.returncode})")
         found = {}
         for line in out.stdout.splitlines():
             name, cpu, mem = line.split("\t")
             if name.startswith(self.prefix):
-                found[name[len(self.prefix):]] = {"cpu_pct": float(cpu.rstrip("%")), "mem_pct": float(mem.rstrip("%"))}
+                values = {"cpu_pct": float(cpu.rstrip("%")), "mem_pct": float(mem.rstrip("%"))}
+                if any(not math.isfinite(value) or value < 0 for value in values.values()):
+                    raise RuntimeError("métriques Docker non valides")
+                found[name[len(self.prefix):]] = values
+        if not found:
+            raise RuntimeError("aucun conteneur REC détecté")
         return found
 
     def run(self):
+        # Un thread d'observation arrêté prématurément ne doit jamais laisser
+        # un rapport PASS basé sur les seuls échantillons précédents.
+        try:
+            self._sample()
+        except RuntimeError as exc:
+            self.sampling_error = str(exc)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            self.sampling_error = type(exc).__name__
+
+    def _sample(self):
         cores = os.cpu_count() or 1
         while not self._halt.is_set():
             total0, idle0 = _cpu_times()
@@ -162,7 +184,12 @@ class HostSampler(threading.Thread):
     def stop(self) -> dict:
         self._halt.set()
         self.join(timeout=40)
-        return aggregate_host(self.points)
+        host = aggregate_host(self.points)
+        if self.is_alive():
+            host["sampling_error"] = "arrêt de l’échantillonnage non confirmé"
+        elif self.sampling_error:
+            host["sampling_error"] = self.sampling_error
+        return host
 
 
 def aggregate_host(points: list[dict]) -> dict:
@@ -371,6 +398,8 @@ def parse_args(argv) -> argparse.Namespace:
         ap.error("REC locale uniquement : http://127.0.0.1:<port>/...")
     if not re.fullmatch(r"[0-9a-f]{40}", args.candidate):
         ap.error("--candidate attend un SHA de 40 caractères")
+    if not args.containers.strip():
+        ap.error("--containers attend un préfixe REC non vide")
     if not 10 <= args.duration <= 600:
         ap.error("--duration entre 10 et 600 s")
     return args
