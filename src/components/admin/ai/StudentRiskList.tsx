@@ -36,7 +36,7 @@ export function StudentRiskList({ studentRisks, classrooms }: StudentRiskListPro
 
     return (
         <div className="space-y-4">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
                 <div className="flex-1">
                     <Label>{t("aiInsights.riskList.filter")}</Label>
                     <Select value={selectedClassroom} onValueChange={setSelectedClassroom}>
@@ -51,7 +51,7 @@ export function StudentRiskList({ studentRisks, classrooms }: StudentRiskListPro
                         </SelectContent>
                     </Select>
                 </div>
-                <div className="flex gap-2 text-sm">
+                <div className="flex flex-wrap gap-2 text-sm">
                     <RiskLevelBadge level="high" className="flex items-center gap-1">
                         {studentRisks.filter((s) => s.riskLevel === "high").length}
                     </RiskLevelBadge>

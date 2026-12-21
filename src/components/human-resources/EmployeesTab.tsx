@@ -88,13 +88,13 @@ export function EmployeesTab() {
                         <CardDescription>Gérez les informations du personnel</CardDescription>
                     </div>
                     <div className="flex gap-2">
-                        <div className="relative">
+                        <div className="relative flex-1 min-w-0 sm:flex-none">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="Rechercher..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-10 w-64"
+                                className="pl-10 w-full sm:w-64"
                             />
                         </div>
                         {canWrite && <Button onClick={handleOpenCreate}>
