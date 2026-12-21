@@ -248,6 +248,51 @@ def test_v2_stream_opt_in_preserves_newlines_and_done(env, monkeypatch):
     assert resp.text.endswith("event: done\ndata: {}\n\n")
 
 
+def test_v2_stream_sends_heartbeat_while_model_is_silent(env, monkeypatch):
+    """FINAL99 V2-016 : un modèle lent ne laisse plus le flux muet. Tant
+    qu'aucun morceau n'arrive, un commentaire SSE « : ping » part à chaque
+    intervalle (ignoré par les clients SSE, il garde la connexion vivante),
+    puis la réponse et done arrivent normalement."""
+    import asyncio
+
+    monkeypatch.setattr(ai, "STREAM_HEARTBEAT_SECONDS", 0.05)
+
+    async def stream(**_kwargs):
+        async def chunks():
+            await asyncio.sleep(0.3)
+            yield "Réponse lente"
+        return chunks()
+
+    monkeypatch.setattr(env.groq, "chat_completion", stream)
+    resp = env.client.post("/ai/chat", json={"messages": [{"role": "user", "content": "Bonjour"}], "stream": True})
+    assert resp.status_code == 200
+    first_delta = resp.text.index("event: delta")
+    assert ": ping\n\n" in resp.text[:first_delta]
+    assert 'event: delta\ndata: {"text": "Réponse lente"}\n\n' in resp.text
+    assert resp.text.endswith("event: done\ndata: {}\n\n")
+
+
+def test_v2_stream_heartbeat_keeps_upstream_errors(env, monkeypatch):
+    """Le battement ne masque pas une erreur du socle survenue après l'attente."""
+    import asyncio
+
+    monkeypatch.setattr(ai, "STREAM_HEARTBEAT_SECONDS", 0.05)
+
+    async def stream(**_kwargs):
+        async def chunks():
+            await asyncio.sleep(0.2)
+            raise ai.DsigGatewayError("unavailable")
+            yield ""  # pragma: no cover - fait de chunks() un générateur
+        return chunks()
+
+    monkeypatch.setattr(env.groq, "chat_completion", stream)
+    resp = env.client.post("/ai/chat", json={"messages": [{"role": "user", "content": "Bonjour"}], "stream": True})
+    assert resp.status_code == 200
+    assert ": ping\n\n" in resp.text
+    assert "event: error" in resp.text
+    assert "event: done" not in resp.text
+
+
 def test_v2_stream_error_has_no_done(env, monkeypatch):
     async def stream(**_kwargs):
         async def chunks():
@@ -334,3 +379,27 @@ def test_business_statistics_require_source_without_provider(env):
     resp = env.client.post("/ai/chat", json={"message": "Quel est le nombre total d'étudiants ?"})
     assert resp.status_code == 200 and "statistiques vérifiées" in resp.json()["response"]
     assert not env.groq.calls
+
+
+def test_heartbeat_close_while_waiting_cancels_upstream_read(monkeypatch):
+    """Client parti pendant l'attente : la lecture en cours est annulée et
+    le flux amont se ferme sans « asynchronous generator is already running »."""
+    import asyncio
+    from contextlib import aclosing
+
+    monkeypatch.setattr(ai, "STREAM_HEARTBEAT_SECONDS", 0.02)
+    closed = []
+
+    async def slow():
+        try:
+            await asyncio.sleep(10)
+            yield "jamais"
+        finally:
+            closed.append(True)
+
+    async def scenario():
+        async with aclosing(slow()) as active, aclosing(ai._with_heartbeat(active)) as beats:
+            assert await beats.__anext__() is None  # premier battement, lecture en attente
+
+    asyncio.run(asyncio.wait_for(scenario(), timeout=5))
+    assert closed == [True]
