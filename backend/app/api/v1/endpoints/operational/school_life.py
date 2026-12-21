@@ -1450,7 +1450,7 @@ def list_check_in_sessions(
         ).scalar()
 
         rows = db.execute(
-            text(f"SELECT {_SESSION_SELECT_COLUMNS} FROM check_in_sessions WHERE {where} ORDER BY session_date DESC, created_at DESC LIMIT :lim OFFSET :off").bindparams(*scope_binds),
+            text(f"SELECT {_SESSION_SELECT_COLUMNS} FROM check_in_sessions WHERE {where} ORDER BY session_date DESC, created_at DESC, id DESC LIMIT :lim OFFSET :off").bindparams(*scope_binds),
             {**params, "lim": page_size, "off": offset},
         ).fetchall()
 
@@ -1700,7 +1700,7 @@ def list_check_in_assignments(
                 FROM check_in_assignments ca
                 LEFT JOIN students s ON s.id = ca.student_id
                 WHERE {where}
-                ORDER BY ca.created_at DESC
+                ORDER BY ca.created_at DESC, ca.id DESC
                 LIMIT :lim OFFSET :off
             """).bindparams(*scope_binds),
             {**params, "lim": page_size, "off": offset},
@@ -1953,7 +1953,7 @@ def list_badges(
             FROM student_badges b
             JOIN students s ON s.id = b.student_id
             WHERE b.tenant_id = :tid AND {scope_sql}
-            ORDER BY b.issued_at DESC
+            ORDER BY b.issued_at DESC, b.id DESC
             LIMIT :limit OFFSET :offset
         """).bindparams(*scope_binds), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).fetchall()
         return [{
@@ -2066,7 +2066,7 @@ def list_event_registrations(
             where += f" AND {scope_sql}"
         stmt = text(
             f"SELECT event_id, id, student_id, registered_at FROM career_event_registrations r {where} "
-            "ORDER BY registered_at DESC LIMIT :limit OFFSET :offset"
+            "ORDER BY registered_at DESC, id DESC LIMIT :limit OFFSET :offset"
         ).bindparams(*scope_binds)
         if "allowed_student_ids" in params:
             stmt = stmt.bindparams(bindparam("allowed_student_ids", expanding=True, type_=GUID()))

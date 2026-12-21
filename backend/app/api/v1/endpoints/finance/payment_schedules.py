@@ -137,7 +137,7 @@ def list_payment_schedules(
         FROM payment_schedules ps
         LEFT JOIN invoices i ON ps.invoice_id = i.id
         WHERE ps.tenant_id = :tenant_id {extra_where}
-        ORDER BY {order_clause}
+        ORDER BY {order_clause}, ps.id
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds)
     rows = db.execute(sql, params).fetchall()

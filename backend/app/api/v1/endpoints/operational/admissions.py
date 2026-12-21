@@ -378,7 +378,7 @@ def list_admissions(
         FROM   admission_applications a
         LEFT JOIN academic_years ay ON a.academic_year_id = ay.id
         LEFT JOIN levels         l  ON a.level_id         = l.id
-    """ + where + " ORDER BY a.created_at DESC LIMIT :limit OFFSET :offset"
+    """ + where + " ORDER BY a.created_at DESC, a.id DESC LIMIT :limit OFFSET :offset"
     params.update({"limit": limit, "offset": offset})
     list_stmt = text(q).bindparams(*bindparams)
     rows = db.execute(list_stmt, params).mappings().all()

@@ -93,7 +93,7 @@ def list_items(
             FROM inventory_items i
             LEFT JOIN inventory_categories c ON c.id = i.category_id
             WHERE i.tenant_id = :tid
-            ORDER BY i.name
+            ORDER BY i.name, i.id
             LIMIT :limit OFFSET :offset
         """), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).fetchall()
         return [{**dict(r._mapping), "category": {"id": r.category_id, "name": r.category_name}} for r in rows]
@@ -187,7 +187,7 @@ def list_transactions(
             FROM inventory_transactions t
             JOIN inventory_items i ON i.id = t.item_id
             WHERE t.tenant_id = :tid
-            ORDER BY t.created_at DESC
+            ORDER BY t.created_at DESC, t.id DESC
             LIMIT :limit OFFSET :offset
         """), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).mappings().all()
     except Exception as e:
@@ -257,7 +257,7 @@ def list_orders(
             FROM orders o
             LEFT JOIN students s ON s.id = o.student_id
             WHERE o.tenant_id = :tid
-            ORDER BY o.created_at DESC
+            ORDER BY o.created_at DESC, o.id DESC
             LIMIT :limit OFFSET :offset
         """), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).fetchall()
         return [{**dict(r._mapping), "student": {"id": r.student_id, "first_name": r.first_name, "last_name": r.last_name, "registration_number": r.registration_number}} for r in rows]
