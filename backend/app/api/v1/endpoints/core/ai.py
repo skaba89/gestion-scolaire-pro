@@ -5,10 +5,11 @@ Provides Groq-powered chat support and audit analysis.
 All endpoints require JWT authentication.
 """
 
+import asyncio
 import json
 import logging
 from contextlib import aclosing
-from typing import Any, Optional
+from typing import Any, AsyncIterator, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -22,6 +23,44 @@ from app.services.ai_business_assistant import BUSINESS_MODEL, answer_local
 from app.services.groq_service import groq_service, DsigGatewayError
 
 logger = logging.getLogger(__name__)
+
+
+# FINAL99 V2-016 : un modèle local lent pouvait laisser le flux SSE muet
+# jusqu'au délai du socle (120 s), sans aucun octet pour les proxys ni pour le
+# client. Tant qu'aucun morceau n'arrive, un commentaire SSE est envoyé à
+# chaque intervalle : les clients SSE l'ignorent (src/lib/ai-chat-response.ts
+# ne traite que event:/data:), il garde la connexion vivante.
+STREAM_HEARTBEAT_SECONDS = 10.0
+SSE_HEARTBEAT = ": ping\n\n"
+
+
+async def _with_heartbeat(chunks: AsyncIterator[str]) -> AsyncIterator[Optional[str]]:
+    """Relaye les morceaux de ``chunks`` ; produit ``None`` après chaque
+    intervalle sans morceau. Les exceptions du flux amont sont propagées
+    telles quelles. La lecture en attente est annulée si le client part."""
+    iterator = chunks.__aiter__()
+    pending: Optional[asyncio.Future] = None
+    try:
+        while True:
+            if pending is None:
+                pending = asyncio.ensure_future(iterator.__anext__())
+            done, _ = await asyncio.wait({pending}, timeout=STREAM_HEARTBEAT_SECONDS)
+            if not done:
+                yield None
+                continue
+            task, pending = pending, None
+            try:
+                chunk = task.result()
+            except StopAsyncIteration:
+                return
+            yield chunk
+    finally:
+        if pending is not None and not pending.done():
+            pending.cancel()
+            try:
+                await pending
+            except (asyncio.CancelledError, StopAsyncIteration):
+                pass
 
 router = APIRouter()
 
@@ -250,8 +289,13 @@ async def chat(
 
         async def event_generator():
             try:
-                async with aclosing(chunks) as active:
-                    async for chunk in active:
+                # Fermeture dans l'ordre inverse : le battement (et sa lecture
+                # en attente) d'abord, puis le flux amont.
+                async with aclosing(chunks) as active, aclosing(_with_heartbeat(active)) as beats:
+                    async for chunk in beats:
+                        if chunk is None:
+                            yield SSE_HEARTBEAT
+                            continue
                         if typed_sse:
                             yield frame("delta", {"text": chunk})
                         else:
@@ -331,8 +375,13 @@ async def audit(
 
         async def event_generator():
             try:
-                async with aclosing(chunks) as active:
-                    async for chunk in active:
+                # Fermeture dans l'ordre inverse : le battement (et sa lecture
+                # en attente) d'abord, puis le flux amont.
+                async with aclosing(chunks) as active, aclosing(_with_heartbeat(active)) as beats:
+                    async for chunk in beats:
+                        if chunk is None:
+                            yield SSE_HEARTBEAT
+                            continue
                         yield "".join(f"data: {line}\n" for line in chunk.split("\n")) + "\n"
                 yield "data: [DONE]\n\n"
             except DsigGatewayError as exc:
