@@ -24,7 +24,7 @@ export const RiskLevelBadge = ({ level, className, children }: RiskLevelBadgePro
 
     return (
         <Badge variant="outline" className={cn(riskLevelColors[level], className)}>
-            {children || labels[level]}
+            {children ?? labels[level]}
         </Badge>
     );
 };
