@@ -266,7 +266,8 @@ def list_invoices_alias(
         FROM invoices i
         LEFT JOIN students s ON s.id = i.student_id
         WHERE i.tenant_id = :tenant_id {filters}
-        ORDER BY i.created_at DESC
+        -- id départage les égalités : pages déterministes (V2-017).
+        ORDER BY i.created_at DESC, i.id DESC
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds)
     rows = db.execute(sql, params).fetchall()
