@@ -101,6 +101,39 @@
         "responsive 390x844 : 189 pages, 7 rôles"
       ],
       "verdict": "NO-GO (V2-015 P1 bloqué propriétaire ; décisions D-KPI ; promotion DEMO non autorisée)"
+    },
+    {
+      "cycle": 5,
+      "date": "2026-12-21",
+      "cible": [
+        "DEMO promue en rc7-943b5d79 (main 943b5d79, accord A5 du propriétaire)"
+      ],
+      "rejeux": {
+        "V2-002": "PASS",
+        "V2-003": "PASS",
+        "V2-004": "PASS",
+        "V2-006": "PASS",
+        "V2-007": "PASS",
+        "V2-008": "PASS",
+        "V2-012": "PASS",
+        "V2-015": "PASS",
+        "V2-016": "PASS",
+        "V2-017": "PASS",
+        "V2-018": "PASS",
+        "isolation": "PASS 13/13",
+        "balayage complet": "PASS 411 contrôles, 8 rôles"
+      },
+      "nouveaux": {
+        "V2-020": "P1 IA DEMO indisponible après promotion (passerelle sans /v1/chat/stream) ; corrigé dans l’image DEMO le jour même"
+      },
+      "en_ci": [],
+      "lots_couverts": [
+        "sauvegarde DEMO + restauration vérifiée (9 agrégats identiques)",
+        "migration 20261221_0001",
+        "verif.sh tous rôles",
+        "rejeu à froid comptable/direction"
+      ],
+      "verdict": "NO-GO (V2-009 P2 bloqué : semestres LMD absents des données DEMO, décision propriétaire ; une seule campagne propre sur la DEMO, deux exigées ; V2-005/V2-013/V2-019 non rejouables en DEMO)"
     }
   ]
 }
