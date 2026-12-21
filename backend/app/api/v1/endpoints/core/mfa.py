@@ -1,6 +1,7 @@
 """MFA / Backup Codes endpoints"""
 import secrets
 import hashlib
+import hmac
 import uuid
 import logging
 from datetime import datetime, timezone
@@ -659,6 +660,20 @@ def _decode_mfa_pending_token(token: str) -> str:
     return sub
 
 
+def _accepted_totp_step(secret: str, code: str) -> int | None:
+    """Pas de temps (fenêtre de 30 s) auquel ``code`` correspond, avec la même
+    tolérance qu'avant (±1 pas), ou None. Le pas est rendu pour que l'appelant
+    puisse refuser un code déjà utilisé."""
+    if not (len(code) == 6 and code.isdigit()):
+        return None
+    totp = pyotp.TOTP(secret)
+    current = totp.timecode(datetime.now(timezone.utc))
+    for step in (current, current - 1, current + 1):
+        if hmac.compare_digest(totp.generate_otp(step), code):
+            return step
+    return None
+
+
 @router.post("/login/verify/")
 @limiter.limit("10/minute")  # SECURITY: rate limit to prevent code brute-force
 async def verify_login_mfa(request: Request, body: MFALoginVerifyRequest, db: Session = Depends(get_db)):
@@ -692,8 +707,28 @@ async def verify_login_mfa(request: Request, body: MFALoginVerifyRequest, db: Se
             text("SELECT secret FROM mfa_totp_secrets WHERE user_id = :user_id AND verified = TRUE"),
             {"user_id": user_id},
         ).fetchone()
-        if totp_row and pyotp.TOTP(totp_row.secret).verify(code, valid_window=1):
-            code_ok = True
+        step = _accepted_totp_step(totp_row.secret, code) if totp_row else None
+        if step is not None:
+            # SECURITY (QA FINAL99 V2, V2-013 ; RFC 6238 §5.2) : un code
+            # accepté ne sert qu'une fois. Mise à jour conditionnelle atomique :
+            # deux vérifications concurrentes du même code ne peuvent pas
+            # réussir toutes les deux, et un code plus ancien que le dernier
+            # accepté est refusé. Aucune ligne modifiée = code déjà utilisé.
+            consumed = db.execute(
+                text("""
+                    UPDATE mfa_totp_secrets SET last_used_step = :step
+                    WHERE user_id = :user_id AND verified = TRUE
+                      AND (last_used_step IS NULL OR last_used_step < :step)
+                """),
+                {"user_id": user_id, "step": step},
+            )
+            if consumed.rowcount == 1:
+                db.commit()
+                code_ok = True
+            else:
+                db.rollback()
+                if not settings.is_sqlite and user.tenant_id:
+                    switch_tenant_context(db, str(user.tenant_id))
 
         if not code_ok:
             code_hash = _hash_code(code)
