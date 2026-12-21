@@ -246,8 +246,8 @@ export const Leaderboard = () => {
                       )}
                     </div>
 
-                    <div className="flex-1 relative z-10">
-                      <div className="flex items-center gap-2">
+                    <div className="flex-1 min-w-0 relative z-10">
+                      <div className="flex flex-wrap items-center gap-x-2">
                         <p className={cn(
                           "font-bold transition-colors",
                           isTopThree ? "text-lg text-primary" : "text-foreground group-hover:text-primary"
@@ -266,7 +266,7 @@ export const Leaderboard = () => {
                       </p>
                     </div>
 
-                    <div className="text-right relative z-10">
+                    <div className="text-right relative z-10 shrink-0">
                       <div className="flex items-center justify-end gap-1.5 text-amber-600 font-black text-lg">
                         <Star className="h-4 w-4 fill-amber-500" />
                         {student.points.toLocaleString()}

@@ -143,7 +143,7 @@ export function AIActions({ tenantName, studentRisks, predictions, recommendatio
     const highRiskCount = studentRisks.filter(s => s.riskLevel === "high").length;
 
     return (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={handleExportPDF}>
                 <Download className="mr-2 h-4 w-4" />
                 {t("aiInsights.exportPdf")}
