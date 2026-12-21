@@ -148,11 +148,13 @@ def get(school, who, route, **params):
 def test_academic_kpis_cover_only_the_scope(school, analytics):
     for who in RESTRICTED:
         body = get(school, who, "/analytics/academic-kpis/")
+        # s_cp : notes 15 et 8, moyenne 11,5 : un élève, admis (taux toujours calculé sur les notes).
         assert body == {"overallSuccessRate": 50.0, "totalStudents": 1, "passingStudents": 1,
-                        "failingStudents": 1, "averageGrade": 11.5}, who
+                        "failingStudents": 0, "averageGrade": 11.5}, who
     free = get(school, "secretary_free", "/analytics/academic-kpis/")
-    # Établissement entier : 6 notes, 4 inscriptions actives de l'année (s_cp, s_6e, s_nolevel, s_nocycle).
-    assert free["passingStudents"] + free["failingStudents"] == 6
+    # Établissement entier : 3 élèves notés (s_cp 11,5 et s_6e 11,33 admis ; s_none 3 en difficulté),
+    # jamais le nombre de notes (6) ; 4 inscriptions actives de l'année (s_cp, s_6e, s_nolevel, s_nocycle).
+    assert (free["passingStudents"], free["failingStudents"]) == (2, 1)
     assert free["totalStudents"] == 4
 
 

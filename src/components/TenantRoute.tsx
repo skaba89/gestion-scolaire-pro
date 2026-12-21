@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Navigate, useLocation } from "react-router-dom";
 import { ownTenantPath } from "@/lib/tenant-path";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,14 +51,28 @@ export function TenantRoute({ children }: { children: React.ReactNode }) {
 
     // Son établissement n'est prêt qu'avec ses réglages : la fiche publique n'en a pas.
     const missingSettings = isOwn && Boolean(authTenant?.settings) && !tenant?.settings;
-    const aligned = Boolean(tenant && target && tenant.slug === target.slug && !missingSettings);
+
+    // Super Admin (sans établissement) : le serveur ne connaît l'établissement visé que par
+    // l'en-tête X-Tenant-ID, que le client lit dans `last_tenant_id` (P0-01 FINAL99 V2 : sans
+    // lui, « Tenant introuvable » sur toutes les API ; avec l'ancien, l'établissement précédent).
+    // Aucun droit nouveau : le serveur n'accepte cet en-tête que d'un SUPER_ADMIN.
+    const platformAdmin = Boolean(user && !authTenant && isSuperAdmin?.());
+    const [, setHeaderSynced] = useState(0);
+    const headerTarget = platformAdmin && !foreignTenantRedirect ? target?.id ?? null : null;
+    const headerReady = !headerTarget || localStorage.getItem("last_tenant_id") === headerTarget;
+    const aligned = Boolean(tenant && target && tenant.slug === target.slug && !missingSettings && headerReady);
 
     useEffect(() => {
         // A foreign-school URL must NEVER install that school into the
         // authenticated user tenant context, even for a single render.
         if (foreignTenantRedirect) return;
-        if (target && !aligned) setCurrentTenant(target);
-    }, [target, aligned, foreignTenantRedirect, setCurrentTenant]);
+        if (headerTarget && localStorage.getItem("last_tenant_id") !== headerTarget) {
+            localStorage.setItem("last_tenant_id", headerTarget);
+            setHeaderSynced((n) => n + 1);
+        }
+        if (target && tenant?.slug !== target.slug) setCurrentTenant(target);
+        else if (target && missingSettings) setCurrentTenant(target);
+    }, [target, tenant?.slug, missingSettings, headerTarget, foreignTenantRedirect, setCurrentTenant]);
 
     if (foreignTenantRedirect) {
         return <Navigate to={`${foreignTenantRedirect}${location.search}${location.hash}`} replace />;

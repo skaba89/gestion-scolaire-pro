@@ -1,6 +1,6 @@
 """Analytics / KPI endpoints"""
 from typing import Optional, List, Dict, Any
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import logging
 from uuid import UUID
 import csv
@@ -28,6 +28,12 @@ logger = logging.getLogger(__name__)
 
 
 # ─── helpers ─────────────────────────────────────────────────────────────────
+
+def _checked_period(start_date: Optional[date], end_date: Optional[date]) -> None:
+    """Période inversée = erreur de saisie (422), jamais des indicateurs à zéro (FINAL99 V2)."""
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(status_code=422, detail="La date de début doit précéder la date de fin.")
+
 
 def _resolve_academic_year(db: Session, tenant_id: str, ay_id: Optional[str]) -> Optional[str]:
     if not ay_id or ay_id == "current":
@@ -73,12 +79,13 @@ def get_financial_kpis(
     request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("analytics:read")),
-    start_date: Optional[str] = Query(None, description="ISO date string, e.g. 2025-01-01"),
-    end_date: Optional[str] = Query(None, description="ISO date string, e.g. 2025-12-31"),
+    start_date: Optional[date] = Query(None, description="Date ISO incluse, ex. 2025-01-01"),
+    end_date: Optional[date] = Query(None, description="Date ISO incluse, ex. 2025-12-31"),
 ):
     """
     Financial KPIs: total revenue, paid revenue, pending revenue, collection rate.
     """
+    _checked_period(start_date, end_date)
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     # Périmètre par cycle (B2d), résolu HORS du try : une erreur de périmètre ne doit jamais
     # être convertie en « zéro » par le repli ci-dessous. Agrégats calculés sur les seuls élèves du périmètre.
@@ -94,8 +101,9 @@ def get_financial_kpis(
             date_conditions += " AND created_at >= :start_date"
             params["start_date"] = start_date
         if end_date:
-            date_conditions += " AND created_at <= :end_date"
-            params["end_date"] = end_date
+            # created_at est un horodatage : jour de fin inclus en entier (« <= date » s'arrêtait à minuit).
+            date_conditions += " AND created_at < :end_date"
+            params["end_date"] = end_date + timedelta(days=1)
 
         sql = text(f"""
             SELECT
@@ -244,14 +252,32 @@ def get_academic_kpis(
         row = db.execute(sql, params).fetchone()
 
         total_graded = int(row.total or 0) if row else 0
-        passing = int(row.passing or 0) if row else 0
-        failing = max(0, total_graded - passing)
+        passing_grades = int(row.passing or 0) if row else 0
+
+        # passingStudents / failingStudents comptent des ÉLÈVES (P1 FINAL99 V2 : ils comptaient des
+        # notes, d'où « 1 931 admis sur 170 élèves ») : moyenne des notes ramenées sur 20 de chaque
+        # élève noté, admis à partir de 10. Même base que averageGrade (non pondérée).
+        students_sql = text(f"""
+            SELECT
+                COUNT(*) FILTER (WHERE avg20 >= 10) AS passing,
+                COUNT(*) FILTER (WHERE avg20 < 10) AS failing
+            FROM (
+                SELECT student_id, AVG(score * 20.0 / NULLIF(max_score, 0)) AS avg20
+                FROM grades
+                WHERE tenant_id = :tenant_id {ay_filter}{grade_scope}
+                GROUP BY student_id
+            ) per_student
+        """).bindparams(*grade_binds)
+        students_row = db.execute(students_sql, params).fetchone()
+        passing = int(students_row.passing or 0) if students_row else 0
+        failing = int(students_row.failing or 0) if students_row else 0
         avg_grade = round(float(row.avg_grade or 0), 2) if row else 0.0
-        success_rate = round((passing / total_graded * 100) if total_graded > 0 else 0.0, 2)
+        # Taux sur les notes (définition inchangée, décision métier D-KPI-01 en attente).
+        success_rate = round((passing_grades / total_graded * 100) if total_graded > 0 else 0.0, 2)
 
         # totalStudents = étudiants réellement INSCRITS (et non le nombre de
         # lignes de notes — un étudiant avec 5 notes comptait pour 5).
-        # Les taux (passing/failing/moyenne) restent calculés sur les notes.
+        # Le taux de réussite et la moyenne restent calculés sur les notes.
         enrolled_sql = text(f"""
             SELECT COUNT(DISTINCT student_id) FROM enrollments
             WHERE tenant_id = :tenant_id AND LOWER(status) = 'active' {ay_filter}{enr_scope}
@@ -465,10 +491,11 @@ def get_operational_kpis(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("analytics:read")),
     academic_year_id: Optional[str] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
 ):
     """Operational KPIs: attendance rates, dropout rate, teacher workload."""
+    _checked_period(start_date, end_date)
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     params: dict = {"tenant_id": tenant_id}
     # Périmètre par cycle (B2e), résolu HORS du try : une erreur de périmètre n'est jamais convertie
@@ -505,7 +532,8 @@ def get_operational_kpis(
             WHERE tenant_id = :tenant_id {att_filter}{att_scope}
         """).bindparams(*att_binds)
         att = db.execute(att_sql, params).fetchone()
-        student_att_rate = round((att.present / att.total * 100) if (att and att.total) else 0.0, 2)
+        # Aucune présence saisie sur la période : null (« aucune donnée »), jamais 0 % (faux zéro).
+        student_att_rate = round(att.present / att.total * 100, 2) if (att and att.total) else None
 
         # Dropout rate via enrollments
         enroll_sql = text(f"""
