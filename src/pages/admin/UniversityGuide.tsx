@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
 // Import custom sections
 import { OverviewSection } from "./university-guide/sections/OverviewSection";
@@ -105,6 +105,7 @@ export default function UniversityGuide() {
                 </TabsTrigger>
               ))}
             </TabsList>
+            <ScrollBar orientation="horizontal" />
           </ScrollArea>
 
           {sections.map((section) => (
