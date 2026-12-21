@@ -50,6 +50,30 @@ def _clear_overrides():
     app.dependency_overrides.pop(get_current_user, None)
 
 
+# Résolution DNS déterministe (FINAL99 V2-011) : sans ce faux résolveur, les
+# cas « URL publique acceptée » échouaient sur toute machine sans DNS (CI
+# isolée, réseau Docker interne), parce que example.com ne se résolvait pas.
+# Seuls les noms de ce tableau sont simulés ; les IP littérales passent par le
+# vrai getaddrinfo, qui ne consulte pas le réseau pour elles.
+_FAKE_DNS = {"example.com": "93.184.216.34", "localhost": "127.0.0.1"}
+
+
+@pytest.fixture(autouse=True)
+def _offline_dns(monkeypatch):
+    import socket
+
+    from app.core import ssrf_protection
+
+    real = socket.getaddrinfo
+
+    def fake_getaddrinfo(host, *args, **kwargs):
+        if host in _FAKE_DNS:
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (_FAKE_DNS[host], 0))]
+        return real(host, *args, **kwargs)
+
+    monkeypatch.setattr(ssrf_protection.socket, "getaddrinfo", fake_getaddrinfo)
+
+
 def _as(user: dict) -> dict:
     app.dependency_overrides[get_current_user] = lambda: user
     token = create_access_token({"sub": user["id"], "tenant_id": user.get("tenant_id"), "roles": user.get("roles", [])})
