@@ -244,14 +244,32 @@ def get_academic_kpis(
         row = db.execute(sql, params).fetchone()
 
         total_graded = int(row.total or 0) if row else 0
-        passing = int(row.passing or 0) if row else 0
-        failing = max(0, total_graded - passing)
+        passing_grades = int(row.passing or 0) if row else 0
+
+        # passingStudents / failingStudents comptent des ÉLÈVES (P1 FINAL99 V2 : ils comptaient des
+        # notes, d'où « 1 931 admis sur 170 élèves ») : moyenne des notes ramenées sur 20 de chaque
+        # élève noté, admis à partir de 10. Même base que averageGrade (non pondérée).
+        students_sql = text(f"""
+            SELECT
+                COUNT(*) FILTER (WHERE avg20 >= 10) AS passing,
+                COUNT(*) FILTER (WHERE avg20 < 10) AS failing
+            FROM (
+                SELECT student_id, AVG(score * 20.0 / NULLIF(max_score, 0)) AS avg20
+                FROM grades
+                WHERE tenant_id = :tenant_id {ay_filter}{grade_scope}
+                GROUP BY student_id
+            ) per_student
+        """).bindparams(*grade_binds)
+        students_row = db.execute(students_sql, params).fetchone()
+        passing = int(students_row.passing or 0) if students_row else 0
+        failing = int(students_row.failing or 0) if students_row else 0
         avg_grade = round(float(row.avg_grade or 0), 2) if row else 0.0
-        success_rate = round((passing / total_graded * 100) if total_graded > 0 else 0.0, 2)
+        # Taux sur les notes (définition inchangée, décision métier D-KPI-01 en attente).
+        success_rate = round((passing_grades / total_graded * 100) if total_graded > 0 else 0.0, 2)
 
         # totalStudents = étudiants réellement INSCRITS (et non le nombre de
         # lignes de notes — un étudiant avec 5 notes comptait pour 5).
-        # Les taux (passing/failing/moyenne) restent calculés sur les notes.
+        # Le taux de réussite et la moyenne restent calculés sur les notes.
         enrolled_sql = text(f"""
             SELECT COUNT(DISTINCT student_id) FROM enrollments
             WHERE tenant_id = :tenant_id AND LOWER(status) = 'active' {ay_filter}{enr_scope}
