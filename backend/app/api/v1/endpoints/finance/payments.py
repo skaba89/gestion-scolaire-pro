@@ -261,7 +261,9 @@ def list_payments(
         LEFT JOIN students s ON p.student_id = s.id
         LEFT JOIN invoices i ON p.invoice_id = i.id
         WHERE p.tenant_id = :tenant_id {extra}
-        ORDER BY p.payment_date DESC
+        -- id départage les égalités : sans lui, l'ordre d'une page à l'autre
+        -- n'est pas garanti (lignes servies deux fois ou jamais, V2-017).
+        ORDER BY p.payment_date DESC, p.id DESC
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds)
     rows = db.execute(sql, params).fetchall()
@@ -750,7 +752,8 @@ def list_invoices(
         FROM invoices i
         LEFT JOIN students s ON s.id = i.student_id
         WHERE i.tenant_id = :tenant_id {filters}
-        ORDER BY i.created_at DESC
+        -- id départage les égalités (même raison que la liste des paiements).
+        ORDER BY i.created_at DESC, i.id DESC
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds)
     rows = db.execute(sql, params).fetchall()
