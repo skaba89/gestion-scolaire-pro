@@ -3,6 +3,7 @@
 ## Décisions du propriétaire (bloquantes)
 | Id | Sujet | Options | Recommandation QA |
 |---|---|---|---|
+| V2-015 | IA de la DEMO hors service (amont de la passerelle) | remise en service par l’exploitant IA | avant le 26-12 |
 | A5 | Promotion d'un candidat corrigé vers la DEMO | voir DEMO-DEPLOYMENT-RUNBOOK.md | après CI verte des 4 PR et requalification |
 | V2-013 | Correctif MFA (rejeu TOTP), changement auth soumis à plan validé | dernier pas TOTP accepté mémorisé en base (nouvelle migration), mise à jour conditionnelle atomique | à valider |
 | D-KPI-01 | Taux de réussite : par note (81,13 %) ou par élève (85,88 %) | — | par élève, cohérent avec admis / en difficulté |
@@ -12,7 +13,7 @@
 
 ## Lots non exécutés ou partiels
 - Rôles institutionnels et plateforme hors Super Admin : aucun compte fictif.
-- IA : trajet réel OVH → passerelle → modèle (SSE, annulation, délais) ; règles locales vérifiées.
+- IA : trajet réel DEMO en échec (V2-015, service amont injoignable) ; règles locales vérifiées (7/7).
 - Hors ligne / PWA, notifications et Mobile Money simulés, responsive mobile, performance
   (référence : FAIL dès 25 utilisateurs, campagne précédente).
 - Balayage de demo-lycee, demo-universite et demo-formation ; rejeu des 3 pages de demo-college.
