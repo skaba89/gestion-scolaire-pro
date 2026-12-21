@@ -146,7 +146,7 @@ def list_parents(
         ))
 
     parents = (
-        query.order_by(User.last_name, User.first_name)
+        query.order_by(User.last_name, User.first_name, User.id)
         .limit(page_size)
         .offset((page - 1) * page_size)
         .all()
@@ -494,7 +494,7 @@ def get_unlinked_students(
           AND s.id NOT IN (
               SELECT DISTINCT student_id FROM parent_students WHERE tenant_id = :tid
           ){scope_sql}
-        ORDER BY s.last_name, s.first_name
+        ORDER BY s.last_name, s.first_name, s.id
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).mappings().all()
     return rows
@@ -765,7 +765,7 @@ def list_parent_payment_schedules(
         FROM payment_schedules ps
         LEFT JOIN invoices i ON ps.invoice_id = i.id
         WHERE ps.tenant_id = :tenant_id {extra_where}
-        ORDER BY ps.installment_number ASC
+        ORDER BY ps.installment_number ASC, ps.id
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(sql, params).fetchall()

@@ -291,7 +291,7 @@ def list_users(
             {role_join}
             WHERE {where_sql}
             GROUP BY u.id, u.email, u.first_name, u.last_name, u.is_active, u.avatar_url, u.created_at
-            ORDER BY u.last_name ASC, u.first_name ASC
+            ORDER BY u.last_name ASC, u.first_name ASC, u.id ASC
             LIMIT :limit OFFSET :offset
         """
     else:
@@ -309,7 +309,7 @@ def list_users(
             {role_join}
             WHERE {where_sql}
             GROUP BY u.id, u.email, u.first_name, u.last_name, u.is_active, u.avatar_url, u.created_at
-            ORDER BY u.last_name ASC, u.first_name ASC
+            ORDER BY u.last_name ASC, u.first_name ASC, u.id ASC
             LIMIT :limit OFFSET :offset
         """
     users_sql = text(users_sql_raw).bindparams(*scope_binds)
