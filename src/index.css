@@ -469,6 +469,25 @@
     @apply p-3 sm:p-4 lg:p-6 max-w-[1600px] mx-auto w-full;
   }
 
+  /* Téléphone (< sm) : la coque masque le débordement horizontal (overflow-x: hidden),
+     donc une rangée trop large est rognée, pas défilable. Les rangées « titre / actions »
+     et les barres d'onglets passent à la ligne au lieu de pousser leurs boutons hors
+     de l'écran (FINAL99 V2-019, parcours E2E 34). Sans effet dès sm : bureau inchangé.
+     Les rangées flex-col sont exclues : en colonne, flex-wrap élargit les enfants à
+     leur largeur maximale au lieu de les contraindre. */
+  @media (max-width: 639px) {
+    .page-container .justify-between:not(.flex-col) {
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+    }
+    .page-container [role="tablist"] {
+      flex-wrap: wrap;
+      height: auto;
+      max-width: 100%;
+      justify-content: flex-start;
+    }
+  }
+
   .page-header {
     @apply mb-4 lg:mb-6;
   }
