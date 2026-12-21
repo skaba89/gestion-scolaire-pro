@@ -159,7 +159,7 @@ def list_homework(
         LEFT JOIN subjects s ON h.subject_id = s.id
         LEFT JOIN users p ON h.teacher_id = p.id
         WHERE {where_sql}
-        ORDER BY h.due_date ASC NULLS LAST, h.created_at DESC
+        ORDER BY h.due_date ASC NULLS LAST, h.created_at DESC, h.id DESC
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds)
     rows = db.execute(items_sql, params).mappings().all()

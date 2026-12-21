@@ -86,7 +86,7 @@ def get_announcements(
             SELECT id, tenant_id, author_id, title, content, target_roles, pinned, published_at, created_at, deleted_at
             FROM announcements
             WHERE tenant_id = :tenant_id AND deleted_at IS NULL{audience}
-            ORDER BY pinned DESC, created_at DESC
+            ORDER BY pinned DESC, created_at DESC, id DESC
             LIMIT :limit OFFSET :offset
         """)
         result = db.execute(query, {
@@ -228,7 +228,7 @@ def get_messaging_users(
             LEFT JOIN user_roles ur ON ur.user_id = u.id
             WHERE u.tenant_id = :tenant_id{scope_sql}
             GROUP BY u.id, u.first_name, u.last_name, u.email
-            ORDER BY u.last_name, u.first_name
+            ORDER BY u.last_name, u.first_name, u.id
             LIMIT :limit OFFSET :offset
         """).bindparams(*scope_binds), {
             "tenant_id": tenant_id, "limit": page_size, "offset": (page - 1) * page_size,
@@ -275,7 +275,7 @@ def get_messaging_recipients(
         WHERE u.tenant_id = :tenant_id AND u.is_active{scope_sql}
         GROUP BY u.id, u.first_name, u.last_name, u.email
         {"" if full else "HAVING bool_or(ur.role NOT IN ('STUDENT', 'ALUMNI'))"}
-        ORDER BY u.last_name, u.first_name
+        ORDER BY u.last_name, u.first_name, u.id
         LIMIT :limit OFFSET :offset
     """).bindparams(*scope_binds), {"tenant_id": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).mappings().all()
     out = []
@@ -388,7 +388,7 @@ def list_conversations(
             WHERE c.tenant_id = :tenant_id
             GROUP BY c.id, c.type, c.title, c.tenant_id, c.created_at, m.content, m.created_at,
                      sender.first_name, sender.last_name
-            ORDER BY COALESCE(m.created_at, c.created_at) DESC
+            ORDER BY COALESCE(m.created_at, c.created_at) DESC, c.id DESC
             LIMIT :limit OFFSET :offset
         """), {
             "user_id": user_id, "tenant_id": tenant_id,
@@ -1010,7 +1010,7 @@ def list_forums(
             FROM student_forums f
             LEFT JOIN users p ON p.id = f.created_by
             WHERE f.tenant_id = :tid
-            ORDER BY f.created_at DESC
+            ORDER BY f.created_at DESC, f.id DESC
             LIMIT :limit OFFSET :offset
         """), {"tid": tenant_id, "limit": page_size, "offset": (page - 1) * page_size}).mappings().all()
     except Exception as e:
