@@ -146,13 +146,15 @@ export const OperationalExecutiveKPIs = ({
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <KPICard
                 title={`Taux de présence ${studentsLabel}`}
-                value={`${(data?.studentAttendanceRate ?? 0).toFixed(1)}%`}
-                target={95}
+                value={data?.studentAttendanceRate == null ? "—" : `${data.studentAttendanceRate.toFixed(1)}%`}
+                target={data?.studentAttendanceRate == null ? undefined : 95}
                 icon={<UserCheck className="w-4 h-4" />}
+                subtitle={data?.studentAttendanceRate == null ? "Aucune présence saisie" : undefined}
                 status={
-                    (data?.studentAttendanceRate || 0) >= 95 ? "good" :
-                        (data?.studentAttendanceRate || 0) >= 90 ? "warning" :
-                            "critical"
+                    data?.studentAttendanceRate == null ? "neutral" :
+                        data.studentAttendanceRate >= 95 ? "good" :
+                            data.studentAttendanceRate >= 90 ? "warning" :
+                                "critical"
                 }
             />
             {/* ANALYTICS-MOCK-01 : aucune donnée de présence des enseignants n'existe ; le taux
