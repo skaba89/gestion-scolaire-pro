@@ -55,7 +55,8 @@ export interface TeacherWorkload {
 }
 
 export interface OperationalKPIs {
-    studentAttendanceRate: number;
+    /** null : aucune présence saisie sur la période (jamais 0 %). */
+    studentAttendanceRate: number | null;
     /** null : non mesuré (aucune donnée de présence des enseignants n'existe). */
     teacherAttendanceRate: number | null;
     totalEnrollments: number;
@@ -160,7 +161,7 @@ export const operationalKPIs = {
         _tenantId: string,
         startDate?: string,
         endDate?: string
-    ): Promise<number> => {
+    ): Promise<number | null> => {
         const params: Record<string, string> = {};
         if (startDate) params.start_date = startDate;
         if (endDate) params.end_date = endDate;

@@ -81,7 +81,7 @@ export default function DecisionDashboard() {
     const { formatCurrency, formatCurrencyCompact } = useCurrency();
     const failingStudentsCount = academicOverall?.failingStudents || 0;
     // Pas de valeur de repli inventée (« 8.4 » auparavant) : « — » tant que les données manquent.
-    const efficiencyScore = academicOverall && operationalData ? ((academicOverall.overallSuccessRate * 0.5 + operationalData * 0.5) / 10).toFixed(1) : "—";
+    const efficiencyScore = academicOverall && operationalData != null ? ((academicOverall.overallSuccessRate * 0.5 + operationalData * 0.5) / 10).toFixed(1) : "—";
     const riskSummary = (atRisk as { summary?: Record<string, number> } | undefined)?.summary;
 
     return (

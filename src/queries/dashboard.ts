@@ -55,13 +55,14 @@ export const dashboardQueries = {
                 apiClient.get("/analytics/operational-kpis/"),
             ]);
 
-            const attendanceRate = operational.data.studentAttendanceRate || 0;
+            // null : aucune présence saisie, pas de camembert « 0 % présents » (faux zéro).
+            const attendanceRate: number | null = operational.data.studentAttendanceRate ?? null;
             return {
                 studentsByLevel: (academicStats.data.headcountByLevel || []).map((l: { level_name: string | null; students: number }) => ({
                     name: l.level_name,
                     count: l.students
                 })),
-                attendanceStats: [
+                attendanceStats: attendanceRate === null ? [] : [
                     { key: 'present', name: 'Présents', value: attendanceRate, percentage: attendanceRate },
                     { key: 'absent', name: 'Absents', value: 100 - attendanceRate, percentage: 100 - attendanceRate }
                 ],
