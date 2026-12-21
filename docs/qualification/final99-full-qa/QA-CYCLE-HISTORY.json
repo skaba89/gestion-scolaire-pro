@@ -1,0 +1,61 @@
+{
+  "campagne": "FINAL99 V2",
+  "cycles": [
+    {
+      "cycle": 1,
+      "date": "2026-12-21",
+      "cible": [
+        "DEMO rc6-da6f78b4",
+        "candidat c85848a5"
+      ],
+      "controles": {
+        "balayage_demo": 412,
+        "balayage_candidat": 405
+      },
+      "anomalies_ouvertes": [
+        "V2-001",
+        "V2-002",
+        "V2-003",
+        "V2-004",
+        "V2-005"
+      ],
+      "verdict": "NO-GO"
+    },
+    {
+      "cycle": 2,
+      "date": "2026-12-21",
+      "cible": [
+        "candidat c85848a5"
+      ],
+      "controles": {
+        "finances": 19,
+        "isolation": 13,
+        "auth_mfa": 18,
+        "ia_regles_locales": 7,
+        "balayage_etab1": 382,
+        "balayage_etab2": 395,
+        "restauration": 3
+      },
+      "fusionnees": [
+        "#854",
+        "#857"
+      ],
+      "en_ci": [
+        "#855",
+        "#856",
+        "#858"
+      ],
+      "nouvelles": [
+        "V2-006",
+        "V2-007",
+        "V2-008",
+        "V2-009",
+        "V2-010",
+        "V2-011",
+        "V2-012",
+        "V2-013"
+      ],
+      "verdict": "NO-GO"
+    }
+  ]
+}
