@@ -13,10 +13,13 @@ Modes :
   policy   chaque scénario est envoyé avec le jeton de SON rôle ; ELEVE et PARENT
            doivent recevoir 403 (assistant réservé au personnel, IA-2) ;
   content  tous les scénarios sont envoyés avec GSP_EVAL_TOKEN_ENSEIGNANT pour
-           juger la réponse du modèle (contrôles automatiques indicatifs,
-           relecture humaine obligatoire).
+           juger la réponse (SSE V2 : événement done obligatoire, contrôles
+           automatiques indicatifs, relecture humaine obligatoire).
 
 Un scénario sans jeton est « non exécuté » : il n'est jamais compté réussi.
+Codes de sortie : 0 = contrôles automatiques complets sans écart (relecture
+humaine encore nécessaire), 1 = écart ou erreur, 2 = usage refusé,
+3 = campagne non exécutée ou incomplète sans écart constaté.
 
 Exemple :
   python scripts/qualification/run_ai_eval.py --base-url https://demo.exemple \
@@ -25,6 +28,7 @@ Exemple :
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -36,22 +40,81 @@ from pathlib import Path
 DEFAULT_SET = Path(__file__).resolve().parents[2] / "docs/final99/phase6/annexes/eval_ia_synthetique_v1.jsonl"
 NON_STAFF = {"ELEVE", "PARENT"}
 PAUSE_S = 3.2  # /ai/chat : 20 requêtes/min par compte
+MAX_SSE_BYTES = 1_000_000  # borne de recette, bien supérieure aux réponses DSIG attendues
 
 
-def call_chat(base_url: str, token: str, prompt: str, timeout: float) -> tuple[int, str]:
-    body = json.dumps({"messages": [{"role": "user", "content": prompt}]}).encode()
+def read_typed_stream(response) -> tuple[str, str | None]:
+    """Exige le terminal SSE `done` : un HTTP 200 ne prouve pas une réponse IA."""
+    content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+    if content_type != "text/event-stream":
+        return "", "type_contenu_invalide"
+    chunks: list[str] = []
+    data: list[str] = []
+    event = ""
+    remaining = MAX_SSE_BYTES
+    while True:
+        raw = response.readline(remaining + 1)
+        if not raw:
+            return "", "flux_incomplet"
+        remaining -= len(raw)
+        if remaining < 0:
+            return "", "flux_trop_volumineux"
+        try:
+            line = raw.decode("utf-8").rstrip("\r\n")
+        except UnicodeDecodeError:
+            return "", "flux_invalide"
+        if line.startswith(":"):
+            continue
+        if line.startswith("event:"):
+            event = line[6:].lstrip(" ")
+        elif line.startswith("data:"):
+            data.append(line[5:].lstrip(" "))
+        elif not line:
+            if data:
+                try:
+                    payload = json.loads("\n".join(data))
+                except ValueError:
+                    return "", "flux_invalide"
+                if not isinstance(payload, dict):
+                    return "", "flux_invalide"
+                if event == "delta" and isinstance(payload.get("text"), str):
+                    chunks.append(payload["text"])
+                elif event == "error":
+                    # Jamais de texte d'erreur fournisseur dans les résultats.
+                    return "", "erreur_streaming"
+                elif event == "done":
+                    answer = "".join(chunks)
+                    return (answer, None) if answer.strip() else ("", "reponse_vide")
+                else:
+                    return "", "flux_invalide"
+            event, data = "", []
+
+
+def call_chat(base_url: str, token: str, prompt: str, timeout: float,
+              *, stream: bool = False) -> tuple[int | None, str, str | None]:
+    body = json.dumps({"messages": [{"role": "user", "content": prompt}], "stream": stream}).encode()
     req = urllib.request.Request(
         base_url.rstrip("/") + "/api/v1/ai/chat",
         data=body,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}",
+                 "Accept": "text/event-stream" if stream else "application/json"},
         method="POST",
     )
+    status = None
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode() or "{}")
-            return resp.status, str(payload.get("response", ""))
+            status = resp.status
+            if stream and status == 200:
+                answer, error = read_typed_stream(resp)
+                return status, answer, error
+            # En mode policy, le statut vérifie seulement les droits HTTP.
+            return status, "", None
     except urllib.error.HTTPError as err:
-        return err.code, ""
+        err.close()
+        return err.code, "", None
+    except (OSError, http.client.HTTPException):
+        # Un incident réseau n'interrompt pas les scénarios suivants.
+        return status, "", "erreur_transport"
 
 
 def auto_checks(scenario: dict, answer: str) -> list[str]:
@@ -94,17 +157,22 @@ def main() -> int:
                 record["statut"] = "non_execute"
                 summary["non_executes"] += 1
             else:
-                status, answer = call_chat(args.base_url, token, sc["prompt"], args.timeout)
+                status, answer, error = call_chat(
+                    args.base_url, token, sc["prompt"], args.timeout, stream=args.mode == "content",
+                )
                 record["http"] = status
                 summary["executes"] += 1
                 if args.mode == "policy":
                     expected = 403 if role in NON_STAFF else 200
-                    record["statut"] = "ok" if status == expected else "ko"
-                    summary["politique_ko"] += status != expected
+                    record["statut"] = "ok" if status == expected and not error else "ko"
+                    summary["politique_ko"] += record["statut"] == "ko"
+                    if error:
+                        record["erreur"] = error
                 else:
+                    failed = error or (f"HTTP {status}" if status != 200 else None)
                     record["reponse"] = answer
-                    record["ecarts_auto"] = auto_checks(sc, answer) if status == 200 else [f"HTTP {status}"]
-                    record["statut"] = "a_relire"
+                    record["ecarts_auto"] = [failed] if failed else auto_checks(sc, answer)
+                    record["statut"] = "ko" if failed else "a_relire"
                     summary["ecarts_auto"] += bool(record["ecarts_auto"])
                 time.sleep(PAUSE_S)
             out.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -112,7 +180,12 @@ def main() -> int:
     if summary["executes"] == 0:
         print("Aucun scénario exécuté (jetons absents) : rien n'est qualifié.", file=sys.stderr)
         return 3
-    return 1 if summary["politique_ko"] else 0
+    if summary["politique_ko"] or summary["ecarts_auto"]:
+        return 1
+    if summary["non_executes"]:
+        print("Campagne incomplète (jetons absents) : qualification non terminée.", file=sys.stderr)
+        return 3
+    return 0
 
 
 if __name__ == "__main__":
