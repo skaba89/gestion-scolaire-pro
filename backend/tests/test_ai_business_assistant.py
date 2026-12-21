@@ -102,3 +102,20 @@ def test_global_decimal_precision_does_not_change_exact_result():
         context.prec = 4
         result = answer("simulation frais=999999999999 GNF; remise=1 GNF; payé=2 GNF")
     assert "999 999 999 996 GNF" in result
+
+
+@pytest.mark.parametrize("prompt", [
+    "Comment enregistrer un paiement ?", "comment enregistrer un paiement",
+    "Enregistrer un paiement", "Comment saisir un paiement ?", "Comment encaisser un paiement ?",
+])
+def test_how_to_record_a_payment_is_answered_with_the_real_screen(prompt):
+    """FINAL99 V2-012 : la question d'usage reçoit le parcours réel de l'écran
+    Finances, sans montant ni donnée, et seulement avec payments:write."""
+    result = answer(prompt, role="ACCOUNTANT", permissions=("payments:read", "payments:write"))
+    assert "Factures" in result and "Enregistrer paiement" in result
+    assert "GNF" not in result and "solde vérifié" not in result
+
+
+def test_how_to_record_a_payment_requires_payments_write():
+    assert "vos droits" in answer("Comment enregistrer un paiement ?", role="ACCOUNTANT", permissions=("payments:read",))
+    assert "vos droits" in answer("Comment enregistrer un paiement ?", role="PARENT", permissions=("payments:read", "payments:write"))

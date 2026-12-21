@@ -135,6 +135,21 @@ def answer_local(
         if not admin_portal or not can("fees:read"):
             return _DENIED
         return "Ouvrez le menu Finances de votre espace s'il est visible. Le module affiche les montants selon vos droits ; l'assistant ne fournit aucun solde réel."
+    if intent in {
+        "comment enregistrer un paiement", "enregistrer un paiement",
+        "comment saisir un paiement", "saisir un paiement",
+        "comment encaisser un paiement", "encaisser un paiement",
+    }:
+        # FINAL99 V2-012 : parcours réel de l'écran (Finances.tsx, InvoiceList.tsx,
+        # PaymentDialog.tsx), réservé aux rôles qui peuvent encaisser.
+        if not admin_portal or not can("payments:write"):
+            return _DENIED
+        return (
+            "Ouvrez le menu Finances, onglet Factures. Sur la ligne de la facture non soldée, "
+            "cliquez sur l'icône de reçu « Enregistrer paiement », puis indiquez le montant "
+            "(partiel ou total) et le mode de paiement, et validez avec « Enregistrer le paiement ». "
+            "Le statut de la facture se met à jour ; un trop-perçu est refusé."
+        )
     if intent in {"contacter l'administration", "contacter ladministration", "comment contacter l'administration"}:
         return "Contactez l'administration de votre établissement via les coordonnées officielles mises à votre disposition. Ne communiquez pas de données sensibles dans le chat."
 
