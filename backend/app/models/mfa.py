@@ -12,7 +12,7 @@ tables via the ORM instead. mfa.py itself still talks to these tables via
 raw SQL (db.execute(text(...))), not the ORM; these classes only need to
 match the existing column set exactly, column-for-column, on both engines.
 """
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, String
 from datetime import datetime, timezone
 
 from app.models.base import Base, GUID
@@ -48,4 +48,7 @@ class MfaTotpSecret(Base):
     user_id = Column(GUID(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     secret = Column(String(64), nullable=False)
     verified = Column(Boolean, nullable=False, default=False)
+    # Dernier pas de temps TOTP accepté à la connexion (anti-rejeu) :
+    # migration 20261221_0001.
+    last_used_step = Column(BigInteger, nullable=True)
     created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
