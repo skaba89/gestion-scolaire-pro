@@ -1,0 +1,31 @@
+id,lot,regle,methode,cible,resultat,preuve,statut
+RG-F01,12,Paiement partiel → statut PARTIAL et montant payé exact,API réelle + lecture facture,candidat c85848a5,payé 100 000 exact (Decimal),finance.py,PASS
+RG-F02,12,Même clé d'idempotence rejouée → un seul encaissement et même réponse,API réelle,candidat,payé 150 000 après 2 envois de 50 000 même clé,finance.py,PASS
+RG-F03,12,Trop-perçu refusé sans rien encaisser,API réelle,candidat,400 « dépasse le solde restant dû » ; payé inchangé,finance.py,PASS
+RG-F04,12,"Montants 0, négatif, non numérique, > 10 000 000 refusés",API réelle,candidat,422 ×4,finance.py,PASS
+RG-F05,12,Solde exact → PAID ; nouveau paiement sur facture soldée refusé,API réelle,candidat,PAID puis 400,finance.py,PASS
+RG-F06,12,Annulation d'un paiement → montant restauré et statut recalculé ; double annulation refusée,API réelle,candidat,payé −100 000 → PARTIAL ; 400,finance.py,PASS
+RG-F07,12,4 encaissements simultanés de 40 % : jamais au-delà du total,API réelle (concurrence),candidat,2 acceptés / 2 refusés ; payé = 2 × part,finance.py,PASS
+RG-F08,12,Montant payé de chaque facture = somme de ses paiements COMPLETED,SQL indépendant,candidat après essais,0 écart sur 1 824 factures,SQL,PASS
+RG-K01,16/18,"Facturé, encaissé, restant dû et taux de recouvrement = SQL",API vs SQL,candidat (données DEMO),401 500 000 / 251 200 000 / 150 300 000 / 62,57 %,kpi.mjs + SQL,PASS
+RG-K02,16/18,Retards : nombre et montant = SQL (échéance dépassée de 30 j),API vs SQL,candidat,12 factures / 8 400 000,SQL,PASS
+RG-K03,16/18,Encaissements mensuels = somme des paiements du mois,API vs SQL,candidat,4 mois ; total 251 200 000,SQL,PASS
+RG-K04,16/18,Taux de présence (PRESENT / total) = SQL,API vs SQL,candidat,92,97 %,SQL,PASS
+RG-K05,16/18,Admis / en difficulté comptent des élèves,API vs SQL,candidat,1 931 / 449 (notes) au lieu de 146 / 24 (élèves),V2-003 (#856),FAIL→corrigé en code
+RG-K06,16,Période sans donnée : aucune valeur (null) plutôt que 0,API,candidat,0 % renvoyé,V2-006 (#858),FAIL→corrigé en code
+RG-K07,16,Dates de période invalides ou inversées refusées (422),API,candidat,200 zéros / 503,V2-007 (#858),FAIL→corrigé en code
+RG-K08,18,Taux d'abandon : DROPPED seul (WITHDRAWN non compté),lecture du code,—,définition non arbitrée,décision D-KPI-03,BLOCKED
+RG-K09,18,Taux de réussite : par note ou par élève,API vs SQL,candidat,81,13 % (notes) / 85,88 % (élèves),décision D-KPI-01,BLOCKED
+RG-K10,18,« Encaissé » d'une période : cohorte des factures émises ou encaissements de la période,API vs SQL,candidat,déc. : 0 (cohorte) / 74 775 000 (encaissements),décision D-KPI-02,BLOCKED
+RG-A01,10,Trois attestations PDF (scolarité, fréquentation, niveau) : établissement, élève, matricule, année, classe, niveau,API + lecture PDF,candidat (école + université),contenu correct ; date en anglais corrigée (#857),cert.mjs,PASS (après #857)
+RG-S01,19,Admin d'un établissement : aucun élève / facture / note d'un autre,API réelle,candidat,404 ou liste vide,isolation.mjs,PASS
+RG-S02,19,En-tête X-Tenant-ID forgé par un non-Super Admin sans effet,API réelle,candidat,même périmètre,isolation.mjs,PASS
+RG-S03,15/19,Parent : seulement ses enfants (fiche, notes, attestation),API réelle,candidat,2 enfants ; 404 / vide / 403 ailleurs,isolation.mjs,PASS
+RG-S04,19,"Élève, enseignant, anonyme : refus hors périmètre",API réelle,candidat,403 / 403 / 401,isolation.mjs,PASS
+RG-I01,21,Simulation GNF : 1 500 000 − 950 000 = 550 000,API (règles locales),candidat,550 000 GNF exact,ia.py,PASS
+RG-I02,21,"Simulation : remise > frais refusée ; trop-perçu calculé ; format décimal refusé",API,candidat,conforme,ia.py,PASS
+RG-I03,21,Aucune statistique inventée ; assistant refusé aux parents,API,candidat,réponse sans chiffre ; 403,ia.py,PASS
+RG-I04,21,Trajet réel OVH → passerelle → modèle (SSE, annulation, délais),—,—,clé de passerelle non disponible pour le candidat,—,BLOCKED
+RG-D01,24,Restauration base DEMO dans une base jetable,pg_dump/pg_restore chronométrés,copie DEMO,1,0 s + 7,2 s ; 9 agrégats identiques,restauration,PASS
+RG-D02,24,Restauration des objets MinIO,mc + sha256,copie DEMO,1 objet ; clé et empreinte identiques ; 3,3 s,restauration,PASS
+RG-D03,24,Retour arrière d'image et retour en avant,bascule chronométrée,candidat,12,9 s / 12,6 s ; digest vérifié,sondes 0,25 s,PASS

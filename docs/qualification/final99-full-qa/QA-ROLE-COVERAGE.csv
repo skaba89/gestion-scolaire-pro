@@ -1,0 +1,15 @@
+etablissement,role,connexion,balayage_menus,controles_metier,cible,statut,remarque
+demo-groupe-scolaire,admin,PASS,PASS (65 liens),KPI vs SQL ; attestations ; isolation ; période,candidat c85848a5 + DEMO rc6,PASS,
+demo-groupe-scolaire,direction,PASS,PASS (54 liens),KPI,candidat + DEMO,PASS,gels sous charge non reproduits à froid
+demo-groupe-scolaire,secretariat,PASS,PASS,—,candidat + DEMO,PASS,
+demo-groupe-scolaire,comptable,PASS,PASS,paiements (19 règles) ; rapprochement SQL,candidat + DEMO,PASS,
+demo-groupe-scolaire,enseignant,PASS,PASS,refus factures 403 ; connexion/déconnexion/MFA TOTP,candidat + DEMO,FAIL (V2-013),rejeu TOTP
+demo-groupe-scolaire,parent,PASS,PASS,périmètre de ses 2 enfants,candidat + DEMO,PASS,
+demo-groupe-scolaire,eleve,PASS,PASS (8 liens),refus 403,candidat + DEMO,PASS,
+plateforme,super_admin,PASS,PASS (6 liens),contexte d'établissement,candidat + DEMO,FAIL (V2-002),corrigé en code (#855)
+demo-primaire,7 rôles,PASS,PASS (382 contrôles),—,candidat,PASS,1 délai de connexion parent non reproduit
+demo-college,7 rôles,PASS,PASS (395 + 29 rejoués),—,candidat,PASS,502 dus à l’exercice de bascule ; rejeu propre
+demo-lycee,7 rôles,PASS,PASS (396 contrôles),—,candidat,PASS,
+demo-universite,7 rôles,PASS,PASS (402 contrôles),attestations ; semestres LMD,candidat,PARTIEL,V2-009 bloqué
+demo-formation,7 rôles,—,—,—,candidat,NON EXÉCUTÉ,
+—,rôles institutionnels (tutelle, inspection…),—,—,—,—,NON EXÉCUTÉ,aucun compte fictif fourni
