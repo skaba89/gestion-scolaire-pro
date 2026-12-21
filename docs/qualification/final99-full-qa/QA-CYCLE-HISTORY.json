@@ -56,6 +56,28 @@
         "V2-013"
       ],
       "verdict": "NO-GO"
+    },
+    {
+      "cycle": 3,
+      "date": "2026-12-21",
+      "cible": [
+        "candidat 4e3c990c (main : #854–#859)"
+      ],
+      "rejeux": {
+        "V2-002": "PASS",
+        "V2-003": "PASS",
+        "V2-004": "PASS",
+        "V2-005": "PASS",
+        "V2-006": "PASS",
+        "V2-007": "PASS",
+        "V2-008": "PASS",
+        "isolation": "PASS"
+      },
+      "en_ci": [
+        "#868 (V2-013)"
+      ],
+      "non_regression": "en cours (6 établissements + finances)",
+      "verdict": "NO-GO"
     }
   ]
 }
