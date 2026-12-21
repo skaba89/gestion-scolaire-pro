@@ -3427,6 +3427,15 @@ def _fetch_current_enrollment(db: Session, student_id: str, tenant_id: str) -> O
     return dict(row) if row else None
 
 
+_FRENCH_MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+                  "septembre", "octobre", "novembre", "décembre")
+
+
+def _french_date(day: date) -> str:
+    """« 21 décembre 2026 » sans dépendre de la locale du serveur (%B donnait « December »)."""
+    return f"{day.day} {_FRENCH_MONTHS[day.month - 1]} {day.year}"
+
+
 def _build_certificate_html(
     *,
     certificate_type: str,
@@ -3454,7 +3463,7 @@ def _build_certificate_html(
     trusted markup."""
     esc = html_mod.escape
     title = _CERTIFICATE_TITLES.get(certificate_type, _CERTIFICATE_TITLES["enrollment"])
-    today = datetime.now().strftime("%d %B %Y")
+    today = _french_date(datetime.now().date())
 
     class_display = f"{class_name} ({level_name})" if class_name and level_name else (class_name or level_name or "")
 
@@ -3546,13 +3555,13 @@ def _build_certificate_html(
           <div class="signature-block">
             <div class="signature-title">Le/La Secrétaire Général(e)</div>
             {secretary_sig_html}
-            <div class="signature-name">{esc(secretary_name or "Le/La Secrétaire Général(e)")}</div>
+            <div class="signature-name">{esc(secretary_name)}</div>
           </div>
           <div class="stamp-area">Cachet</div>
           <div class="signature-block">
             <div class="signature-title">Le/La Directeur(trice)</div>
             {director_sig_html}
-            <div class="signature-name">{esc(director_name or "Le/La Directeur(trice)")}</div>
+            <div class="signature-name">{esc(director_name)}</div>
           </div>
         </div>
 
