@@ -121,10 +121,12 @@
         "V2-017": "PASS",
         "V2-018": "PASS",
         "isolation": "PASS 13/13",
-        "balayage complet": "PASS 411 contrôles, 8 rôles"
+        "balayage complet": "PASS 411 contrôles, 8 rôles",
+        "V2-009": "PASS (22-12, après décision propriétaire)"
       },
       "nouveaux": {
-        "V2-020": "P1 IA DEMO indisponible après promotion (passerelle sans /v1/chat/stream) ; corrigé dans l’image DEMO le jour même"
+        "V2-020": "P1 IA DEMO indisponible après promotion (passerelle sans /v1/chat/stream) ; corrigé dans l’image DEMO le jour même",
+        "V2-021": "P3 colonne Année vide dans la liste des semestres ; #879"
       },
       "en_ci": [],
       "lots_couverts": [
@@ -133,7 +135,10 @@
         "verif.sh tous rôles",
         "rejeu à froid comptable/direction"
       ],
-      "verdict": "NO-GO (V2-009 P2 bloqué : semestres LMD absents des données DEMO, décision propriétaire ; une seule campagne propre sur la DEMO, deux exigées ; V2-005/V2-013/V2-019 non rejouables en DEMO)"
+      "verdict": "NO-GO (V2-013 P1 non close : correctif installé en DEMO mais MFA désactivée, rejeu prouvé seulement sur candidat ; V2-005/V2-019 à rejouer en DEMO ; V2-021 à promouvoir ; une seule campagne propre sur deux exigées)",
+      "nouveaux_hors_defaut": [
+        "403 « Module désactivé : lmd » sur /semesters/ pour lycée, collège, primaire, formation : comportement attendu"
+      ]
     }
   ]
 }
