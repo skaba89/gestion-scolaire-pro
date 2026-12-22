@@ -15,6 +15,10 @@ Elle ne touche jamais à la production et n'utilise pas `deploy/vps/deploy.sh`.
 2. Hôte : charge < 4, mémoire disponible, swap, disque > 10 Go.
 3. Production : conteneurs sains, à ne pas toucher (autre projet Compose).
 4. Révision Alembic de la DEMO = tête du candidat (sinon : migration séparée, plan dédié).
+5. Passerelle IA de la DEMO compatible avec l'API candidate : depuis #850, l'API en `dsig_only`
+   appelle `POST /v1/chat/stream`. Vérifier que la route existe dans l'image `ia-gateway` utilisée
+   (`python -c "from gateway.routers import chat; print([r.path for r in chat.router.routes])"`).
+   Oubli constaté au cycle 5 (V2-020) : IA « indisponible » en 0,2 s après la promotion.
 
 ## B. Sauvegardes (avant toute modification)
 1. `pg_dump -Fc` de la base DEMO dans le dossier `sauvegardes/` de la démo (droits 600).
@@ -32,6 +36,7 @@ Elle ne touche jamais à la production et n'utilise pas `deploy/vps/deploy.sh`.
 1. `./dc.sh up -d --no-deps api worker frontend` avec la nouvelle étiquette (coupure ~20 s).
 2. Vérifier que les conteneurs démarrés portent **les digests qualifiés**.
 3. Santé : `/api/v1/health/`, `verif.sh` (tous les rôles), parcours en lecture seule.
+4. IA : une question générale par l'API (flux SSE) doit renvoyer du texte, pas « indisponible ».
 
 ## E. Recette sur la DEMO réelle
 Rejouer QA-RETEST-REPORT.md : Super Admin sur un établissement, indicateurs, attestations,
