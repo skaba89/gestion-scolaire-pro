@@ -122,7 +122,8 @@
         "V2-018": "PASS",
         "isolation": "PASS 13/13",
         "balayage complet": "PASS 411 contrôles, 8 rôles",
-        "V2-009": "PASS (22-12, après décision propriétaire)"
+        "V2-009": "PASS (22-12, après décision propriétaire)",
+        "V2-019": "PASS (22-12 : 165 pages en 390 px, 0 débordement)"
       },
       "nouveaux": {
         "V2-020": "P1 IA DEMO indisponible après promotion (passerelle sans /v1/chat/stream) ; corrigé dans l’image DEMO le jour même",
@@ -133,9 +134,10 @@
         "sauvegarde DEMO + restauration vérifiée (9 agrégats identiques)",
         "migration 20261221_0001",
         "verif.sh tous rôles",
-        "rejeu à froid comptable/direction"
+        "rejeu à froid comptable/direction",
+        "IA DEMO relancée le 22-12 après arrêt pour MineFleet ; répétition verif-jour-j : 8 rôles connectés, PRÊT"
       ],
-      "verdict": "NO-GO (V2-013 P1 non close : correctif installé en DEMO mais MFA désactivée, rejeu prouvé seulement sur candidat ; V2-005/V2-019 à rejouer en DEMO ; V2-021 à promouvoir ; une seule campagne propre sur deux exigées)",
+      "verdict": "NO-GO (V2-013 P1 non close : MFA désactivée en DEMO, rejeu prouvé sur candidat seulement ; V2-005 à rejouer ; V2-021 à promouvoir après le 26-12 (gel décidé par le propriétaire) ; une seule campagne propre sur deux exigées)",
       "nouveaux_hors_defaut": [
         "403 « Module désactivé : lmd » sur /semesters/ pour lycée, collège, primaire, formation : comportement attendu"
       ]
