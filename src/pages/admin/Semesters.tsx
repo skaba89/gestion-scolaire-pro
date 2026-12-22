@@ -114,6 +114,7 @@ const Semesters = () => {
         onPageChange={setCurrentPage}
         pageSize={pageSize}
         onPageSizeChange={setPageSize}
+        academicYears={academicYears}
       />
 
       <SemesterFormDialog

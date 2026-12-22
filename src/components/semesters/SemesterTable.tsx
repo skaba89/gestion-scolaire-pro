@@ -35,6 +35,8 @@ interface SemesterTableProps {
     onPageChange: (page: number) => void;
     pageSize: number;
     onPageSizeChange: (size: number) => void;
+    /** Années de l'établissement : l'API ne renvoie que academic_year_id (V2-021). */
+    academicYears?: { id: string; name: string }[];
 }
 
 export const SemesterTable = ({
@@ -47,6 +49,7 @@ export const SemesterTable = ({
     onPageChange,
     pageSize,
     onPageSizeChange,
+    academicYears = [],
 }: SemesterTableProps) => {
     const { t } = useTranslation();
     const totalItems = semesters.length;
@@ -103,7 +106,11 @@ export const SemesterTable = ({
                                     <TableRow key={semester.id}>
                                         <TableCell className="font-mono">{semester.number}</TableCell>
                                         <TableCell className="font-medium">{semester.name}</TableCell>
-                                        <TableCell>{semester.academic_year?.name}</TableCell>
+                                        <TableCell>
+                                            {semester.academic_year?.name
+                                                ?? academicYears.find((y) => y.id === semester.academic_year_id)?.name
+                                                ?? "—"}
+                                        </TableCell>
                                         <TableCell>{new Date(semester.start_date).toLocaleDateString("fr-FR")}</TableCell>
                                         <TableCell>{new Date(semester.end_date).toLocaleDateString("fr-FR")}</TableCell>
                                         <TableCell>
