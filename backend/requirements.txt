@@ -62,4 +62,4 @@ pytest-asyncio>=1.0.0,<2.0.0
 pytest-cov>=4.1.0,<6.0.0
 # Extraction du texte des bulletins PDF pour comparer le document au calcul
 # serveur (tests uniquement ; non importé par app/).
-pypdf>=6.0,<7.0
+pypdf>=7.2,<8.0
