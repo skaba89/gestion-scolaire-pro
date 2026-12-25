@@ -119,6 +119,8 @@ export default function KioskScanPage() {
                 setLastResult({ status: "error", message: "Appareil non reconnu ou désactivé. Réinitialisez l'appareil." });
             } else if (result.httpStatus === 404) {
                 setLastResult({ status: "not_found", message: "Élève introuvable pour ce code" });
+            } else if (result.httpStatus === 410) {
+                setLastResult({ status: "not_found", message: "Carte expirée : faites-la renouveler au secrétariat" });
             } else {
                 setLastResult({ status: "error", message: "Pointage refusé par le serveur. Vérifiez l’appareil et le badge." });
             }

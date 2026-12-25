@@ -4315,6 +4315,10 @@ def list_student_card_history(
     ).filter(IdBadge.tenant_id == tenant_id)
     if student_id:
         require_student_in_scope(db, tenant_id, current_user, student_id)
+        # Élève d'un autre établissement (ou inexistant) : 404, comme les autres routes de cartes.
+        if db.query(StudentModel.id).filter(StudentModel.tenant_id == tenant_id,
+                                            StudentModel.id == str(student_id)).first() is None:
+            raise HTTPException(status_code=404, detail="Élève introuvable")
         q = q.filter(IdBadge.student_id == str(student_id))
     elif is_cycle_restricted(current_user):
         q = q.filter(student_scope_clause(

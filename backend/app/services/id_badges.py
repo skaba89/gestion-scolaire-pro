@@ -74,6 +74,7 @@ def ensure_history_for_current_card(db: Session, tenant_id: str, student, *, use
         exists = db.query(IdBadge.id).filter(IdBadge.card_uid == student.card_uid).first()
         if exists is None:
             open_badge(db, tenant_id, student, student.card_uid, user_id=user_id)
+            db.flush()   # la session n'a pas d'autoflush : rendre la ligne visible à close_active
 
 
 def is_expired(badge: Optional[IdBadge], today: Optional[date] = None) -> bool:
