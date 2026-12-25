@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { apiClient } from "@/api/client";
 import { cardToBadge, issueStudentCards, listStudentCards, revokeStudentCard } from "@/features/students/utils/studentCards";
 import { useTenant } from "@/contexts/TenantContext";
@@ -9,10 +10,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
-import { Printer, Loader2, Users, AlertCircle, Download, LayoutTemplate, Trash2 } from "lucide-react";
+import { Printer, Loader2, Users, AlertCircle, Download, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { BadgeRenderer } from "./BadgeTemplates";
-import { BADGE_TEMPLATES } from "./BadgeConstants";
+import { Checkbox } from "@/components/ui/checkbox";
+import CR80PrintSheet from "./CR80PrintSheet";
+import type { CardOrientation, PrintFormat } from "./cr80Layout";
 import { resolveUploadUrl } from "@/utils/url";
 
 type ClassRoom = {
@@ -44,6 +46,7 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
   const { tenant } = useTenant();
   const { studentLabel, studentsLabel } = useStudentLabel();
   const { toast } = useToast();
+  const { t, i18n } = useTranslation();
   const printRef = useRef<HTMLDivElement>(null);
 
   const [open, setOpen] = useState(false);
@@ -54,8 +57,11 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
   const [generating, setGenerating] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [showPrintView, setShowPrintView] = useState(false);
-  const [academicYear, setAcademicYear] = useState<{ id: string; name: string } | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState<string>("standard");
+  const [academicYear, setAcademicYear] = useState<{ id: string; name: string; end_date?: string | null } | null>(null);
+  // Impression CR80 (P15-L4) : planche A4 avec repères de coupe ou imprimante PVC, recto verso au choix.
+  const [printFormat, setPrintFormat] = useState<PrintFormat>("a4");
+  const [orientation, setOrientation] = useState<CardOrientation>("landscape");
+  const [duplex, setDuplex] = useState(true);
 
   useEffect(() => {
     if (open && tenant) {
@@ -75,7 +81,7 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
   const fetchAcademicYear = async () => {
     if (!tenant) return;
 
-    const { data } = await apiClient.get<{ id: string; name: string }[]>("/academic-years/", {
+    const { data } = await apiClient.get<{ id: string; name: string; end_date?: string | null }[]>("/academic-years/", {
       params: { tenant_id: tenant.id, is_current: true },
     });
     const ay = Array.isArray(data) ? data[0] : data;
@@ -227,9 +233,9 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
     window.print();
   };
 
-  const getTemplateOrientation = () => {
-    return BADGE_TEMPLATES.find(t => t.id === selectedTemplate)?.orientation || "portrait";
-  };
+  const validUntil = academicYear?.end_date
+    ? new Date(`${academicYear.end_date}T00:00:00`).toLocaleDateString(i18n.language)
+    : null;
 
   const studentsWithBadge = students.filter((s) => s.badge);
   const studentsWithoutBadge = students.filter((s) => !s.badge);
@@ -267,25 +273,33 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
               </Select>
             </div>
 
-            <div className="space-y-2">
-              <Label>Choisir un modèle de badge</Label>
-              <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choisir un modèle" />
-                </SelectTrigger>
-                <SelectContent>
-                  {BADGE_TEMPLATES.map((template) => (
-                    <SelectItem key={template.id} value={template.id}>
-                      <div className="flex items-center gap-2">
-                        <LayoutTemplate className="h-4 w-4 text-muted-foreground" />
-                        <span>{template.name}</span>
-                        <span className="text-xs text-muted-foreground ml-2">({template.description})</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>{t("badges.print.formatLabel")}</Label>
+                <Select value={printFormat} onValueChange={(v) => setPrintFormat(v as PrintFormat)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="a4">{t("badges.print.formatA4")}</SelectItem>
+                    <SelectItem value="pvc">{t("badges.print.formatPvc")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>{t("badges.print.orientationLabel")}</Label>
+                <Select value={orientation} onValueChange={(v) => setOrientation(v as CardOrientation)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="landscape">{t("badges.print.landscape")}</SelectItem>
+                    <SelectItem value="portrait">{t("badges.print.portrait")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
+            <div className="flex items-center gap-2">
+              <Checkbox id="badge-duplex" checked={duplex} onCheckedChange={(v) => setDuplex(v === true)} />
+              <Label htmlFor="badge-duplex">{t("badges.print.duplexLabel")}</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("badges.print.hint")}</p>
 
             {loading ? (
               <div className="flex items-center justify-center py-8">
@@ -400,7 +414,7 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
         </DialogContent>
       </Dialog>
 
-      {/* Print View - Hidden by default, shown only during print */}
+      {/* Vue d'impression : seules les planches CR80 sont imprimées. */}
       {showPrintView && (
         <div
           ref={printRef}
@@ -411,34 +425,17 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
               @media print {
                 body * { visibility: hidden; }
                 #print-badges, #print-badges * { visibility: visible; }
-                #print-badges { position: absolute; left: 0; top: 0; width: 100%; }
+                #print-badges { position: absolute; left: 0; top: 0; background: #fff !important; padding: 0 !important; }
                 .no-print { display: none !important; }
-                .badge-card { 
-                  page-break-inside: avoid; 
-                  break-inside: avoid;
-                }
               }
-                @page {
-                  size: A4 ${getTemplateOrientation()};
-                  margin: 10mm;
-                }
-                .badge-container { 
-                   break-inside: avoid;
-                   page-break-inside: avoid;
-                   margin-bottom: 20px;
-                   display: flex;
-                   justify-content: center;
-                }
-              `}
+            `}
           </style>
           <div id="print-badges" className="p-8 bg-slate-100 min-h-screen">
             <div className="text-center mb-6 no-print bg-white p-4 rounded-lg shadow-sm max-w-2xl mx-auto border">
               <h2 className="text-xl font-bold mb-2">
                 Badges - {selectedClassroomData?.name}
               </h2>
-              <p className="text-muted-foreground mb-4">
-                Prêt à imprimer {studentsWithBadge.length} badges au format {BADGE_TEMPLATES.find(t => t.id === selectedTemplate)?.name}.
-              </p>
+              <p className="text-muted-foreground mb-4">{t("badges.print.hint")}</p>
               <div className="flex justify-center gap-4">
                 <Button variant="outline" onClick={() => setShowPrintView(false)}>
                   Fermer
@@ -450,34 +447,25 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-center gap-8 print:block">
-              <div className="print:grid print:grid-cols-2 print:gap-4 w-full max-w-[210mm] mx-auto flex flex-wrap justify-center gap-6">
-                {studentsWithBadge.map((student) => (
-                  <div key={student.id} className="badge-container">
-                    <BadgeRenderer
-                      templateId={selectedTemplate}
-                      student={{
-                        first_name: student.first_name,
-                        last_name: student.last_name,
-                        photo_url: student.photo_url ?? null,
-                        registration_number: student.registration_number,
-                        classroomName: student.classroomName,
-                        levelName: student.levelName,
-                      }}
-                      badge={{
-                        badge_code: student.badge!.badge_code,
-                        qr_code_data: student.badge!.qr_code_data,
-                        date_expiry: "30 JUIN", // Default or computed
-                      }}
-                      tenant={{
-                        name: tenant?.name || "Institution",
-                        logo_url: tenant?.logo_url,
-                      }}
-                      academicYear={academicYear?.name || ""}
-                    />
-                  </div>
-                ))}
-              </div>
+            <div className="mx-auto w-fit print:w-auto">
+              <CR80PrintSheet
+                cards={studentsWithBadge.map((student) => ({
+                  id: student.id,
+                  firstName: student.first_name,
+                  lastName: student.last_name,
+                  registrationNumber: student.registration_number,
+                  classroomName: student.classroomName,
+                  photoUrl: student.photo_url ?? null,
+                  cardUid: student.badge!.qr_code_data,
+                }))}
+                format={printFormat}
+                orientation={orientation}
+                duplex={duplex}
+                tenantName={tenant?.name || "Institution"}
+                logoUrl={tenant?.logo_url}
+                academicYear={academicYear?.name || null}
+                validUntil={validUntil}
+              />
             </div>
           </div>
         </div>

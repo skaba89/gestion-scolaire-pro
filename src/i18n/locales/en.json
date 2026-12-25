@@ -732,6 +732,7 @@
     "entries_other": "{{count}} entries"
   },
   "badges": {
+    "print": {"classLabel": "Class:", "registrationLabel": "ID number:", "versoPersonal": "This card is personal and must be shown at the school entrance.", "versoLost": "If lost, notify the office immediately: the card will be deactivated.", "validUntil": "Valid until {{date}}", "formatLabel": "Print format", "formatA4": "A4 sheet with crop marks", "formatPvc": "PVC card printer (one card per page)", "orientationLabel": "Card orientation", "portrait": "Portrait", "landscape": "Landscape", "duplexLabel": "Double-sided", "hint": "CR80 format (85.60 × 53.98 mm). Print at 100%, without scaling; choose \"Save as PDF\" to get a PDF."},
     "noClass": "No class",
     "badgeCreated": "Badge created successfully",
     "badgeCreateError": "Unable to create badge",
