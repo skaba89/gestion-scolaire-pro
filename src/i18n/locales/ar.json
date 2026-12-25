@@ -3858,7 +3858,8 @@
       "property": "ملك لـ {{name}} • {{year}}",
       "theSchool": "المؤسسة",
       "print": "طباعة",
-      "save": "حفظ"
+      "save": "حفظ",
+      "noCard": "لم تُصدر أي بطاقة بعد. اطلبها من الأمانة."
     },
     "dashboard": {
       "noProfile": "ملف {{label}} غير مُعَدّ",

@@ -3854,7 +3854,8 @@
       "property": "Propiedad de {{name}} • {{year}}",
       "theSchool": "el centro",
       "print": "Imprimir",
-      "save": "Guardar"
+      "save": "Guardar",
+      "noCard": "Todavía no se ha emitido ninguna tarjeta. Solicítela en la secretaría."
     },
     "dashboard": {
       "noProfile": "Perfil de {{label}} no configurado",

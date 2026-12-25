@@ -22,6 +22,8 @@ interface StudentDigitalBadgeProps {
         last_name: string;
         registration_number?: string;
         photo_url?: string;
+        /** Code de la carte émise par l'établissement (seul identifiant accepté par les bornes). */
+        card_uid?: string | null;
     };
     className?: string;
 }
@@ -30,6 +32,9 @@ export const StudentDigitalBadge = ({ student, className }: StudentDigitalBadgeP
     const { t } = useTranslation();
     const { tenant } = useTenant();
     const { StudentLabel } = useStudentLabel();
+    // Le QR ne porte que le code de carte, révocable : jamais l'identifiant
+    // permanent de l'élève (P15-C).
+    const cardUid = student.card_uid || null;
 
     const handleDownload = () => {
         const svg = document.getElementById("student-qr-code");
@@ -123,13 +128,19 @@ export const StudentDigitalBadge = ({ student, className }: StudentDigitalBadgeP
 
                             {/* QR Code */}
                             <div className="bg-white p-4 rounded-2xl shadow-inner border border-muted/50">
-                                <QRCodeSVG
-                                    id="student-qr-code"
-                                    value={student.id}
-                                    size={150}
-                                    level="H"
-                                    includeMargin={false}
-                                />
+                                {cardUid ? (
+                                    <QRCodeSVG
+                                        id="student-qr-code"
+                                        value={cardUid}
+                                        size={150}
+                                        level="H"
+                                        includeMargin={false}
+                                    />
+                                ) : (
+                                    <p className="w-[150px] text-center text-sm text-muted-foreground" data-testid="badge-no-card">
+                                        {t("studentPortal.badge.noCard")}
+                                    </p>
+                                )}
                             </div>
 
                             {/* Footer */}
@@ -140,10 +151,10 @@ export const StudentDigitalBadge = ({ student, className }: StudentDigitalBadgeP
                     </div>
 
                     <div className="flex w-full gap-3">
-                        <Button onClick={handleDownload} variant="secondary" className="flex-1 gap-2">
+                        <Button onClick={handleDownload} variant="secondary" className="flex-1 gap-2" disabled={!cardUid}>
                             <Download className="w-4 h-4" /> {t("studentPortal.badge.save")}
                         </Button>
-                        <Button onClick={() => window.print()} variant="outline" className="flex-1 gap-2">
+                        <Button onClick={() => window.print()} variant="outline" className="flex-1 gap-2" disabled={!cardUid}>
                             {t("studentPortal.badge.print")}
                         </Button>
                     </div>

@@ -1338,6 +1338,15 @@ l’appareil. La clé du client ne choisit donc ni l’établissement, ni la sal
 la séance. Preuves : `src/pages/public/kioskQueue.test.ts` et les cas de rejeu /
 appareils distincts de `backend/tests/test_kiosk.py`.
 
+### Bornes : carte seule et gestion par permission (P15-L1, 2026-12-25)
+
+- **Identifiant accepté.** `POST /kiosk/scan/` n'accepte plus que `students.card_uid`, révocable et réémis en cas de perte. L'UUID de l'élève et le matricule, permanents et pour le second devinable, sont refusés (404). Révoquer ou réémettre une carte ferme donc vraiment la borne à l'ancienne carte. La recherche par matricule reste possible pour le personnel connecté, dans les écrans de vie scolaire.
+- **Badge numérique.** Le badge de l'élève et du parent (`StudentDigitalBadge`) encode `card_uid`. Si aucune carte n'a été émise, il n'affiche aucun QR.
+- **Gestion des bornes.** `POST/GET/DELETE /kiosk/devices/` passe par `require_permission("settings:write")`, accordée à TENANT_ADMIN et DIRECTOR, et à SUPER_ADMIN par `*`. Les droits sont identiques à l'ancienne liste de rôles codée en dur, mais ils suivent désormais la matrice.
+- **Journal des refus.** Un scan refusé est journalisé : `KIOSK_SCAN_REFUSED`, acteur `kiosk:<id de l'appareil>`. Le code présenté n'est pas conservé.
+- **Limite de débit.** `/kiosk/scan/` reste couvert par la limite globale de 100 requêtes par minute (SlowAPIMiddleware).
+- **Preuves.** `backend/tests/test_kiosk.py` (`test_scan_by_student_uuid_is_refused`, `test_scan_by_registration_number_is_refused`, `test_revoked_card_is_refused_even_though_the_student_still_exists`, `test_refused_scan_is_audited_without_storing_the_payload`, `TestDeviceManagementAccessControl`) et `src/components/student/__tests__/StudentDigitalBadge.test.tsx`.
+
 ### Lot B2d (2026-11-18, repris sur `1aeb97f` le 2026-11-23) : finances
 
 Aucune permission ajoutée (`ROLE_PERMISSIONS` inchangé), aucune migration. Règle
