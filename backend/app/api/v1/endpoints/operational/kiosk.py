@@ -2,7 +2,7 @@
 
 Two audiences on this router:
   - Device management (POST/GET/DELETE /kiosk/devices/): normal JWT auth,
-    TENANT_ADMIN/DIRECTOR only — issuing a device credential is an
+    require_permission("settings:write") (TENANT_ADMIN/DIRECTOR) — issuing a device credential is an
     admin-level action, not something every school_life:write role
     (e.g. TEACHER) should be able to do.
   - The scan endpoint (POST /kiosk/scan/): no JWT. The device itself
@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 
 from app.core.database import get_db
-from app.core.security import get_current_user
+from app.core.security import require_permission
 from app.core.tenant_resolution import enter_tenant_context_or_404, resolve_current_tenant_id
 from app.models import KioskDevice, Room, Student, StudentCheckIn, Tenant
 from app.schemas.kiosk import KioskDeviceCreate, KioskDeviceCreated, KioskDeviceInDB, KioskScanRequest
@@ -42,15 +42,6 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-def _require_admin_or_director(current_user: dict):
-    roles = current_user.get("roles", [])
-    if not any(r in ("TENANT_ADMIN", "DIRECTOR", "SUPER_ADMIN") for r in roles):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Accès réservé aux TENANT_ADMIN ou DIRECTOR",
-        )
-
-
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -62,9 +53,8 @@ def create_kiosk_device(
     request: Request,
     device_in: KioskDeviceCreate,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_permission("settings:write")),
 ):
-    _require_admin_or_director(current_user)
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID missing")
@@ -105,9 +95,8 @@ def create_kiosk_device(
 def list_kiosk_devices(
     request: Request,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_permission("settings:write")),
 ):
-    _require_admin_or_director(current_user)
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     return db.query(KioskDevice).filter(
         KioskDevice.tenant_id == tenant_id
@@ -119,9 +108,8 @@ def revoke_kiosk_device(
     request: Request,
     device_id: UUID,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_permission("settings:write")),
 ):
-    _require_admin_or_director(current_user)
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     device = db.query(KioskDevice).filter(
         KioskDevice.id == device_id, KioskDevice.tenant_id == tenant_id
@@ -329,24 +317,30 @@ def kiosk_scan(
     # qr_payload doubles as the card body for an NFC/RFID reader (the
     # reader sends the card's UID here instead of a decoded QR string) —
     # same field, matched against one more column.
+    #
+    # Only the card credential is accepted (P15-C). The student's UUID and
+    # registration number are permanent and the latter is guessable: if the
+    # kiosk accepted them, revoking or reissuing a lost card would not stop
+    # it from opening a check-in. Staff who need a manual lookup by
+    # registration number use the authenticated school-life screens.
     qr_payload = body.qr_payload.strip()
-    student = None
-    if _looks_like_uuid(qr_payload):
-        student = db.query(Student).filter(
-            Student.tenant_id == device.tenant_id, Student.id == qr_payload,
-        ).first()
-    if not student:
-        student = db.query(Student).filter(
-            Student.tenant_id == device.tenant_id, Student.registration_number == qr_payload,
-        ).first()
-    if not student:
-        student = db.query(Student).filter(
-            Student.tenant_id == device.tenant_id, Student.card_uid == qr_payload,
-        ).first()
+    student = db.query(Student).filter(
+        Student.tenant_id == device.tenant_id, Student.card_uid == qr_payload,
+    ).first()
 
     device.last_used_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     if not student:
+        # Refused scans are recorded (device, reason) so a lost/revoked card
+        # being tried at a gate is visible; the payload itself is not stored.
+        log_audit(
+            # No user behind a kiosk: the actor is the device (same convention
+            # as user_id="public" for public admissions).
+            db, user_id=f"kiosk:{device.id}", tenant_id=str(device.tenant_id),
+            action="KIOSK_SCAN_REFUSED", resource_type="kiosk_device",
+            resource_id=str(device.id), details={"reason": "unknown_or_revoked_card"},
+            severity="WARNING",
+        )
         db.commit()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Élève introuvable")
     requested_student_id = student.id
@@ -455,10 +449,3 @@ def kiosk_scan(
         "replayed": False,
     }
 
-
-def _looks_like_uuid(value: str) -> bool:
-    try:
-        UUID(value)
-        return True
-    except (ValueError, AttributeError):
-        return False

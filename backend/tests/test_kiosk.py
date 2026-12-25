@@ -52,17 +52,26 @@ def _make_tenant(name: str = "École Kiosque", is_active: bool = True) -> str:
     return tenant_id
 
 
-def _make_student(tenant_id: str, *, reg: str = "REG") -> str:
+def _make_student(tenant_id: str, *, reg: str = "REG") -> tuple:
+    """Élève fictif avec une carte émise. Renvoie (student_id, card_uid) :
+    la borne n'accepte que le code de carte (P15-C)."""
     student_id = str(uuid.uuid4())
     unique_reg = f"{reg}-{uuid.uuid4().hex[:6]}"
+    card = f"SF-{uuid.uuid4().hex[:20].upper()}"
     with SessionLocal() as db:
         db.add(Student(
             id=student_id, tenant_id=tenant_id, registration_number=unique_reg,
+            card_uid=card,
             first_name="Enfant", last_name="Test", date_of_birth="2012-01-01",
             gender=Gender.MALE, status=StudentStatus.ACTIVE,
         ))
         db.commit()
-    return student_id, unique_reg
+    return student_id, card
+
+
+def _card_of(student_id: str) -> str:
+    with SessionLocal() as db:
+        return db.query(Student).filter(Student.id == student_id).one().card_uid
 
 
 def _as(user: dict) -> dict:
@@ -174,12 +183,12 @@ class TestScan:
         resp = client.post(SCAN_URL, json={"qr_payload": "x"})
         assert resp.status_code == 401
 
-    def test_valid_scan_by_registration_number_creates_check_in(self):
+    def test_valid_scan_by_card_creates_check_in(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         token = _create_device(tenant_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": reg, "direction": "IN"}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": card, "direction": "IN"}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["direction"] == "IN"
@@ -191,14 +200,64 @@ class TestScan:
             assert check_in.source == "KIOSK"
             assert check_in.direction == "IN"
 
-    def test_valid_scan_by_student_id_creates_check_in(self):
+    def test_valid_scan_by_card_records_direction_out(self):
+        tenant_id = _make_tenant()
+        _, card = _make_student(tenant_id)
+        token = _create_device(tenant_id)
+
+        resp = client.post(SCAN_URL, json={"qr_payload": card, "direction": "OUT"}, headers={"X-Kiosk-Token": token})
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["direction"] == "OUT"
+
+    # P15-C — identifiants permanents refusés : la révocation d'une carte
+    # perdue doit suffire à fermer la borne à son porteur.
+    def test_scan_by_student_uuid_is_refused(self):
         tenant_id = _make_tenant()
         student_id, _ = _make_student(tenant_id)
         token = _create_device(tenant_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": student_id, "direction": "OUT"}, headers={"X-Kiosk-Token": token})
-        assert resp.status_code == 200, resp.text
-        assert resp.json()["direction"] == "OUT"
+        resp = client.post(SCAN_URL, json={"qr_payload": student_id, "direction": "IN"}, headers={"X-Kiosk-Token": token})
+        assert resp.status_code == 404, resp.text
+        with SessionLocal() as db:
+            assert db.query(StudentCheckIn).filter(StudentCheckIn.student_id == student_id).count() == 0
+
+    def test_scan_by_registration_number_is_refused(self):
+        tenant_id = _make_tenant()
+        student_id, _ = _make_student(tenant_id)
+        with SessionLocal() as db:
+            reg = db.query(Student).filter(Student.id == student_id).one().registration_number
+        token = _create_device(tenant_id)
+
+        resp = client.post(SCAN_URL, json={"qr_payload": reg, "direction": "IN"}, headers={"X-Kiosk-Token": token})
+        assert resp.status_code == 404, resp.text
+        with SessionLocal() as db:
+            assert db.query(StudentCheckIn).filter(StudentCheckIn.student_id == student_id).count() == 0
+
+    def test_revoked_card_is_refused_even_though_the_student_still_exists(self):
+        tenant_id = _make_tenant()
+        student_id, card = _make_student(tenant_id)
+        token = _create_device(tenant_id)
+        with SessionLocal() as db:
+            db.query(Student).filter(Student.id == student_id).update({"card_uid": None})
+            db.commit()
+
+        resp = client.post(SCAN_URL, json={"qr_payload": card, "direction": "IN"}, headers={"X-Kiosk-Token": token})
+        assert resp.status_code == 404, resp.text
+
+    def test_refused_scan_is_audited_without_storing_the_payload(self):
+        from app.models import AuditLog
+        tenant_id = _make_tenant()
+        token = _create_device(tenant_id)
+        payload = "SF-TENTATIVE-CARTE-PERDUE"
+
+        resp = client.post(SCAN_URL, json={"qr_payload": payload}, headers={"X-Kiosk-Token": token})
+        assert resp.status_code == 404
+        with SessionLocal() as db:
+            rows = db.query(AuditLog).filter(
+                AuditLog.tenant_id == tenant_id, AuditLog.action == "KIOSK_SCAN_REFUSED",
+            ).all()
+            assert len(rows) == 1
+            assert payload not in str(rows[0].details)
 
     def test_unknown_qr_payload_returns_404_not_a_crash(self):
         tenant_id = _make_tenant()
@@ -213,10 +272,10 @@ class TestScan:
         number."""
         tenant_a = _make_tenant("École A")
         tenant_b = _make_tenant("École B")
-        _, reg_b = _make_student(tenant_b, reg="ONLY-IN-B")
+        _, card_b = _make_student(tenant_b, reg="ONLY-IN-B")
         token_a = _create_device(tenant_a)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": reg_b}, headers={"X-Kiosk-Token": token_a})
+        resp = client.post(SCAN_URL, json={"qr_payload": card_b}, headers={"X-Kiosk-Token": token_a})
         assert resp.status_code == 404
 
     def test_inactive_tenant_rejected(self):
@@ -232,23 +291,23 @@ class TestScan:
 
     def test_invalid_direction_defaults_to_in(self):
         tenant_id = _make_tenant()
-        _, reg = _make_student(tenant_id)
+        _, card = _make_student(tenant_id)
         token = _create_device(tenant_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": reg, "direction": "SIDEWAYS"}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": card, "direction": "SIDEWAYS"}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         assert resp.json()["direction"] == "IN"
 
     def test_scan_updates_last_used_at(self):
         tenant_id = _make_tenant()
-        _, reg = _make_student(tenant_id)
+        _, card = _make_student(tenant_id)
         token = _create_device(tenant_id)
 
         with SessionLocal() as db:
             device = db.query(KioskDevice).filter(KioskDevice.tenant_id == tenant_id).first()
             assert device.last_used_at is None
 
-        client.post(SCAN_URL, json={"qr_payload": reg}, headers={"X-Kiosk-Token": token})
+        client.post(SCAN_URL, json={"qr_payload": card}, headers={"X-Kiosk-Token": token})
 
         with SessionLocal() as db:
             device = db.query(KioskDevice).filter(KioskDevice.tenant_id == tenant_id).first()
@@ -360,7 +419,7 @@ class TestClassroomBadgeIn:
 
     def test_room_kiosk_scan_is_linked_to_the_matching_active_teacher_session(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
         subject_id = self._make_subject(tenant_id)
@@ -382,7 +441,7 @@ class TestClassroomBadgeIn:
 
         response = client.post(
             SCAN_URL,
-            json={"qr_payload": reg, "direction": "IN"},
+            json={"qr_payload": card, "direction": "IN"},
             headers={"X-Kiosk-Token": token},
         )
 
@@ -416,7 +475,7 @@ class TestClassroomBadgeIn:
 
     def test_room_kiosk_never_links_an_active_session_from_another_class(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
         other_class_id = self._make_classroom(tenant_id)
@@ -439,7 +498,7 @@ class TestClassroomBadgeIn:
 
         response = client.post(
             SCAN_URL,
-            json={"qr_payload": reg, "direction": "IN"},
+            json={"qr_payload": card, "direction": "IN"},
             headers={"X-Kiosk-Token": token},
         )
 
@@ -457,7 +516,7 @@ class TestClassroomBadgeIn:
 
     def test_retried_kiosk_event_creates_one_movement_and_one_attendance(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
         subject_id = self._make_subject(tenant_id)
@@ -477,12 +536,12 @@ class TestClassroomBadgeIn:
 
         first = client.post(
             SCAN_URL,
-            json={"qr_payload": reg, "direction": "IN"},
+            json={"qr_payload": card, "direction": "IN"},
             headers=headers,
         )
         replay = client.post(
             SCAN_URL,
-            json={"qr_payload": reg, "direction": "IN"},
+            json={"qr_payload": card, "direction": "IN"},
             headers=headers,
         )
 
@@ -501,7 +560,7 @@ class TestClassroomBadgeIn:
 
     def test_same_event_key_with_a_different_direction_is_rejected(self):
         tenant_id = _make_tenant()
-        _, reg = _make_student(tenant_id)
+        _, card = _make_student(tenant_id)
         token = _create_device(tenant_id)
         headers = {
             "X-Kiosk-Token": token,
@@ -509,17 +568,17 @@ class TestClassroomBadgeIn:
         }
 
         assert client.post(
-            SCAN_URL, json={"qr_payload": reg, "direction": "IN"}, headers=headers
+            SCAN_URL, json={"qr_payload": card, "direction": "IN"}, headers=headers
         ).status_code == 200
         conflict = client.post(
-            SCAN_URL, json={"qr_payload": reg, "direction": "OUT"}, headers=headers
+            SCAN_URL, json={"qr_payload": card, "direction": "OUT"}, headers=headers
         )
 
         assert conflict.status_code == 409, conflict.text
 
     def test_same_client_key_is_isolated_between_two_kiosk_devices(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         token_a = _create_device(tenant_id, "Tablette A")
         token_b = _create_device(tenant_id, "Tablette B")
         event_id = str(uuid.uuid4())
@@ -527,7 +586,7 @@ class TestClassroomBadgeIn:
         for token in (token_a, token_b):
             response = client.post(
                 SCAN_URL,
-                json={"qr_payload": reg, "direction": "IN"},
+                json={"qr_payload": card, "direction": "IN"},
                 headers={
                     "X-Kiosk-Token": token,
                     "X-Idempotency-Key": event_id,
@@ -545,7 +604,7 @@ class TestClassroomBadgeIn:
 
     def test_enrolled_student_badging_in_is_marked_present(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
         subject_id = self._make_subject(tenant_id)
@@ -554,7 +613,7 @@ class TestClassroomBadgeIn:
         self._enroll(tenant_id, student_id=student_id, class_id=class_id, year_id=year_id)
         token = self._create_room_bound_device(tenant_id, room_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": reg, "direction": "IN"}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": card, "direction": "IN"}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["attendance_marked"] is True
@@ -569,7 +628,7 @@ class TestClassroomBadgeIn:
 
     def test_student_not_enrolled_in_class_is_not_marked_present(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
         subject_id = self._make_subject(tenant_id)
@@ -577,7 +636,7 @@ class TestClassroomBadgeIn:
         # deliberately no enrollment for this student
         token = self._create_room_bound_device(tenant_id, room_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": reg}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": card}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         assert resp.json()["attendance_marked"] is False
 
@@ -586,7 +645,7 @@ class TestClassroomBadgeIn:
 
     def test_second_badge_same_day_does_not_duplicate_or_overwrite(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
         subject_id = self._make_subject(tenant_id)
@@ -595,10 +654,10 @@ class TestClassroomBadgeIn:
         self._enroll(tenant_id, student_id=student_id, class_id=class_id, year_id=year_id)
         token = self._create_room_bound_device(tenant_id, room_id)
 
-        first = client.post(SCAN_URL, json={"qr_payload": reg}, headers={"X-Kiosk-Token": token})
+        first = client.post(SCAN_URL, json={"qr_payload": card}, headers={"X-Kiosk-Token": token})
         assert first.json()["attendance_marked"] is True
 
-        second = client.post(SCAN_URL, json={"qr_payload": reg}, headers={"X-Kiosk-Token": token})
+        second = client.post(SCAN_URL, json={"qr_payload": card}, headers={"X-Kiosk-Token": token})
         assert second.status_code == 200, second.text
         assert second.json()["attendance_marked"] is False
 
@@ -608,7 +667,7 @@ class TestClassroomBadgeIn:
 
     def test_out_direction_never_marks_attendance(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
         subject_id = self._make_subject(tenant_id)
@@ -617,7 +676,7 @@ class TestClassroomBadgeIn:
         self._enroll(tenant_id, student_id=student_id, class_id=class_id, year_id=year_id)
         token = self._create_room_bound_device(tenant_id, room_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": reg, "direction": "OUT"}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": card, "direction": "OUT"}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         assert resp.json()["attendance_marked"] is False
 
@@ -625,17 +684,17 @@ class TestClassroomBadgeIn:
         """Regression: a plain campus-entrance device (the original
         design, room_id=None) must behave exactly as before."""
         tenant_id = _make_tenant()
-        _, reg = _make_student(tenant_id)
+        _, card = _make_student(tenant_id)
         token = _create_device(tenant_id)  # no room_id
 
-        resp = client.post(SCAN_URL, json={"qr_payload": reg}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": card}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         assert resp.json()["attendance_marked"] is False
         assert resp.json()["course_name"] is None
 
     def test_no_course_in_session_in_the_room_right_now(self):
         tenant_id = _make_tenant()
-        student_id, reg = _make_student(tenant_id)
+        student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
         subject_id = self._make_subject(tenant_id)
@@ -644,7 +703,7 @@ class TestClassroomBadgeIn:
         # No schedule slot at all for this room.
         token = self._create_room_bound_device(tenant_id, room_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": reg}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": card}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         assert resp.json()["attendance_marked"] is False
 
@@ -852,7 +911,7 @@ class TestScanLibraryOverdueNotice:
             ))
             db.add(Student(
                 id=student_id, tenant_id=tenant_id, user_id=user_id,
-                registration_number=f"REG-{student_id[:8]}",
+                registration_number=f"REG-{student_id[:8]}", card_uid=f"SF-LIB-{student_id[:8]}",
                 first_name="Enfant", last_name="Test", date_of_birth="2012-01-01",
                 gender=Gender.MALE, status=StudentStatus.ACTIVE,
             ))
@@ -878,7 +937,7 @@ class TestScanLibraryOverdueNotice:
         self._borrow_overdue(tenant_id, user_id)
         token = _create_device(tenant_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": student_id}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": _card_of(student_id)}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["library_overdue"] is True
@@ -889,7 +948,7 @@ class TestScanLibraryOverdueNotice:
         student_id, _ = _make_student(tenant_id)
         token = _create_device(tenant_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": student_id}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": _card_of(student_id)}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         assert resp.json()["library_overdue"] is False
         assert resp.json()["library_overdue_titles"] == []
@@ -901,6 +960,6 @@ class TestScanLibraryOverdueNotice:
         student_id, _ = _make_student(tenant_id)
         token = _create_device(tenant_id)
 
-        resp = client.post(SCAN_URL, json={"qr_payload": student_id}, headers={"X-Kiosk-Token": token})
+        resp = client.post(SCAN_URL, json={"qr_payload": _card_of(student_id)}, headers={"X-Kiosk-Token": token})
         assert resp.status_code == 200, resp.text
         assert resp.json()["library_overdue"] is False

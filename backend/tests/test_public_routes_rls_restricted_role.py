@@ -75,10 +75,11 @@ def _seed_tenant(conn, label: str) -> dict:
         "VALUES (:id, :tid, :name, :code, '2026-09-01', '2027-07-31', true, now(), now())"
     ), {"id": _uid(), "tid": t["id"], "name": t["year_name"], "code": f"Y-{label}"})
     t["student_id"], t["registration_number"] = _uid(), f"REG-{label}-{_uid()[:8]}"
+    t["card_uid"] = f"SF-{label}-{_uid()[:12]}"
     conn.execute(text(
-        "INSERT INTO students (id, tenant_id, registration_number, first_name, last_name, date_of_birth, gender, "
-        "created_at, updated_at) VALUES (:id, :tid, :reg, :fn, 'Test', '2015-01-01', 'MALE', now(), now())"
-    ), {"id": t["student_id"], "tid": t["id"], "reg": t["registration_number"], "fn": f"Eleve{label}"})
+        "INSERT INTO students (id, tenant_id, registration_number, card_uid, first_name, last_name, date_of_birth, gender, "
+        "created_at, updated_at) VALUES (:id, :tid, :reg, :card, :fn, 'Test', '2015-01-01', 'MALE', now(), now())"
+    ), {"id": t["student_id"], "tid": t["id"], "reg": t["registration_number"], "card": t["card_uid"], "fn": f"Eleve{label}"})
     t["kiosk_token"] = f"{KIOSK_TOKEN}-{label}-{_uid()[:8]}"
     conn.execute(text(
         "INSERT INTO kiosk_devices (id, tenant_id, label, token_hash, is_active, created_at, updated_at) "
@@ -235,7 +236,7 @@ class TestPublicRoutesUnderRestrictedRole:
         a = seeded["A"]
         resp = client.post(
             "/api/v1/kiosk/scan/", headers={"X-Kiosk-Token": a["kiosk_token"]},
-            json={"qr_payload": a["registration_number"], "direction": "IN"},
+            json={"qr_payload": a["card_uid"], "direction": "IN"},
         )
         assert resp.status_code == 200, resp.text
         assert resp.json()["student_first_name"] == "EleveA"
@@ -248,7 +249,7 @@ class TestPublicRoutesUnderRestrictedRole:
         a, b = seeded["A"], seeded["B"]
         resp = client.post(
             "/api/v1/kiosk/scan/", headers={"X-Kiosk-Token": a["kiosk_token"]},
-            json={"qr_payload": b["registration_number"], "direction": "IN"},
+            json={"qr_payload": b["card_uid"], "direction": "IN"},
         )
         assert resp.status_code == 404, "tenant A's kiosk must not find tenant B's student"
 

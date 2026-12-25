@@ -3812,7 +3812,8 @@
       "property": "Property of {{name}} • {{year}}",
       "theSchool": "the school",
       "print": "Print",
-      "save": "Save"
+      "save": "Save",
+      "noCard": "No card has been issued yet. Ask the school office."
     },
     "dashboard": {
       "noProfile": "{{label}} profile not set up",
