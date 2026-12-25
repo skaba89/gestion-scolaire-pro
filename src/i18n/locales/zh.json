@@ -3888,7 +3888,8 @@
       "property": "{{name}} 所有 • {{year}}",
       "theSchool": "学校",
       "print": "打印",
-      "save": "保存"
+      "save": "保存",
+      "noCard": "尚未发放卡片。请向教务处申请。"
     },
     "dashboard": {
       "noProfile": "{{label}}档案尚未设置",

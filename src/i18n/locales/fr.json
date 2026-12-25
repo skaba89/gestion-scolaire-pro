@@ -3812,7 +3812,8 @@
             "property": "Propriété de {{name}} • {{year}}",
             "theSchool": "l'établissement",
             "print": "Imprimer",
-            "save": "Enregistrer"
+            "save": "Enregistrer",
+            "noCard": "Aucune carte n'a encore été émise. Demandez-la au secrétariat."
         },
         "dashboard": {
             "noProfile": "Profil {{label}} non configuré",
