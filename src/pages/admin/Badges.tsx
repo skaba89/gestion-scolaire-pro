@@ -30,7 +30,7 @@ import { BadgeDetailDialog } from "@/components/admin/badges/BadgeDetailDialog";
 
 import QRScanner from "@/components/badges/QRScanner";
 import CheckInHistory from "@/components/badges/CheckInHistory";
-import { BadgeRenderer } from "@/components/badges/BadgeTemplates";
+import { nextCheckInType } from "@/components/badges/checkInDirection";
 import { resolveUploadUrl } from "@/utils/url";
 
 /** Photo d'élève utilisable dans un canvas exportable ; null si absente ou refusée (CORS). */
@@ -157,22 +157,24 @@ export default function BadgesPage() {
       return;
     }
 
-    let checkInType = "ENTRY";
+    let checkInType: "ENTRY" | "EXIT" = "ENTRY";
     try {
-      const { data: lastCheckIns } = await apiClient.get<any[]>("/school-life/check-ins/", {
+      // L'API renvoie les mouvements du plus récent au plus ancien, avec `direction` (IN/OUT).
+      const { data: lastCheckIns } = await apiClient.get<{ direction?: string }[]>("/school-life/check-ins/", {
         params: { student_ids: [student.student_id], limit: 1 }
       });
-      checkInType = lastCheckIns?.[0]?.check_in_type === "ENTRY" ? "EXIT" : "ENTRY";
+      checkInType = nextCheckInType(lastCheckIns?.[0]?.direction);
     } catch {
-      // Aucun pointage précédent : entrée par défaut
+      // Aucun pointage précédent lisible : entrée par défaut
     }
 
     try {
-      await apiClient.post("/school-life/check-ins/", {
+      // Même conversion que les autres écrans : le schéma attend `direction`,
+      // pas `check_in_type` (sinon tout pointage était enregistré comme une entrée).
+      await adminQueries.createStudentCheckIn({
         student_id: student.student_id,
-        tenant_id: tenant?.id,
+        tenant_id: tenant?.id || "",
         check_in_type: checkInType,
-        checked_by: user?.id,
       });
     } catch (error: any) {
       toast.error(error.response?.data?.detail || t("badges.checkError"));
