@@ -167,6 +167,31 @@
         "premier balayage complet de demo-universite"
       ],
       "verdict": "NO-GO — première campagne propre (aucune nouvelle anomalie) ; une seconde campagne propre consécutive reste exigée ; V2-013 P1 non close (MFA désactivée en DEMO, preuve sur candidat seulement) ; V2-005 non rejouable en DEMO"
+    },
+    {
+      "cycle": 7,
+      "date": "2026-12-25",
+      "cible": [
+        "DEMO rc7-943b5d79 (gel)"
+      ],
+      "rejeux": {
+        "isolation": "PASS 13/13",
+        "V2-002": "PASS 55 × 200",
+        "V2-003": "PASS 146 admis / 24 / 170",
+        "V2-004": "PASS 3/3 PDF",
+        "V2-006/007": "PASS (422 ×4, présence null ×3)",
+        "V2-008": "PASS",
+        "V2-017/018": "PASS 0 échec",
+        "IA": "FAIL au premier passage (V2-022 : moteur arrêté) puis PASS après relance (modèle 10,7 s ; règles 0,1 s ; reste à payer 550 000 GNF exact)",
+        "balayage groupe scolaire": "PASS 411 contrôles, 8 rôles",
+        "balayage université": "PASS 402 contrôles, 7 rôles"
+      },
+      "nouveaux": {
+        "V2-022": "P1 — IA DEMO indisponible (environnement), corrigée et vérifiée le jour même"
+      },
+      "en_ci": [],
+      "comparaison_c6": "mêmes contrôles et mêmes volumes (13, 55, 9 listes, 3 PDF, 411, 402) ; aucun test compté deux fois",
+      "verdict": "NO-GO production — la campagne 7 n'est pas propre au sens strict (V2-022 trouvée puis corrigée en cours de campagne) ; V2-013 P1 vérifiée en CI et sur candidat, clôture DEMO après le 26-12 ; GO présentation sous réserve de verif-jour-j.sh = PRÊT"
     }
   ]
 }
