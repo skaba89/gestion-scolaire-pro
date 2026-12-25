@@ -642,6 +642,28 @@ def update_student(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Cette carte est déjà associée à un autre élève",
             )
+    card_changed = "card_uid" in student_update.model_fields_set
+    previous = None
+    if card_changed:
+        from app.models.id_badge import IdBadge
+        from app.models.student import Student as StudentModel
+        from app.services import id_badges as badges
+        previous = db.query(StudentModel).filter(
+            StudentModel.tenant_id == str(tenant_id), StudentModel.id == str(student_id)).first()
+        new_uid = student_update.card_uid or None
+        if previous is not None and new_uid and new_uid != previous.card_uid:
+            # Un code déjà émis (même révoqué ou perdu) ne revient jamais en circulation (P15-L3).
+            if db.query(IdBadge.id).filter(IdBadge.card_uid == new_uid).first() is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ce code de carte a déjà été utilisé : utilisez une nouvelle carte",
+                )
+        if previous is not None and new_uid != previous.card_uid:
+            badges.ensure_history_for_current_card(db, str(tenant_id), previous, user_id=current_user.get("id"))
+            badges.close_active(db, str(tenant_id), student_id, status="REPLACED" if new_uid else "REVOKED",
+                                reason="modification manuelle", user_id=current_user.get("id"))
+        else:
+            card_changed = False
     updated_student = crud_student.update_student(
         db, student_id, student_update, tenant_id
     )
@@ -650,6 +672,11 @@ def update_student(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Student not found"
         )
+    if card_changed and updated_student.card_uid:
+        badges.open_badge(db, str(tenant_id), updated_student, updated_student.card_uid,
+                          user_id=current_user.get("id"))
+        db.commit()
+        db.refresh(updated_student)
     return updated_student
 
 
