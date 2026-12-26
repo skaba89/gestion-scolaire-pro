@@ -1,4 +1,4 @@
-"""Cycle de vie des cartes d'élèves (P15-L3).
+"""Cycle de vie des badges : élèves (P15-L3), personnel et visiteurs (P15-L5).
 
 `students.card_uid` reste le code actif lu par les bornes ; chaque changement passe par ces
 fonctions, qui tiennent l'historique dans `id_badges` (une ligne par carte émise).
@@ -48,11 +48,18 @@ def close_active(db: Session, tenant_id: str, student_id, *, status: str, reason
     badge = active_badge(db, tenant_id, student_id)
     if badge is None:
         return None
+    return end_badge(db, badge, status=status, reason=reason, user_id=user_id)
+
+
+def end_badge(db: Session, badge: IdBadge, *, status: str, reason: Optional[str], user_id: Optional[str]) -> IdBadge:
+    """Clôt un badge, quel que soit son titulaire."""
+    if status not in END_STATUSES:
+        raise ValueError(f"statut de fin inconnu : {status}")
     badge.status = status
     badge.ended_at = _now()
-    badge.end_reason = (reason or "")[:200] or None
+    badge.end_reason = (reason or "").strip()[:200] or None
     badge.ended_by_user_id = user_id
-    db.flush()   # libère l'index « une carte ACTIVE par élève » avant l'ouverture suivante
+    db.flush()   # libère l'index « un badge ACTIVE par titulaire » avant l'ouverture suivante
     return badge
 
 

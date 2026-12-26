@@ -733,6 +733,7 @@
   },
   "badges": {
     "print": {"classLabel": "Class:", "registrationLabel": "ID number:", "versoPersonal": "This card is personal and must be shown at the school entrance.", "versoLost": "If lost, notify the office immediately: the card will be deactivated.", "validUntil": "Valid until {{date}}", "formatLabel": "Print format", "formatA4": "A4 sheet with crop marks", "formatPvc": "PVC card printer (one card per page)", "orientationLabel": "Card orientation", "portrait": "Portrait", "landscape": "Landscape", "duplexLabel": "Double-sided", "hint": "CR80 format (85.60 × 53.98 mm). Print at 100%, without scaling; choose \"Save as PDF\" to get a PDF."},
+    "people": {"staffTab": "Staff", "visitorsTab": "Visitors", "selectAll": "Select all", "categoryLabel": "Category", "issue": "Issue missing or expired badges", "print": "Print", "noStaff": "No active employee", "noBadge": "No badge", "lost": "Report lost", "revoke": "Revoke", "visitor": "Visitor", "visitor_name": "Visitor name", "visitor_company": "Organisation", "visitor_host": "Person visited", "createVisitor": "Create badge", "visitorHint": "A visitor badge is valid today only.", "noVisitor": "No visitor today", "departure": "Departure", "ended": "Ended", "category": {"TEACHER": "Teacher", "ADMIN": "Administration", "SECURITY": "Security"}},
     "noClass": "No class",
     "badgeCreated": "Badge created successfully",
     "badgeCreateError": "Unable to create badge",

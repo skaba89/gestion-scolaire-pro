@@ -23,6 +23,10 @@ export interface PrintableCard {
   classroomName?: string | null;
   photoUrl?: string | null;
   cardUid: string;
+  /** Personnel et visiteurs (P15-L5) : fonction imprimée, lignes libres et couleur du type de titulaire. */
+  roleLabel?: string;
+  details?: string[];
+  accent?: string;
 }
 
 interface CR80PrintSheetProps {
@@ -39,11 +43,15 @@ interface CR80PrintSheetProps {
 const CUT_MARK_MM = 4;
 const CUT_GAP_MM = 1;
 
-function CardRecto({ card, size, tenantName, logoUrl, academicYear }: {
+const DEFAULT_ACCENT = "#1e3a8a";
+
+function CardRecto({ card, size, tenantName, logoUrl, academicYear, validUntil }: {
   card: PrintableCard; size: CardSize; tenantName: string; logoUrl?: string | null; academicYear?: string | null;
+  validUntil?: string | null;
 }) {
   const { t } = useTranslation();
   const landscape = size.widthMm > size.heightMm;
+  const accent = card.accent ?? DEFAULT_ACCENT;
   const photo = card.photoUrl ? resolveUploadUrl(card.photoUrl) : null;
   const photoBox = landscape ? { width: "20mm", height: "25mm" } : { width: "22mm", height: "27mm" };
   return (
@@ -53,10 +61,10 @@ function CardRecto({ card, size, tenantName, logoUrl, academicYear }: {
         padding: "2.5mm", display: "flex", flexDirection: "column", overflow: "hidden",
         background: "#fff", color: "#111", fontFamily: "Arial, sans-serif" }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "1.5mm", borderBottom: "0.3mm solid #1e3a8a",
+      <div style={{ display: "flex", alignItems: "center", gap: "1.5mm", borderBottom: `0.3mm solid ${accent}`,
         paddingBottom: "1mm", marginBottom: "1.5mm" }}>
         {logoUrl ? <img src={resolveUploadUrl(logoUrl)} alt="" style={{ height: "6mm", width: "auto" }} /> : null}
-        <div style={{ fontSize: "2.6mm", fontWeight: 700, lineHeight: 1.1, color: "#1e3a8a" }}>{tenantName}</div>
+        <div style={{ fontSize: "2.6mm", fontWeight: 700, lineHeight: 1.1, color: accent }}>{tenantName}</div>
       </div>
       <div style={{ display: "flex", flexDirection: landscape ? "row" : "column", alignItems: "center",
         gap: "2mm", flex: 1, minHeight: 0 }}>
@@ -71,9 +79,14 @@ function CardRecto({ card, size, tenantName, logoUrl, academicYear }: {
         <div style={{ flex: 1, minWidth: 0, textAlign: landscape ? "left" : "center", fontSize: "2.4mm", lineHeight: 1.25 }}>
           <div style={{ fontSize: "3.2mm", fontWeight: 700 }}>{card.lastName.toUpperCase()}</div>
           <div style={{ fontSize: "3mm" }}>{card.firstName}</div>
+          {card.roleLabel ? (
+            <div data-testid="cr80-role" style={{ color: accent, fontWeight: 700, textTransform: "uppercase" }}>{card.roleLabel}</div>
+          ) : null}
+          {card.details?.map((line, i) => <div key={i}>{line}</div>)}
           {card.classroomName ? <div>{t("badges.print.classLabel")} {card.classroomName}</div> : null}
           {card.registrationNumber ? <div>{t("badges.print.registrationLabel")} {card.registrationNumber}</div> : null}
           {academicYear ? <div>{academicYear}</div> : null}
+          {card.roleLabel && validUntil ? <div>{t("badges.print.validUntil", { date: validUntil })}</div> : null}
         </div>
         <QRCodeSVG value={card.cardUid} level="M" size={128} style={{ width: "16mm", height: "16mm", flex: "none" }} />
       </div>
@@ -130,7 +143,8 @@ export default function CR80PrintSheet({
 }: CR80PrintSheetProps) {
   const size = cardSize(orientation);
   const recto = (card: PrintableCard) => (
-    <CardRecto card={card} size={size} tenantName={tenantName} logoUrl={logoUrl} academicYear={academicYear} />
+    <CardRecto card={card} size={size} tenantName={tenantName} logoUrl={logoUrl} academicYear={academicYear}
+      validUntil={validUntil} />
   );
   const verso = <CardVerso size={size} tenantName={tenantName} validUntil={validUntil} />;
   const pageStyle = (w: number, h: number) => ({
