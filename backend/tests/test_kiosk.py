@@ -27,6 +27,9 @@ from app.models.room import Room  # noqa: E402
 from app.models.schedule import ScheduleSlot  # noqa: E402
 from app.models.student import Gender, Student, StudentStatus  # noqa: E402
 from app.models.student_check_in import StudentCheckIn  # noqa: E402
+from app.models.notification import Notification  # noqa: E402
+from app.models.parent_student import ParentStudent  # noqa: E402
+from app.services import scan_notifications  # noqa: E402
 from app.models.subject import Subject  # noqa: E402
 from app.models.tenant import Tenant  # noqa: E402
 from app.models.user import User  # noqa: E402
@@ -808,6 +811,74 @@ class TestScanRules:
             db.query(Tenant).filter(Tenant.id == tenant_id).update({"settings": {"kioskShowPhoto": False}})
             db.commit()
         assert self._scan(token, card, "OUT").json()["student_photo_url"] is None
+
+
+class TestParentNotifications:
+    """P15-L6b : facultatives, désactivées par défaut, une seule par pointage."""
+
+    def _family(self, settings: dict) -> tuple[str, str, str]:
+        tenant_id = _make_tenant()
+        student_id, card = _make_student(tenant_id)
+        with SessionLocal() as db:
+            db.query(Tenant).filter(Tenant.id == tenant_id).update({"settings": settings, "timezone": "Africa/Conakry"})
+            for active in (True, False):
+                pid = str(uuid.uuid4())
+                db.add(User(id=pid, tenant_id=tenant_id, email=f"{pid[:8]}@example.com", username=f"parent-{pid[:8]}",
+                            is_active=active))
+                db.flush()
+                db.add(ParentStudent(tenant_id=tenant_id, parent_id=pid, student_id=student_id))
+            db.commit()
+        return tenant_id, student_id, card
+
+    def _sent(self, tenant_id: str) -> list:
+        with SessionLocal() as db:
+            return [n.title for n in db.query(Notification).filter(Notification.tenant_id == tenant_id)]
+
+    def _scan(self, token, card, direction="IN", key=None):
+        response = client.post(SCAN_URL, json={"qr_payload": card, "direction": direction},
+                               headers={"X-Kiosk-Token": token, "X-Idempotency-Key": key or str(uuid.uuid4())})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    @pytest.mark.parametrize("settings", [{}, {"notifyParentsOnScan": False}, {"notifyParentsOnScan": "true"}])
+    def test_nothing_is_sent_by_default(self, settings):
+        tenant_id, _, card = self._family(settings)
+        self._scan(_create_device(tenant_id), card)
+        assert self._sent(tenant_id) == []
+
+    def test_active_parent_gets_one_notification_per_movement(self):
+        tenant_id, _, card = self._family({"notifyParentsOnScan": True})
+        other_tenant, _, _ = self._family({"notifyParentsOnScan": True})
+        token, key = _create_device(tenant_id), str(uuid.uuid4())
+        self._scan(token, card, key=key)
+        assert self._scan(token, card, key=key)["replayed"] is True
+        assert self._scan(token, card)["duplicate"] is True
+        assert self._sent(tenant_id) == ["Entrée dans l'établissement"]   # parent désactivé : rien
+        self._scan(token, card, "OUT")
+        assert sorted(self._sent(tenant_id)) == ["Entrée dans l'établissement", "Sortie de l'établissement"]
+        assert self._sent(other_tenant) == []
+
+    @pytest.mark.parametrize("threshold,expected", [(1440, []), (0, ["Retard"])])
+    def test_classroom_scan_only_reports_lateness(self, threshold, expected):
+        room = TestClassroomBadgeIn()
+        tenant_id, student_id, card, token = room._setup(
+            start=time(0, 0), end=time(23, 59, 59),
+            settings={"notifyParentsOnScan": True, "lateThresholdMinutes": threshold})
+        parent = str(uuid.uuid4())
+        with SessionLocal() as db:
+            db.add(User(id=parent, tenant_id=tenant_id, email=f"{parent[:8]}@example.com",
+                        username=f"parent-{parent[:8]}", is_active=True))
+            db.flush()
+            db.add(ParentStudent(tenant_id=tenant_id, parent_id=parent, student_id=student_id))
+            db.commit()
+        self._scan(token, card)
+        assert self._sent(tenant_id) == expected
+
+    def test_time_is_given_in_the_school_timezone(self):
+        moment = datetime(2026, 12, 1, 7, 50)
+        assert scan_notifications.local_time(moment, "Africa/Conakry") == "01/12 à 07:50"
+        assert scan_notifications.local_time(moment, "Europe/Paris") == "01/12 à 08:50"
+        assert scan_notifications.local_time(moment, "Nulle/Part") == "01/12 à 07:50 UTC"
 
 
 class TestScheduleSlotRoster:
