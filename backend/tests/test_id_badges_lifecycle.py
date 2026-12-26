@@ -86,6 +86,13 @@ class TestLifecycle:
         code = _issue(tid, sid)
         assert _badges(tid, sid) == [(code, "ACTIVE", None, end)]
 
+    def test_card_issued_after_the_school_year_ended_is_usable(self):
+        """Année « en cours » déjà terminée : la carte ne doit pas naître expirée."""
+        tid = _tenant(year_end=date.today() - timedelta(days=1))
+        sid = _student(tid)
+        code = _issue(tid, sid)
+        assert _badges(tid, sid) == [(code, "ACTIVE", None, None)]
+
     def test_reissue_closes_the_previous_card_as_replaced(self):
         tid = _tenant()
         sid = _student(tid)

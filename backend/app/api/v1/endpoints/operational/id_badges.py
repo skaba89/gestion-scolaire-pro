@@ -132,7 +132,7 @@ def issue_staff_badges(
         badge = IdBadge(
             tenant_id=tenant_id, holder_type="STAFF", employee_id=str(employee.id), category=body.category,
             card_uid=_new_uid("SP-"), status="ACTIVE", academic_year_id=str(year.id) if year else None,
-            issued_at=badges._now(), expires_on=year.end_date if year else None, issued_by_user_id=user_id,
+            issued_at=badges._now(), expires_on=badges.expiry_for(year), issued_by_user_id=user_id,
         )
         db.add(badge)
         active[str(employee.id)] = badge

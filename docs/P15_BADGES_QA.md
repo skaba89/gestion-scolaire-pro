@@ -25,6 +25,13 @@ Données et photos fictives uniquement. Rien n'est déployé en production.
 2. Un pointage de la borne est corrigé à l'écran ; le motif est obligatoire.
 3. La borne signale la perte de connexion, puis son retour.
 
+## Défauts trouvés par ce contrôle, et corrigés
+
+- **Journal d'audit illisible (500)** dès qu'une entrée avait pour auteur une borne (carte refusée) ou un
+  formulaire public (candidature). Le second cas existait avant P15, donc aussi en production.
+- **Carte expirée dès son émission** quand l'année scolaire « en cours » est déjà terminée. Une telle carte
+  est maintenant émise sans date de fin ; elle suit de nouveau l'année après réémission.
+
 ## Lisibilité du QR imprimé
 
 Rendu d'impression des 12 cartes d'essai (QR de 16 mm), lu par `html5-qrcode`, la bibliothèque de

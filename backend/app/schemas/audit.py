@@ -15,7 +15,8 @@ class AuditLogCreate(AuditLogBase):
 class AuditLog(AuditLogBase):
     id: UUID4
     tenant_id: UUID4
-    user_id: Optional[UUID4] = None
+    # Texte libre en base : une borne (« kiosk:<id> ») ou un formulaire public (« public ») n'est pas un compte.
+    user_id: Optional[str] = None
     user_name: Optional[str] = None
     user_email: Optional[str] = None
     ip_address: Optional[str] = None

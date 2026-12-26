@@ -95,6 +95,18 @@ class TestRead:
         assert rows["BY_STRANGER"]["user_id"] == stranger
         assert rows["BY_STRANGER"]["user_name"] is None and rows["BY_STRANGER"]["user_email"] is None
 
+    @pytest.mark.parametrize("author,name", [
+        (f"kiosk:{uuid.uuid4()}", "Borne de pointage"), ("public", "Formulaire public"), ("unknown", None)])
+    def test_an_author_that_is_not_an_account_does_not_break_the_log(self, author, name):
+        """Régression : un refus à la borne ou une candidature publique rendait tout le journal illisible (500)."""
+        tenant = _tenant()
+        _, headers = _user(tenant)
+        _log(tenant, author, "BY_DEVICE")
+        response = client.get("/api/v1/audit/", headers=headers)
+        assert response.status_code == 200, response.text
+        row = next(r for r in response.json() if r["action"] == "BY_DEVICE")
+        assert (row["user_id"], row["user_name"]) == (author, name)
+
     def test_total_counts_filtered_rows_beyond_the_page(self):
         tenant_id = _tenant()
         admin, headers = _user(tenant_id)
