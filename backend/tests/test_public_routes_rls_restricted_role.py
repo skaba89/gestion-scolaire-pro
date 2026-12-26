@@ -570,3 +570,18 @@ class TestPublicRoutesUnderRestrictedRole:
         assert _admin_scalar(
             "SELECT count(*) FROM user_roles WHERE tenant_id = :t AND role = 'TENANT_ADMIN'", t=tenant_id
         ) == 1
+
+    # -- purge nocturne (P15-L7) ----------------------------------------------
+
+    def test_scan_retention_reaches_every_school(self, seeded):
+        from app.services.scan_retention import purge_old_scans
+        with engine.begin() as conn:
+            for label in ("A", "B"):
+                conn.execute(text(
+                    "INSERT INTO student_check_ins (id, tenant_id, student_id, checked_at, direction, source, created_at, updated_at) "
+                    "SELECT gen_random_uuid(), tenant_id, id, now() - interval '400 days', 'IN', 'KIOSK', now(), now() "
+                    "FROM students WHERE tenant_id = :t LIMIT 1"), {"t": seeded[label]["id"]})
+        count = "SELECT count(*) FROM student_check_ins WHERE tenant_id = :t AND checked_at < now() - interval '365 days'"
+        assert _admin_scalar(count, t=seeded["A"]["id"]) == _admin_scalar(count, t=seeded["B"]["id"]) == 1
+        purge_old_scans(365)
+        assert _admin_scalar(count, t=seeded["A"]["id"]) == _admin_scalar(count, t=seeded["B"]["id"]) == 0
