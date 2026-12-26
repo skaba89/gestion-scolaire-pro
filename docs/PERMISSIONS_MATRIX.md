@@ -1367,6 +1367,12 @@ Réglages lus par la borne dans `tenant.settings` : `lateThresholdMinutes` (15),
 seulement, jamais de SMS ni d'e-mail). Un scan hors connexion transmet sa durée d'attente
 (`delay_seconds`, 24 h au plus) : le retard est calculé sur l'heure réelle du passage.
 
+Absence automatique (P16) : `autoAbsenceFromBadge` (faux). Traitement du worker toutes les 15 min, sans
+permission nouvelle : 30 min après un cours dont la salle a une borne, les inscrits porteurs d'une carte
+valable et sans badge sont marqués `ABSENT` (journal `AUTO_ABSENCE`, auteur « Traitement automatique »).
+Rien n'est inscrit si aucun élève de la classe n'a badgé, un jour férié du calendrier, ou si une présence
+existe déjà. Un appel saisi ensuite, ou un badge arrivé en différé, remplace l'absence automatique.
+
 ### Badges du personnel et des visiteurs, vérification (P15-L5, 2026-12-26)
 
 Aucune permission nouvelle. Module « attendance ». Un compte restreint à des cycles est refusé (famille DENY).

@@ -19,6 +19,7 @@ from app.core.idempotency import get_idempotent_response_or_lock, store_idempote
 from app.core.security import get_current_user, require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.core.teacher_scope import is_scoped_teacher, teacher_teaches_class
+from app.services.badge_absence import AUTO_ABSENCE_REASON, drop_automatic_absence
 
 router = APIRouter()
 
@@ -406,6 +407,9 @@ def create_attendance(
     # double-counting that absence/presence in every downstream statistic.
     # A dedicated PATCH /attendance/{id}/ already exists for corrections,
     # so a duplicate is rejected rather than silently overwritten.
+    # La saisie humaine l'emporte sur une absence automatique (P16) : même transaction, sans doublon.
+    drop_automatic_absence(db, tenant_id=tenant_id, student_id=record.student_id, day=record.date,
+                           subject_id=record.subject_id)
     existing = db.execute(text("""
         SELECT id FROM attendance
         WHERE tenant_id = :tenant_id AND student_id = :student_id AND date = :date
@@ -482,6 +486,9 @@ def create_attendance_bulk(
         if not _teacher_may_create(db, current_user=current_user, tenant_id=tenant_id,
                                    classroom_id=str(record.classroom_id) if record.classroom_id else None):
             raise HTTPException(status_code=403, detail="Accès non autorisé à cette classe")
+        # La saisie humaine l'emporte sur une absence automatique (P16) : même transaction, sans doublon.
+        drop_automatic_absence(db, tenant_id=tenant_id, student_id=record.student_id, day=record.date,
+                               subject_id=record.subject_id)
         existing = db.execute(text("""
             SELECT id FROM attendance
             WHERE tenant_id = :tenant_id AND student_id = :student_id AND date = :date
@@ -586,7 +593,8 @@ def update_attendance(
         "id": str(attendance_id),
         "tenant_id": tenant_id,
         "status": payload.status.upper(),
-        "reason": payload.reason,
+        # Revue par une personne : l'absence n'est plus « automatique ».
+        "reason": None if payload.reason == AUTO_ABSENCE_REASON else payload.reason,
     }).mappings().first()
 
     if not result:
