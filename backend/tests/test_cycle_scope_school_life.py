@@ -44,7 +44,7 @@ IS_SQLITE = engine.dialect.name == "sqlite"
 needs_postgres = pytest.mark.skipif(IS_SQLITE, reason="SQL brut sur UUID en texte : PostgreSQL uniquement")
 
 
-# --- Registre : les 67 routes du lot ----------------------------------------------------------
+# --- Registre : les 69 routes du lot ----------------------------------------------------------
 
 FILTERED = [
     ("GET", "/incidents/"), ("POST", "/incidents/"), ("PUT", "/incidents/{incident_id}/"),
@@ -62,6 +62,7 @@ FILTERED = [
     ("GET", "/school-life/check-ins/assignments/"), ("GET", "/school-life/check-ins/badges/"),
     ("GET", "/school-life/check-ins/sessions/"), ("POST", "/school-life/check-ins/sessions/"),
     ("POST", "/school-life/check-ins/sessions/start/"),
+    ("PATCH", "/school-life/check-ins/{check_in_id}/"), ("POST", "/school-life/check-ins/{check_in_id}/cancel/"),
     ("PATCH", "/school-life/check-ins/sessions/{session_id}/end/"),
     ("GET", "/school-life/early-warnings/"), ("POST", "/school-life/early-warnings/"),
     ("GET", "/school-life/early-warnings/paginated/"), ("GET", "/school-life/early-warnings/summary/"),
@@ -90,8 +91,8 @@ DENIED = [
 ]
 
 
-def test_the_67_routes_of_the_lot_are_classified_as_decided():
-    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (53, 5, 9)  # +2 : perte et historique des cartes (P15-L3)
+def test_the_69_routes_of_the_lot_are_classified_as_decided():
+    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (55, 5, 9)  # +2 cartes (P15-L3), +2 correction de pointage (P15-L6)
     for routes, expected in ((FILTERED, Policy.FILTERED), (INDEPENDENT, Policy.INDEPENDENT), (DENIED, Policy.DENY)):
         for method, path in routes:
             assert policy_for(method, f"/api/v1{path}") is expected, (method, path)
@@ -646,6 +647,24 @@ def test_student_card_lost_needs_the_student_in_scope_without_effect(school, lif
     assert card_uid(life["s_cp"]) not in (None, "SF-CP")
     free = call(school, "secretary_free", "POST", f"/school-life/student-cards/{life['s_6e']}/lost/", json={})
     assert free.status_code == 200 and card_uid(life["s_6e"]) != "SF-6E"
+
+
+def test_check_in_correction_needs_the_student_in_scope_without_effect(school, life):
+    def direction(name):
+        with SessionLocal() as db:
+            row = db.get(StudentCheckIn, life[name])
+            return row and row.direction
+
+    change = {"direction": "OUT", "reason": "erreur de sens"}
+    url = "/school-life/check-ins/{}/"
+    assert call(school, "secretary", "PATCH", url.format(life["ci_6e"]), json=change).status_code == 404
+    assert call(school, "secretary", "POST", url.format(life["ci_6e"]) + "cancel/", json=change).status_code == 404
+    assert direction("ci_6e") == "IN"
+    assert call(school, "secretary", "PATCH", url.format(life["ci_cp"]), json=change).status_code == 200
+    assert direction("ci_cp") == "OUT"
+    assert call(school, "secretary", "POST", url.format(life["ci_cp"]) + "cancel/", json=change).status_code == 200
+    assert direction("ci_cp") is None
+    assert call(school, "secretary_free", "PATCH", url.format(life["ci_6e"]), json=change).status_code == 200
 
 
 def test_student_card_history_follows_the_student(school, life):
@@ -1307,6 +1326,8 @@ SCHOOL_LIFE_ROUTE_TESTS = {
     ("DELETE", "/school-life/student-cards/{student_id}/"): "test_student_card_issue_and_revoke_need_the_students_in_scope_without_effect",
     ("POST", "/school-life/student-cards/{student_id}/lost/"): "test_student_card_lost_needs_the_student_in_scope_without_effect",
     ("GET", "/school-life/student-cards/history/"): "test_student_card_history_follows_the_student",
+    ("PATCH", "/school-life/check-ins/{check_in_id}/"): "test_check_in_correction_needs_the_student_in_scope_without_effect",
+    ("POST", "/school-life/check-ins/{check_in_id}/cancel/"): "test_check_in_correction_needs_the_student_in_scope_without_effect",
     ("GET", "/school-life/students-without-badges/"): "test_students_without_badges_follow_the_student",
     ("GET", "/student-badges/"): "test_badge_lists_follow_the_student",
     ("POST", "/student-badges/"): "test_student_badge_writes_need_student_and_class_in_scope_without_effect",
