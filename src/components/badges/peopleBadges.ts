@@ -67,6 +67,22 @@ export async function endVisitorBadge(badgeId: string): Promise<void> {
   await apiClient.post(`/id-badges/visitors/${badgeId}/end/`, { status: "REVOKED" });
 }
 
+export interface VerifiedBadge {
+  valid: boolean;
+  status: "ACTIVE" | "LOST" | "REVOKED" | "REPLACED" | "EXPIRED" | "HOLDER_INACTIVE";
+  holder_type: "STUDENT" | "STAFF" | "VISITOR";
+  category: StaffCategory | null;
+  name: string;
+  detail: string | null;
+  photo_url: string | null;
+  expires_on: string | null;
+}
+
+export async function verifyBadge(code: string): Promise<VerifiedBadge> {
+  const { data } = await apiClient.post<VerifiedBadge>("/id-badges/verify/", { code });
+  return data;
+}
+
 /** Seul un badge en cours et non expiré s'imprime. */
 export function staffToCard(b: StaffBadge, roleLabel: string): PrintableCard | null {
   if (!b.card_uid || b.expired) return null;

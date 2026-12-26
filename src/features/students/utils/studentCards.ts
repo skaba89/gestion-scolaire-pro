@@ -56,6 +56,30 @@ export async function revokeStudentCard(studentId: string): Promise<void> {
   await apiClient.delete(`/school-life/student-cards/${studentId}/`);
 }
 
+/** Déclare la carte perdue (historique « Perdue ») et en émet une nouvelle. */
+export async function replaceLostCard(studentId: string): Promise<StudentCard> {
+  const { data } = await apiClient.post<StudentCard>(`/school-life/student-cards/${studentId}/lost/`, { reissue: true });
+  return data;
+}
+
+export type CardStatus = "ACTIVE" | "LOST" | "REVOKED" | "REPLACED" | "EXPIRED";
+
+export interface CardHistoryRow {
+  id: string;
+  first_name: string;
+  last_name: string;
+  card_uid: string;
+  status: CardStatus;
+  issued_at: string | null;
+  ended_at: string | null;
+  end_reason: string | null;
+}
+
+export async function listCardHistory(params: { status?: CardStatus; skip: number; limit: number }): Promise<CardHistoryRow[]> {
+  const { data } = await apiClient.get<CardHistoryRow[]>("/school-life/student-cards/history/", { params });
+  return data ?? [];
+}
+
 export function cardToBadge(c: StudentCard): CardBadge | null {
   if (!c.card_uid) return null;
   return {

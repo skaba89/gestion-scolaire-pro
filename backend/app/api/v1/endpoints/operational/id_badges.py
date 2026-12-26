@@ -289,6 +289,7 @@ def verify_badge(
     code = body.code.strip()
     badge = db.query(IdBadge).filter(IdBadge.tenant_id == tenant_id, IdBadge.card_uid == code).first()
     holder_type, name, detail, status, holder_active = None, None, None, None, True
+    photo_url = None  # le personnel et les visiteurs n'ont pas de photo enregistrée
     if badge is not None:
         holder_type = badge.holder_type
         status = "EXPIRED" if badge.status == "ACTIVE" and badges.is_expired(badge) else badge.status
@@ -307,6 +308,7 @@ def verify_badge(
             holder_type, status = "STUDENT", status or "ACTIVE"
             name, detail = f"{student.first_name} {student.last_name}", student.registration_number
             holder_active = student.status == StudentStatus.ACTIVE
+            photo_url = student.photo_url
 
     valid = status == "ACTIVE" and holder_active
     if not valid:
@@ -324,5 +326,6 @@ def verify_badge(
         "category": badge.category if badge else None,
         "name": name,
         "detail": detail,
+        "photo_url": photo_url,
         "expires_on": badge.expires_on.isoformat() if badge and badge.expires_on else None,
     }
