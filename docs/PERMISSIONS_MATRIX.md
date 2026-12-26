@@ -1338,6 +1338,36 @@ l’appareil. La clé du client ne choisit donc ni l’établissement, ni la sal
 la séance. Preuves : `src/pages/public/kioskQueue.test.ts` et les cas de rejeu /
 appareils distincts de `backend/tests/test_kiosk.py`.
 
+### Pointages : retard, double scan, correction (P15-L6, 2026-12-26)
+
+Aucune permission nouvelle.
+
+| Route | Permission | Effet |
+|---|---|---|
+| `PATCH /school-life/check-ins/{check_in_id}/` | `students:write` | corrige le sens ou l'heure (24 h au plus, jamais dans le futur) |
+| `POST /school-life/check-ins/{check_in_id}/cancel/` | `students:write` | retire un pointage enregistré par erreur |
+
+Motif obligatoire ; valeurs d'origine au journal (`CHECK_IN_CORRECTED`, `CHECK_IN_CANCELLED`). Périmètre
+par cycle appliqué (FILTERED). Un enseignant ne peut pas corriger un pointage.
+
+Réglages lus par la borne dans `tenant.settings` : `lateThresholdMinutes` (15), `scanDebounceSeconds`
+(30, 0 = désactivé), `kioskShowPhoto` (vrai). Un scan hors connexion transmet sa durée d'attente
+(`delay_seconds`, 24 h au plus) : le retard est calculé sur l'heure réelle du passage.
+
+### Badges du personnel et des visiteurs, vérification (P15-L5, 2026-12-26)
+
+Aucune permission nouvelle. Module « attendance ». Un compte restreint à des cycles est refusé (famille DENY).
+
+| Route | Permission |
+|---|---|
+| `GET /id-badges/staff/` | `hr_directory:read` |
+| `POST /id-badges/staff/issue/`, `POST /id-badges/staff/{employee_id}/end/` | `hr_directory:write` |
+| `GET` / `POST /id-badges/visitors/`, `POST /id-badges/visitors/{badge_id}/end/` | `students:write` |
+| `POST /id-badges/verify/` | `students:write` |
+
+Un badge visiteur est valable le jour même seulement. La vérification n'enregistre aucun passage ; un
+refus est journalisé (`BADGE_VERIFY_REFUSED`) sans le code lu. Autre établissement : 404.
+
 ### Cartes d'élèves : cycle de vie et historique (P15-L3, 2026-12-25)
 
 Aucune permission nouvelle : tout passe par `students:write` (mêmes rôles que l'émission des cartes),

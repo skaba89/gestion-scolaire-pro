@@ -30,7 +30,7 @@ from app.models.student_check_in import StudentCheckIn  # noqa: E402
 from app.models.subject import Subject  # noqa: E402
 from app.models.tenant import Tenant  # noqa: E402
 from app.models.user import User  # noqa: E402
-from datetime import date, datetime, time, timedelta  # noqa: E402
+from datetime import date, datetime, time, timedelta, timezone  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
     engine.dialect.name != "postgresql",
@@ -602,8 +602,35 @@ class TestClassroomBadgeIn:
             assert len(rows) == 2
             assert len({str(row.kiosk_device_id) for row in rows}) == 2
 
+    def _setup(self, *, start: time, end: time, settings: dict | None = None):
+        """Élève inscrit, cours du jour dans une salle équipée d'une borne."""
+        tenant_id = _make_tenant()
+        student_id, card = _make_student(tenant_id)
+        room_id, class_id = self._make_room(tenant_id), self._make_classroom(tenant_id)
+        subject_id = self._make_subject(tenant_id)
+        slot_id = self._make_current_slot(tenant_id, room_id=room_id, class_id=class_id, subject_id=subject_id)
+        self._enroll(tenant_id, student_id=student_id, class_id=class_id, year_id=self._make_academic_year(tenant_id))
+        with SessionLocal() as db:
+            db.query(ScheduleSlot).filter(ScheduleSlot.id == slot_id).update({"start_time": start, "end_time": end})
+            db.query(Tenant).filter(Tenant.id == tenant_id).update({"settings": settings or {}})
+            db.commit()
+        return tenant_id, student_id, card, self._create_room_bound_device(tenant_id, room_id)
+
+    def test_badge_after_the_threshold_is_marked_late(self):
+        # Cours commencé à minuit, seuil 0 : en retard à toute heure, sauf à minuit pile.
+        _, student_id, card, token = self._setup(start=time(0, 0), end=time(23, 59, 59), settings={"lateThresholdMinutes": 0})
+        body = client.post(SCAN_URL, json={"qr_payload": card}, headers={"X-Kiosk-Token": token}).json()
+        assert (body["attendance_marked"], body["attendance_status"]) == (True, "LATE")
+        with SessionLocal() as db:
+            record = db.query(Attendance).filter(Attendance.student_id == student_id).one()
+            assert record.status == "LATE" and "après le début du cours" in record.reason
+
     def test_enrolled_student_badging_in_is_marked_present(self):
         tenant_id = _make_tenant()
+        # Le cours de ce test couvre toute la journée : seuil de retard porté à 24 h.
+        with SessionLocal() as db:
+            db.query(Tenant).filter(Tenant.id == tenant_id).update({"settings": {"lateThresholdMinutes": 1440}})
+            db.commit()
         student_id, card = _make_student(tenant_id)
         room_id = self._make_room(tenant_id)
         class_id = self._make_classroom(tenant_id)
@@ -714,6 +741,73 @@ class TestClassroomBadgeIn:
 
         resp = client.post(DEVICES_URL, json={"label": "x", "room_id": foreign_room_id}, headers=_admin_headers(tenant_a))
         assert resp.status_code == 404, resp.text
+
+
+class TestScanRules:
+    """P15-L6 : anti-double scan, heure réelle des scans hors connexion, photo."""
+
+    def _scan(self, token, card, direction="IN", **body):
+        return client.post(SCAN_URL, json={"qr_payload": card, "direction": direction, **body},
+                           headers={"X-Kiosk-Token": token, "X-Idempotency-Key": str(uuid.uuid4())})
+
+    def _count(self, student_id) -> int:
+        with SessionLocal() as db:
+            return db.query(StudentCheckIn).filter(StudentCheckIn.student_id == student_id).count()
+
+    def test_double_scan_is_recorded_once_but_exit_and_other_devices_are_kept(self):
+        tenant_id = _make_tenant()
+        student_id, card = _make_student(tenant_id)
+        gate, room = _create_device(tenant_id, "Portail"), _create_device(tenant_id, "Salle")
+        first, second = self._scan(gate, card), self._scan(gate, card)
+        assert first.json()["duplicate"] is False
+        assert second.status_code == 200 and second.json()["duplicate"] is True
+        assert second.json()["checked_at"] == first.json()["checked_at"]
+        assert self._count(student_id) == 1
+        assert self._scan(gate, card, "OUT").json()["duplicate"] is False
+        assert self._scan(room, card).json()["duplicate"] is False
+        assert self._count(student_id) == 3
+
+    def test_debounce_can_be_disabled(self):
+        tenant_id = _make_tenant()
+        student_id, card = _make_student(tenant_id)
+        with SessionLocal() as db:
+            db.query(Tenant).filter(Tenant.id == tenant_id).update({"settings": {"scanDebounceSeconds": 0}})
+            db.commit()
+        token = _create_device(tenant_id)
+        self._scan(token, card)
+        self._scan(token, card)
+        assert self._count(student_id) == 2
+
+    def test_offline_scan_keeps_its_real_time(self):
+        tenant_id = _make_tenant()
+        student_id, card = _make_student(tenant_id)
+        token = _create_device(tenant_id)
+        before = datetime.now(timezone.utc).replace(tzinfo=None)
+        assert self._scan(token, card, delay_seconds=7200).status_code == 200
+        with SessionLocal() as db:
+            checked_at = db.query(StudentCheckIn.checked_at).filter(StudentCheckIn.student_id == student_id).scalar()
+        assert 7190 <= (before - checked_at).total_seconds() <= 7200
+
+    def test_offline_delay_is_bounded(self):
+        tenant_id = _make_tenant()
+        student_id, card = _make_student(tenant_id)
+        token = _create_device(tenant_id)
+        assert self._scan(token, card, delay_seconds=-60).status_code == 422
+        assert self._scan(token, card, delay_seconds=86401).status_code == 422
+        assert self._count(student_id) == 0
+
+    def test_photo_is_shown_unless_disabled(self):
+        tenant_id = _make_tenant()
+        student_id, card = _make_student(tenant_id)
+        with SessionLocal() as db:
+            db.query(Student).filter(Student.id == student_id).update({"photo_url": "/uploads/fictif.png"})
+            db.commit()
+        token = _create_device(tenant_id)
+        assert self._scan(token, card).json()["student_photo_url"] == "/uploads/fictif.png"
+        with SessionLocal() as db:
+            db.query(Tenant).filter(Tenant.id == tenant_id).update({"settings": {"kioskShowPhoto": False}})
+            db.commit()
+        assert self._scan(token, card, "OUT").json()["student_photo_url"] is None
 
 
 class TestScheduleSlotRoster:

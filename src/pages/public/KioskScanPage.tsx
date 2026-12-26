@@ -12,6 +12,7 @@ import {
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ScanLine, LogIn, LogOut, Settings, CheckCircle2, XCircle, BookX, WifiOff } from "lucide-react";
+import { resolveUploadUrl } from "@/utils/url";
 import {
     kioskPendingCount,
     recordKioskScan,
@@ -27,6 +28,7 @@ type ScanResult = {
     status: "success" | "pending" | "not_found" | "error";
     message: string;
     libraryOverdueTitles?: string[];
+    photoUrl?: string | null;
 };
 
 export default function KioskScanPage() {
@@ -42,19 +44,28 @@ export default function KioskScanPage() {
     const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
     const showSuccess = useCallback((data: KioskScanData) => {
+        const name = `${data.student_first_name} ${data.student_last_name}`;
+        if (data.duplicate) {
+            setLastResult({ status: "success", message: t("badges.kiosk.duplicate", { name }), photoUrl: data.student_photo_url });
+            setTimeout(() => setLastResult(null), 3000);
+            return;
+        }
         const base = `${data.student_first_name} ${data.student_last_name} — ${data.direction === "IN" ? "Entrée" : "Sortie"} enregistrée`;
         const courseNote = data.attendance_marked && data.course_name
-            ? ` — présent(e) marqué(e) pour ${data.course_name}`
+            ? data.attendance_status === "LATE"
+                ? ` — ${t("badges.kiosk.late", { course: data.course_name, minutes: data.late_minutes })}`
+                : ` — présent(e) marqué(e) pour ${data.course_name}`
             : "";
         const overdueTitles = data.library_overdue ? data.library_overdue_titles : undefined;
         setLastResult({
             status: "success",
             message: `${base}${courseNote}`,
             libraryOverdueTitles: overdueTitles,
+            photoUrl: data.student_photo_url,
         });
         if (window.navigator.vibrate) window.navigator.vibrate(100);
         setTimeout(() => setLastResult(null), overdueTitles?.length ? 7000 : 3000);
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         let active = true;
@@ -218,6 +229,10 @@ export default function KioskScanPage() {
                             <WifiOff className="h-6 w-6 shrink-0" />
                         ) : (
                             <XCircle className="h-6 w-6 shrink-0" />
+                        )}
+                        {lastResult.photoUrl && (
+                            <img src={resolveUploadUrl(lastResult.photoUrl)} alt={t("badges.kiosk.photoAlt")}
+                                className="h-20 w-16 shrink-0 rounded object-cover" />
                         )}
                         <span className="font-medium">{lastResult.message}</span>
                     </div>

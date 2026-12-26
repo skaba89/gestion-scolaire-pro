@@ -22,6 +22,11 @@ export interface KioskScanData {
   library_overdue?: boolean;
   library_overdue_titles?: string[];
   replayed?: boolean;
+  /** Second passage à quelques secondes d'écart : rien n'a été ajouté. */
+  duplicate?: boolean;
+  attendance_status?: "PRESENT" | "LATE" | null;
+  late_minutes?: number;
+  student_photo_url?: string | null;
 }
 
 export interface KioskQueueResult {
@@ -42,10 +47,21 @@ function scope(tenantSlug: string): string {
   return `kiosk:${tenantSlug}`;
 }
 
+/**
+ * Remplace l'heure locale du scan par la durée écoulée depuis (P15-L6). Une durée reste juste même si
+ * l'horloge de la tablette est mal réglée ; les scans mis en file avant cette version partent sans délai.
+ */
+export function withDelay(body: unknown, now = Date.now()): unknown {
+  if (!body || typeof body !== "object" || !("scanned_at" in body)) return body;
+  const { scanned_at, ...rest } = body as { scanned_at: string };
+  const elapsed = Math.floor((now - Date.parse(scanned_at)) / 1000);
+  return { ...rest, delay_seconds: Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0 };
+}
+
 function deviceClient(token: string, transport: AxiosInstance | HttpClient): HttpClient {
   const call = (method: "post" | "patch" | "put") =>
     (url: string, body?: unknown, config?: HttpRequestConfig) => {
-      return transport[method](url, body, {
+      return transport[method](url, withDelay(body), {
         ...config,
         headers: {
           ...config?.headers,
@@ -82,7 +98,7 @@ export async function recordKioskScan(
     kind: "kiosk-scan",
     method: "POST",
     url: "/kiosk/scan/",
-    body: { qr_payload: qrPayload, direction },
+    body: { qr_payload: qrPayload, direction, scanned_at: new Date().toISOString() },
     tenantId: tenantScope,
     userId: null,
   });

@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from uuid import UUID
 from datetime import datetime
 from typing import Optional
@@ -35,3 +35,6 @@ class KioskDeviceCreated(KioskDeviceInDB):
 class KioskScanRequest(BaseModel):
     qr_payload: str
     direction: str = "IN"  # "IN" | "OUT"
+    # Scan fait hors connexion : secondes écoulées entre le scan et l'envoi (P15-L6). Une durée, pas une
+    # heure : l'horloge d'une tablette mal réglée ne fausse rien. Jamais dans le futur, 24 h au plus.
+    delay_seconds: int = Field(0, ge=0, le=24 * 3600)

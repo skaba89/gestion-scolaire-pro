@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useTenant } from "@/contexts/TenantContext";
 import { apiClient } from "@/api/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -16,11 +17,14 @@ interface AttendanceConfig {
   lateThresholdMinutes: number;
   requireJustification: boolean;
   trackSessionAttendance: boolean;
+  scanDebounceSeconds: number;
+  kioskShowPhoto: boolean;
 }
 
 const AttendanceSettings = () => {
   const { tenant } = useTenant();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [config, setConfig] = useState<AttendanceConfig>({
     enableQRBadges: true,
@@ -29,6 +33,8 @@ const AttendanceSettings = () => {
     lateThresholdMinutes: 15,
     requireJustification: true,
     trackSessionAttendance: true,
+    scanDebounceSeconds: 30,
+    kioskShowPhoto: true,
   });
 
   useEffect(() => {
@@ -41,6 +47,8 @@ const AttendanceSettings = () => {
         lateThresholdMinutes: settings.lateThresholdMinutes ?? 15,
         requireJustification: settings.requireJustification ?? true,
         trackSessionAttendance: settings.trackSessionAttendance ?? true,
+        scanDebounceSeconds: settings.scanDebounceSeconds ?? 30,
+        kioskShowPhoto: settings.kioskShowPhoto ?? true,
       });
     }
   }, [tenant]);
@@ -172,8 +180,27 @@ const AttendanceSettings = () => {
               onChange={(e) => setConfig({ ...config, lateThresholdMinutes: parseInt(e.target.value) || 15 })}
             />
             <p className="text-xs text-muted-foreground">
-              Durée après laquelle un retard est considéré comme une absence
+              {t("badges.scanSettings.lateHint")}
             </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="scanDebounce">{t("badges.scanSettings.debounce")}</Label>
+            <Input
+              id="scanDebounce"
+              type="number"
+              min="0"
+              max="600"
+              value={config.scanDebounceSeconds}
+              onChange={(e) => setConfig({ ...config, scanDebounceSeconds: Math.min(600, Math.max(0, parseInt(e.target.value) || 0)) })}
+            />
+            <p className="text-xs text-muted-foreground">{t("badges.scanSettings.debounceHint")}</p>
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="kioskShowPhoto">{t("badges.scanSettings.photo")}</Label>
+            <Switch id="kioskShowPhoto" checked={config.kioskShowPhoto}
+              onCheckedChange={(v) => setConfig({ ...config, kioskShowPhoto: v })} />
           </div>
         </div>
 

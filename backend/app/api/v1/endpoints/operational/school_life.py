@@ -1883,6 +1883,90 @@ def create_check_in(
         raise HTTPException(status_code=500, detail="An internal error occurred.")
 
 
+class CheckInCorrectionBody(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=200)
+    direction: Optional[str] = Field(None, pattern="^(IN|OUT)$")
+    checked_at: Optional[datetime] = None
+
+
+class CheckInCancelBody(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=200)
+
+
+def _check_in_to_correct(db: Session, tenant_id: str, check_in_id: UUID):
+    from app.models import StudentCheckIn as CheckInModel
+    row = db.query(CheckInModel).filter(CheckInModel.tenant_id == tenant_id, CheckInModel.id == str(check_in_id)).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Pointage introuvable")
+    return row
+
+
+def _check_in_snapshot(row) -> dict:
+    return {"student_id": str(row.student_id), "direction": row.direction, "source": row.source,
+            "checked_at": row.checked_at.isoformat()}
+
+
+@router.patch("/check-ins/{check_in_id}/", response_model=StudentCheckIn)
+def correct_check_in(
+    request: Request,
+    check_in_id: UUID,
+    body: CheckInCorrectionBody,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("students:write")),
+):
+    """Corrige le sens ou l'heure d'un pointage. Motif obligatoire ; ancienne et nouvelle valeurs au journal.
+
+    La présence en cours éventuellement marquée par la borne n'est pas modifiée : elle se corrige
+    dans la feuille de présence.
+    """
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    row = _check_in_to_correct(db, tenant_id, check_in_id)
+    # Périmètre par cycle : même 404 qu'un pointage inexistant.
+    require_student_in_scope(db, tenant_id, current_user, row.student_id, detail="Pointage introuvable")
+    before = _check_in_snapshot(row)
+    if body.checked_at is not None:
+        wanted = body.checked_at
+        if wanted.tzinfo is not None:
+            wanted = wanted.astimezone(timezone.utc).replace(tzinfo=None)
+        if wanted > datetime.now(timezone.utc).replace(tzinfo=None):
+            raise HTTPException(status_code=422, detail="L'heure corrigée ne peut pas être dans le futur")
+        if abs((wanted - row.checked_at).total_seconds()) > 24 * 3600:
+            raise HTTPException(status_code=422, detail="La correction ne peut pas dépasser 24 heures")
+        row.checked_at = wanted
+    if body.direction is not None:
+        row.direction = body.direction
+    after = _check_in_snapshot(row)
+    if after == before:
+        raise HTTPException(status_code=422, detail="Aucune modification demandée")
+    log_audit(db, user_id=current_user.get("id"), tenant_id=tenant_id, action="CHECK_IN_CORRECTED",
+              resource_type="STUDENT_CHECK_IN", resource_id=str(check_in_id),
+              details={"before": before, "after": after, "reason": body.reason.strip()})
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.post("/check-ins/{check_in_id}/cancel/")
+def cancel_check_in(
+    request: Request,
+    check_in_id: UUID,
+    body: CheckInCancelBody,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("students:write")),
+):
+    """Annule un pointage enregistré par erreur. La ligne est retirée ; son contenu reste au journal."""
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    row = _check_in_to_correct(db, tenant_id, check_in_id)
+    # Périmètre par cycle : même 404 qu'un pointage inexistant.
+    require_student_in_scope(db, tenant_id, current_user, row.student_id, detail="Pointage introuvable")
+    log_audit(db, user_id=current_user.get("id"), tenant_id=tenant_id, action="CHECK_IN_CANCELLED",
+              resource_type="STUDENT_CHECK_IN", resource_id=str(check_in_id),
+              details={"before": _check_in_snapshot(row), "reason": body.reason.strip()}, severity="WARNING")
+    db.delete(row)
+    db.commit()
+    return {"status": "cancelled"}
+
+
 @router.get("/check-ins/badges/")
 def lookup_check_in_badge(
     request: Request,
