@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { QrCode, History } from "lucide-react";
+import { QrCode, History, IdCard, UserCheck } from "lucide-react";
 
 import { adminQueries } from "@/queries/admin";
 import {
@@ -30,6 +30,9 @@ import { BadgeDetailDialog } from "@/components/admin/badges/BadgeDetailDialog";
 
 import QRScanner from "@/components/badges/QRScanner";
 import CheckInHistory from "@/components/badges/CheckInHistory";
+import StaffBadges from "@/components/badges/StaffBadges";
+import VisitorBadges from "@/components/badges/VisitorBadges";
+import { usePermissions } from "@/hooks/usePermissions";
 import { nextCheckInType } from "@/components/badges/checkInDirection";
 import { resolveUploadUrl } from "@/utils/url";
 
@@ -67,6 +70,9 @@ export default function BadgesPage() {
   const { user } = useAuth();
   const { tenant } = useTenant();
   const queryClient = useQueryClient();
+  const { can } = usePermissions();
+  const canReadStaff = can("hr_directory:read");
+  const canManageVisitors = can("students:write");
   const { studentLabel, StudentLabel, studentsLabel, StudentsLabel } = useStudentLabel();
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -355,6 +361,18 @@ export default function BadgesPage() {
             <History className="h-4 w-4 mr-2" />
             {t("badges.tabHistory")}
           </TabsTrigger>
+          {canReadStaff && (
+            <TabsTrigger value="staff">
+              <IdCard className="h-4 w-4 mr-2" />
+              {t("badges.people.staffTab")}
+            </TabsTrigger>
+          )}
+          {canManageVisitors && (
+            <TabsTrigger value="visitors">
+              <UserCheck className="h-4 w-4 mr-2" />
+              {t("badges.people.visitorsTab")}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="badges" className="space-y-4">
@@ -399,6 +417,11 @@ export default function BadgesPage() {
         <TabsContent value="history">
           {tenant && user && <CheckInHistory key={`${tenant.id}:${user.id}`} tenantId={tenant.id} userId={user.id} />}
         </TabsContent>
+
+        {canReadStaff && (
+          <TabsContent value="staff"><StaffBadges canWrite={can("hr_directory:write")} /></TabsContent>
+        )}
+        {canManageVisitors && <TabsContent value="visitors"><VisitorBadges /></TabsContent>}
       </Tabs>
 
       <BadgeCreateDialog

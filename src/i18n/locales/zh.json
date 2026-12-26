@@ -685,6 +685,7 @@
   },
   "badges": {
     "print": {"classLabel": "班级：", "registrationLabel": "学号：", "versoPersonal": "本卡仅限本人使用，进入学校时须出示。", "versoLost": "如遗失，请立即通知教务处：该卡将被停用。", "validUntil": "有效期至 {{date}}", "formatLabel": "打印格式", "formatA4": "A4 纸，带裁切标记", "formatPvc": "PVC 卡片打印机（每页一张）", "orientationLabel": "卡片方向", "portrait": "竖版", "landscape": "横版", "duplexLabel": "双面打印", "hint": "CR80 格式（85.60 × 53.98 毫米）。请按 100% 打印，不要缩放；选择“另存为 PDF”即可得到 PDF 文件。"},
+    "people": {"staffTab": "教职工", "visitorsTab": "访客", "selectAll": "全选", "categoryLabel": "类别", "issue": "签发缺少或已过期的证件", "print": "打印", "noStaff": "没有在职员工", "noBadge": "无证件", "lost": "挂失", "revoke": "吊销", "visitor": "访客", "visitor_name": "访客姓名", "visitor_company": "单位", "visitor_host": "被访人", "createVisitor": "创建证件", "visitorHint": "访客证仅当天有效。", "noVisitor": "今天没有访客", "departure": "离开", "ended": "已结束", "category": {"TEACHER": "教师", "ADMIN": "行政", "SECURITY": "安保"}},
     "noClass": "无班级",
     "badgeCreated": "徽章创建成功",
     "badgeCreateError": "无法创建徽章",

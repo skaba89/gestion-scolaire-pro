@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "@/api/client";
 import { cardToBadge, issueStudentCards, listStudentCards, revokeStudentCard } from "@/features/students/utils/studentCards";
@@ -13,6 +13,7 @@ import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { Printer, Loader2, Users, AlertCircle, Download, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
+import CardPrintOverlay from "./CardPrintOverlay";
 import CR80PrintSheet from "./CR80PrintSheet";
 import type { CardOrientation, PrintFormat } from "./cr80Layout";
 import { resolveUploadUrl } from "@/utils/url";
@@ -47,7 +48,6 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
   const { studentLabel, studentsLabel } = useStudentLabel();
   const { toast } = useToast();
   const { t, i18n } = useTranslation();
-  const printRef = useRef<HTMLDivElement>(null);
 
   const [open, setOpen] = useState(false);
   const [classrooms, setClassrooms] = useState<ClassRoom[]>([]);
@@ -226,11 +226,8 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
   };
 
   const handleDownloadPDF = () => {
+    setOpen(false); // une fenêtre modale ouverte bloquerait les clics dans l'aperçu
     setShowPrintView(true);
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   const validUntil = academicYear?.end_date
@@ -414,61 +411,27 @@ export default function BatchBadgePrint({ onBadgesCreated }: BatchBadgePrintProp
         </DialogContent>
       </Dialog>
 
-      {/* Vue d'impression : seules les planches CR80 sont imprimées. */}
       {showPrintView && (
-        <div
-          ref={printRef}
-          className="fixed inset-0 bg-white z-[9999] overflow-auto print:relative print:inset-auto print:z-auto"
-        >
-          <style>
-            {`
-              @media print {
-                body * { visibility: hidden; }
-                #print-badges, #print-badges * { visibility: visible; }
-                #print-badges { position: absolute; left: 0; top: 0; background: #fff !important; padding: 0 !important; }
-                .no-print { display: none !important; }
-              }
-            `}
-          </style>
-          <div id="print-badges" className="p-8 bg-slate-100 min-h-screen">
-            <div className="text-center mb-6 no-print bg-white p-4 rounded-lg shadow-sm max-w-2xl mx-auto border">
-              <h2 className="text-xl font-bold mb-2">
-                Badges - {selectedClassroomData?.name}
-              </h2>
-              <p className="text-muted-foreground mb-4">{t("badges.print.hint")}</p>
-              <div className="flex justify-center gap-4">
-                <Button variant="outline" onClick={() => setShowPrintView(false)}>
-                  Fermer
-                </Button>
-                <Button onClick={handlePrint} size="lg">
-                  <Printer className="h-4 w-4 mr-2" />
-                  Imprimer
-                </Button>
-              </div>
-            </div>
-
-            <div className="mx-auto w-fit print:w-auto">
-              <CR80PrintSheet
-                cards={studentsWithBadge.map((student) => ({
-                  id: student.id,
-                  firstName: student.first_name,
-                  lastName: student.last_name,
-                  registrationNumber: student.registration_number,
-                  classroomName: student.classroomName,
-                  photoUrl: student.photo_url ?? null,
-                  cardUid: student.badge!.qr_code_data,
-                }))}
-                format={printFormat}
-                orientation={orientation}
-                duplex={duplex}
-                tenantName={tenant?.name || "Institution"}
-                logoUrl={tenant?.logo_url}
-                academicYear={academicYear?.name || null}
-                validUntil={validUntil}
-              />
-            </div>
-          </div>
-        </div>
+        <CardPrintOverlay title={`Badges - ${selectedClassroomData?.name ?? ""}`} onClose={() => setShowPrintView(false)}>
+          <CR80PrintSheet
+            cards={studentsWithBadge.map((student) => ({
+              id: student.id,
+              firstName: student.first_name,
+              lastName: student.last_name,
+              registrationNumber: student.registration_number,
+              classroomName: student.classroomName,
+              photoUrl: student.photo_url ?? null,
+              cardUid: student.badge!.qr_code_data,
+            }))}
+            format={printFormat}
+            orientation={orientation}
+            duplex={duplex}
+            tenantName={tenant?.name || "Institution"}
+            logoUrl={tenant?.logo_url}
+            academicYear={academicYear?.name || null}
+            validUntil={validUntil}
+          />
+        </CardPrintOverlay>
       )}
     </>
   );

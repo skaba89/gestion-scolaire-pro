@@ -306,7 +306,7 @@ DENY_PREFIXES: tuple[str, ...] = tuple(
         "classrooms", "clubs", "communication", "consent", "course-discussions", "courses",
         "department-portal", "departments", "education", "enrollments", "exam-sessions",
         "faculties", "gamification", "grade-history", "grades", "homework", "homework-submissions",
-        "hr", "import", "incidents", "infrastructure", "inventory", "invoices", "kiosk", "levels",
+        "hr", "id-badges", "import", "incidents", "infrastructure", "inventory", "invoices", "kiosk", "levels",
         "library", "me", "ministry", "notifications", "parents", "payment-schedules",
         "payments", "platform", "point-transactions", "presence", "public-pages", "quiz-questions",
         "rgpd", "rooms", "schedule", "schedule-slots", "school-events", "school-life", "search",
