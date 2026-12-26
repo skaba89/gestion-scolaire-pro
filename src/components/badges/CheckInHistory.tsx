@@ -21,6 +21,7 @@ import { fr } from "date-fns/locale";
 import { Search, CalendarIcon, ArrowRightCircle, ArrowLeftCircle, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
+import CheckInCorrectionDialog, { type CorrectableCheckIn } from "./CheckInCorrectionDialog";
 
 interface CheckIn {
   id: string;
@@ -39,12 +40,15 @@ interface CheckIn {
 interface CheckInHistoryProps {
   tenantId: string;
   userId: string;
+  /** Affiche la correction ; le serveur vérifie la permission de toute façon. */
+  canCorrect?: boolean;
 }
 
-export default function CheckInHistory({ tenantId, userId }: CheckInHistoryProps) {
+export default function CheckInHistory({ tenantId, userId, canCorrect = false }: CheckInHistoryProps) {
   const { t } = useTranslation();
   const { StudentLabel, studentsLabel } = useStudentLabel();
   const [searchTerm, setSearchTerm] = useState("");
+  const [correcting, setCorrecting] = useState<CorrectableCheckIn | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
   // Pagination state
@@ -206,6 +210,7 @@ export default function CheckInHistory({ tenantId, userId }: CheckInHistoryProps
                 <TableHead>N° Étudiant</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Source</TableHead>
+                {canCorrect && <TableHead />}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -234,6 +239,16 @@ export default function CheckInHistory({ tenantId, userId }: CheckInHistoryProps
                   <TableCell>
                     {checkIn.source || "—"}
                   </TableCell>
+                  {canCorrect && (
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" onClick={() => setCorrecting({
+                        id: checkIn.id,
+                        name: `${checkIn.student?.first_name ?? ""} ${checkIn.student?.last_name ?? ""}`.trim(),
+                        direction: checkIn.check_in_type === "EXIT" ? "OUT" : "IN",
+                        checkedAt: checkIn.checked_at,
+                      })}>{t("badges.correction.open")}</Button>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -305,6 +320,9 @@ export default function CheckInHistory({ tenantId, userId }: CheckInHistoryProps
           </div>
         )}
       </CardContent>
+      {correcting && (
+        <CheckInCorrectionDialog checkIn={correcting} onClose={() => setCorrecting(null)} onDone={() => history.refetch()} />
+      )}
     </Card>
   );
 }

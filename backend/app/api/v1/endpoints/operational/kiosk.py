@@ -17,7 +17,7 @@ import hashlib
 import hmac
 import logging
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status, Request
@@ -31,6 +31,7 @@ from app.core.security import require_permission
 from app.core.tenant_resolution import enter_tenant_context_or_404, resolve_current_tenant_id
 from app.models import KioskDevice, Room, Student, StudentCheckIn, Tenant
 from app.schemas.kiosk import KioskDeviceCreate, KioskDeviceCreated, KioskDeviceInDB, KioskScanRequest
+from app.services import scan_rules
 from app.utils.audit import log_audit
 
 # A student may badge in up to this many minutes before a course's
@@ -141,15 +142,16 @@ def _find_current_slot_for_room(db: Session, *, tenant_id, room_id, now: datetim
     resolved in Python (as a plain time-of-day bound) rather than via SQL
     interval arithmetic, to avoid a cast/concatenation footgun on the
     integer bind param."""
-    from datetime import timedelta
     now_plus_grace = (now + timedelta(minutes=BADGE_IN_GRACE_MINUTES)).time()
     return db.execute(text("""
-        SELECT s.id, s.class_id, s.subject_id, s.teacher_id
+        SELECT s.id, s.class_id, s.subject_id, s.teacher_id, s.start_time
         FROM schedule s
         WHERE s.tenant_id = :tenant_id AND s.room_id = :room_id
           AND s.day_of_week = :day_of_week
           AND s.start_time <= :now_plus_grace ::time
           AND s.end_time >= :now_time ::time
+        -- Entre deux cours qui se suivent, le badge vaut pour celui qui commence.
+        ORDER BY s.start_time DESC
         LIMIT 1
     """), {
         "tenant_id": tenant_id, "room_id": room_id, "day_of_week": now.isoweekday(),
@@ -157,9 +159,9 @@ def _find_current_slot_for_room(db: Session, *, tenant_id, room_id, now: datetim
     }).mappings().first()
 
 
-def _auto_mark_attendance(db: Session, *, tenant_id, student_id, slot: dict, today) -> bool:
-    """Marks the student PRESENT for the course currently in session in
-    the badged room, unless already enrolled elsewhere or already recorded
+def _auto_mark_attendance(db: Session, *, tenant_id, student_id, slot: dict, today, late: int = 0) -> bool:
+    """Marks the student PRESENT (or LATE, when `late` minutes > 0) for the
+    course currently in session in the badged room, unless already enrolled elsewhere or already recorded
     for today (never overwrites a teacher's own manual entry — same
     duplicate-guard rule as academic/attendance.py::create_attendance).
     Returns whether a new attendance row was actually created."""
@@ -183,10 +185,11 @@ def _auto_mark_attendance(db: Session, *, tenant_id, student_id, slot: dict, tod
 
     db.execute(text("""
         INSERT INTO attendance (id, tenant_id, student_id, date, status, reason, subject_id, classroom_id, created_at, updated_at)
-        VALUES (gen_random_uuid(), :tenant_id, :student_id, :date, 'PRESENT', :reason, :subject_id, :classroom_id, NOW(), NOW())
+        VALUES (gen_random_uuid(), :tenant_id, :student_id, :date, :status, :reason, :subject_id, :classroom_id, NOW(), NOW())
     """), {
         "tenant_id": tenant_id, "student_id": student_id, "date": today,
-        "reason": "Badge automatique (capteur salle)",
+        "status": "LATE" if late else "PRESENT",
+        "reason": "Badge automatique (capteur salle)" + (f", {late} min après le début du cours" if late else ""),
         "subject_id": slot["subject_id"], "classroom_id": slot["class_id"],
     })
     return True
@@ -260,6 +263,10 @@ def _replayed_scan_response(*, check_in: StudentCheckIn, student: Student) -> di
         "checked_at": check_in.checked_at,
         "session_id": check_in.session_id,
         "attendance_marked": False,
+        "attendance_status": None,
+        "late_minutes": 0,
+        "student_photo_url": None,
+        "duplicate": False,
         "course_name": None,
         "library_overdue": False,
         "library_overdue_titles": [],
@@ -345,7 +352,9 @@ def kiosk_scan(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Élève introuvable")
     # Carte expirée (fin de l'année scolaire de son émission, P15-L3) : refusée et journalisée.
     from app.services import id_badges as badges
-    if badges.is_expired(badges.active_badge(db, str(device.tenant_id), student.id)):
+    # Heure réelle du scan : celle du serveur, moins l'attente hors connexion sur la tablette.
+    now = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=body.delay_seconds)
+    if badges.is_expired(badges.active_badge(db, str(device.tenant_id), student.id), now.date()):
         log_audit(
             db, user_id=f"kiosk:{device.id}", tenant_id=str(device.tenant_id),
             action="KIOSK_SCAN_REFUSED", resource_type="kiosk_device",
@@ -370,7 +379,21 @@ def kiosk_scan(
             db.commit()
             return _replayed_scan_response(check_in=existing_event, student=student)
 
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    photo_url = student.photo_url if scan_rules.show_photo(tenant.settings) else None
+    # Anti-double scan : même élève, même sens, même borne, à quelques secondes d'écart. Une autre
+    # borne (portail puis salle) reste un passage distinct.
+    window = scan_rules.debounce_seconds(tenant.settings)
+    recent = window and db.query(StudentCheckIn).filter(
+        StudentCheckIn.tenant_id == device.tenant_id, StudentCheckIn.kiosk_device_id == device.id,
+        StudentCheckIn.student_id == student.id, StudentCheckIn.direction == direction,
+        StudentCheckIn.checked_at >= now - timedelta(seconds=window),
+        StudentCheckIn.checked_at <= now + timedelta(seconds=window),
+    ).order_by(StudentCheckIn.checked_at.desc()).first()
+    if recent:
+        db.commit()
+        return {**_replayed_scan_response(check_in=recent, student=student),
+                "replayed": False, "duplicate": True, "student_photo_url": photo_url}
+
     slot = (
         _find_current_slot_for_room(
             db, tenant_id=device.tenant_id, room_id=device.room_id, now=now
@@ -431,9 +454,11 @@ def kiosk_scan(
     # is actually in session in that room right now.
     course_name = None
     attendance_marked = False
+    late = 0
     if direction == "IN" and slot:
+        late = scan_rules.late_minutes(now, slot["start_time"], scan_rules.late_threshold_minutes(tenant.settings))
         attendance_marked = _auto_mark_attendance(
-            db, tenant_id=device.tenant_id, student_id=student.id, slot=slot, today=now.date(),
+            db, tenant_id=device.tenant_id, student_id=student.id, slot=slot, today=now.date(), late=late,
         )
         subject = db.execute(text("SELECT name FROM subjects WHERE id = :id"), {"id": slot["subject_id"]}).scalar()
         course_name = subject
@@ -453,6 +478,10 @@ def kiosk_scan(
         "checked_at": check_in.checked_at,
         "session_id": check_in.session_id,
         "attendance_marked": attendance_marked,
+        "attendance_status": ("LATE" if late else "PRESENT") if attendance_marked else None,
+        "late_minutes": late if attendance_marked else 0,
+        "student_photo_url": photo_url,
+        "duplicate": False,
         "course_name": course_name,
         "library_overdue": bool(library_overdue_titles),
         "library_overdue_titles": library_overdue_titles,

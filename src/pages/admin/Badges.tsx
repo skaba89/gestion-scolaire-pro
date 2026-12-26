@@ -416,7 +416,7 @@ export default function BadgesPage() {
         </TabsContent>
 
         <TabsContent value="history">
-          {tenant && user && <CheckInHistory key={`${tenant.id}:${user.id}`} tenantId={tenant.id} userId={user.id} />}
+          {tenant && user && <CheckInHistory key={`${tenant.id}:${user.id}`} tenantId={tenant.id} userId={user.id} canCorrect={canManageVisitors} />}
         </TabsContent>
 
         {canReadStaff && (
