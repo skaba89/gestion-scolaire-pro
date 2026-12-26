@@ -44,7 +44,7 @@ IS_SQLITE = engine.dialect.name == "sqlite"
 needs_postgres = pytest.mark.skipif(IS_SQLITE, reason="SQL brut sur UUID en texte : PostgreSQL uniquement")
 
 
-# --- Registre : les 65 routes du lot ----------------------------------------------------------
+# --- Registre : les 67 routes du lot ----------------------------------------------------------
 
 FILTERED = [
     ("GET", "/incidents/"), ("POST", "/incidents/"), ("PUT", "/incidents/{incident_id}/"),
@@ -74,6 +74,7 @@ FILTERED = [
     ("GET", "/school-life/jobs/{job_id}/"), ("GET", "/school-life/report-cards/class-summary/"),
     ("GET", "/school-life/student-cards/"), ("POST", "/school-life/student-cards/issue/"),
     ("DELETE", "/school-life/student-cards/{student_id}/"), ("GET", "/school-life/students-without-badges/"),
+    ("POST", "/school-life/student-cards/{student_id}/lost/"), ("GET", "/school-life/student-cards/history/"),
     ("GET", "/student-badges/"), ("POST", "/student-badges/"), ("DELETE", "/student-badges/{badge_id}/"),
 ]
 INDEPENDENT = [
@@ -89,8 +90,8 @@ DENIED = [
 ]
 
 
-def test_the_65_routes_of_the_lot_are_classified_as_decided():
-    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (51, 5, 9)
+def test_the_67_routes_of_the_lot_are_classified_as_decided():
+    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (53, 5, 9)  # +2 : perte et historique des cartes (P15-L3)
     for routes, expected in ((FILTERED, Policy.FILTERED), (INDEPENDENT, Policy.INDEPENDENT), (DENIED, Policy.DENY)):
         for method, path in routes:
             assert policy_for(method, f"/api/v1{path}") is expected, (method, path)
@@ -633,6 +634,32 @@ def test_student_card_issue_and_revoke_need_the_students_in_scope_without_effect
                 json={"student_ids": [str(life["s_6e"])], "reissue": True})
     assert free.status_code == 200 and card_uid(life["s_6e"]) != "SF-6E"
     assert call(school, "secretary_free", "DELETE", f"/school-life/student-cards/{life['s_6e']}/").status_code == 200
+
+
+def test_student_card_lost_needs_the_student_in_scope_without_effect(school, life):
+    for name in ("s_6e", "s_none", "s_foreign"):
+        response = call(school, "secretary", "POST", f"/school-life/student-cards/{life[name]}/lost/", json={})
+        assert response.status_code == 404, name
+    assert card_uid(life["s_6e"]) == "SF-6E"
+    ok = call(school, "secretary", "POST", f"/school-life/student-cards/{life['s_cp']}/lost/", json={"reason": "perdue"})
+    assert ok.status_code == 200, ok.text
+    assert card_uid(life["s_cp"]) not in (None, "SF-CP")
+    free = call(school, "secretary_free", "POST", f"/school-life/student-cards/{life['s_6e']}/lost/", json={})
+    assert free.status_code == 200 and card_uid(life["s_6e"]) != "SF-6E"
+
+
+def test_student_card_history_follows_the_student(school, life):
+    url = "/school-life/student-cards/history/"
+    issued = call(school, "secretary_free", "POST", "/school-life/student-cards/issue/",
+                  json={"student_ids": [str(life["s_cp"]), str(life["s_6e"])], "reissue": True})
+    assert issued.status_code == 200, issued.text
+    # Sans filtre : seulement les cartes des élèves du périmètre.
+    assert ids(call(school, "secretary", "GET", url), "student_id") == {str(life["s_cp"])}
+    assert ids(call(school, "secretary", "GET", url, params={"student_id": str(life["s_cp"])}), "student_id") == {str(life["s_cp"])}
+    for name in ("s_6e", "s_none", "s_foreign"):
+        assert call(school, "secretary", "GET", url, params={"student_id": str(life[name])}).status_code == 404, name
+    free = ids(call(school, "secretary_free", "GET", url), "student_id")
+    assert {str(life["s_cp"]), str(life["s_6e"])} <= free and str(life["s_foreign"]) not in free
 
 
 # --- Bulletins, attestations, tâches -----------------------------------------------------------
@@ -1278,6 +1305,8 @@ SCHOOL_LIFE_ROUTE_TESTS = {
     ("GET", "/school-life/student-cards/"): "test_student_card_list_follows_the_student",
     ("POST", "/school-life/student-cards/issue/"): "test_student_card_issue_and_revoke_need_the_students_in_scope_without_effect",
     ("DELETE", "/school-life/student-cards/{student_id}/"): "test_student_card_issue_and_revoke_need_the_students_in_scope_without_effect",
+    ("POST", "/school-life/student-cards/{student_id}/lost/"): "test_student_card_lost_needs_the_student_in_scope_without_effect",
+    ("GET", "/school-life/student-cards/history/"): "test_student_card_history_follows_the_student",
     ("GET", "/school-life/students-without-badges/"): "test_students_without_badges_follow_the_student",
     ("GET", "/student-badges/"): "test_badge_lists_follow_the_student",
     ("POST", "/student-badges/"): "test_student_badge_writes_need_student_and_class_in_scope_without_effect",

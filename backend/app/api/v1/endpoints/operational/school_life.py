@@ -4201,11 +4201,17 @@ def issue_student_cards(
         # Un identifiant d'un autre établissement (ou inexistant) : rien n'est modifié.
         raise HTTPException(status_code=404, detail="Élève introuvable dans cet établissement")
 
+    from app.services import id_badges as badges
     changed = []
     for s in students:
         if s.card_uid and not body.reissue:
             continue
+        # Historique (P15-L3) : l'ancienne carte éventuelle est close « remplacée ».
+        badges.ensure_history_for_current_card(db, tenant_id, s, user_id=current_user.get("id"))
+        badges.close_active(db, tenant_id, s.id, status="REPLACED", reason="réémission",
+                            user_id=current_user.get("id"))
         s.card_uid = _new_card_uid()
+        badges.open_badge(db, tenant_id, s, s.card_uid, user_id=current_user.get("id"))
         changed.append(str(s.id))
     try:
         db.flush()
@@ -4235,8 +4241,93 @@ def revoke_student_card(
     if not s:
         raise HTTPException(status_code=404, detail="Élève introuvable")
     had_card = s.card_uid is not None
-    s.card_uid = None
+    _end_student_card(db, tenant_id, s, status="REVOKED", reason=None, user_id=current_user.get("id"))
     log_audit(db, user_id=current_user.get("id"), tenant_id=tenant_id, action="STUDENT_CARD_REVOKED",
               resource_type="STUDENT", resource_id=str(student_id), details={"had_card": had_card})
     db.commit()
     return _card_rows(db, tenant_id, [s])[0]
+
+
+def _end_student_card(db: Session, tenant_id: str, s: StudentModel, *, status: str, reason: Optional[str],
+                      user_id: Optional[str]) -> None:
+    """Retire la carte active (révoquée ou perdue) : plus reconnue au pointage, ligne gardée en historique."""
+    from app.services import id_badges as badges
+    badges.ensure_history_for_current_card(db, tenant_id, s, user_id=user_id)
+    badges.close_active(db, tenant_id, s.id, status=status, reason=reason, user_id=user_id)
+    s.card_uid = None
+
+
+class StudentCardLostBody(BaseModel):
+    reason: Optional[str] = Field(None, max_length=200)
+    # True : une nouvelle carte est émise aussitôt (cas courant au guichet).
+    reissue: bool = True
+
+
+@router.post("/student-cards/{student_id}/lost/")
+def declare_student_card_lost(
+    request: Request,
+    student_id: UUID,
+    body: StudentCardLostBody,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("students:write")),
+):
+    """Déclare la carte perdue : elle cesse de fonctionner ; une nouvelle carte est émise si demandé."""
+    from app.services import id_badges as badges
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    require_student_in_scope(db, tenant_id, current_user, student_id)  # périmètre par cycle (B2c-2)
+    s = db.query(StudentModel).filter(StudentModel.tenant_id == tenant_id, StudentModel.id == str(student_id)).first()
+    if not s:
+        raise HTTPException(status_code=404, detail="Élève introuvable")
+    if not s.card_uid:
+        raise HTTPException(status_code=409, detail="Cet élève n'a pas de carte active")
+    _end_student_card(db, tenant_id, s, status="LOST", reason=body.reason, user_id=current_user.get("id"))
+    if body.reissue:
+        db.flush()   # libère l'unicité de students.card_uid avant le nouveau code
+        s.card_uid = _new_card_uid()
+        badges.open_badge(db, tenant_id, s, s.card_uid, user_id=current_user.get("id"))
+    try:
+        db.flush()
+    except _IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Conflit de code de carte, veuillez réessayer")
+    log_audit(db, user_id=current_user.get("id"), tenant_id=tenant_id, action="STUDENT_CARD_LOST",
+              resource_type="STUDENT", resource_id=str(student_id), details={"reissued": body.reissue})
+    db.commit()
+    return _card_rows(db, tenant_id, [s])[0]
+
+
+@router.get("/student-cards/history/")
+def list_student_card_history(
+    request: Request,
+    student_id: Optional[UUID] = None,
+    status: Optional[str] = Query(None, pattern="^(ACTIVE|LOST|REVOKED|REPLACED|EXPIRED)$"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("students:write")),
+):
+    """Historique des cartes émises (perdues, révoquées, remplacées…), le plus récent d'abord."""
+    from app.models.id_badge import IdBadge
+    from app.services import id_badges as badges
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    q = db.query(IdBadge, StudentModel).join(
+        StudentModel, (StudentModel.id == IdBadge.student_id) & (StudentModel.tenant_id == tenant_id)
+    ).filter(IdBadge.tenant_id == tenant_id)
+    if student_id:
+        require_student_in_scope(db, tenant_id, current_user, student_id)
+        # Élève d'un autre établissement (ou inexistant) : 404, comme les autres routes de cartes.
+        if db.query(StudentModel.id).filter(StudentModel.tenant_id == tenant_id,
+                                            StudentModel.id == str(student_id)).first() is None:
+            raise HTTPException(status_code=404, detail="Élève introuvable")
+        q = q.filter(IdBadge.student_id == str(student_id))
+    elif is_cycle_restricted(current_user):
+        q = q.filter(student_scope_clause(
+            IdBadge.student_id, scoped_class_ids(db, tenant_id, current_user), tenant_id=tenant_id))
+    if status:
+        q = q.filter(IdBadge.status == status)
+    rows = q.order_by(IdBadge.created_at.desc(), IdBadge.id.desc()).offset(skip).limit(limit).all()
+    return [
+        {**badges.badge_row(b), "first_name": st.first_name, "last_name": st.last_name,
+         "registration_number": st.registration_number}
+        for b, st in rows
+    ]

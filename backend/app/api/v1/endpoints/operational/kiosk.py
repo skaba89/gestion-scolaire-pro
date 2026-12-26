@@ -343,6 +343,16 @@ def kiosk_scan(
         )
         db.commit()
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Élève introuvable")
+    # Carte expirée (fin de l'année scolaire de son émission, P15-L3) : refusée et journalisée.
+    from app.services import id_badges as badges
+    if badges.is_expired(badges.active_badge(db, str(device.tenant_id), student.id)):
+        log_audit(
+            db, user_id=f"kiosk:{device.id}", tenant_id=str(device.tenant_id),
+            action="KIOSK_SCAN_REFUSED", resource_type="kiosk_device",
+            resource_id=str(device.id), details={"reason": "expired_card"}, severity="WARNING",
+        )
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="Carte expirée")
     requested_student_id = student.id
 
     if client_event_id is not None:

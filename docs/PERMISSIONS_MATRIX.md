@@ -1338,6 +1338,20 @@ l’appareil. La clé du client ne choisit donc ni l’établissement, ni la sal
 la séance. Preuves : `src/pages/public/kioskQueue.test.ts` et les cas de rejeu /
 appareils distincts de `backend/tests/test_kiosk.py`.
 
+### Cartes d'élèves : cycle de vie et historique (P15-L3, 2026-12-25)
+
+Aucune permission nouvelle : tout passe par `students:write` (mêmes rôles que l'émission des cartes),
+établissement résolu par `resolve_current_tenant_id`, périmètre par cycle appliqué (FILTERED).
+
+| Route | Permission | Effet |
+|---|---|---|
+| `POST /school-life/student-cards/{student_id}/lost/` | `students:write` | carte close « LOST » avec motif ; nouvelle carte émise par défaut |
+| `GET /school-life/student-cards/history/` | `students:write` | historique des cartes (filtre élève, statut), 500 lignes au plus |
+
+Table `id_badges` (RLS ENABLE + FORCE) : une ligne par carte émise, une seule ACTIVE par élève.
+Un code déjà émis ne peut plus être réattribué (409). La borne refuse une carte expirée (410,
+journalisé `KIOSK_SCAN_REFUSED` / `expired_card`). Élève d'un autre établissement : 404.
+
 ### Bornes : carte seule et gestion par permission (P15-L1, 2026-12-25)
 
 - **Identifiant accepté.** `POST /kiosk/scan/` n'accepte plus que `students.card_uid`, révocable et réémis en cas de perte. L'UUID de l'élève et le matricule, permanents et pour le second devinable, sont refusés (404). Révoquer ou réémettre une carte ferme donc vraiment la borne à l'ancienne carte. La recherche par matricule reste possible pour le personnel connecté, dans les écrans de vie scolaire.

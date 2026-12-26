@@ -160,8 +160,10 @@ ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
     # Pointages (donnée d'élève), séances de pointage (donnée de classe), cartes, badges, élèves sans badge.
     **_routes(Policy.FILTERED, "GET POST", "/school-life/check-ins/", "/school-life/check-ins/sessions/"),
     **_routes(Policy.FILTERED, "GET", "/school-life/check-ins/assignments/", "/school-life/check-ins/badges/",
-              "/school-life/badges/", "/school-life/students-without-badges/", "/school-life/student-cards/"),
-    **_routes(Policy.FILTERED, "POST", "/school-life/check-ins/sessions/start/", "/school-life/student-cards/issue/"),
+              "/school-life/badges/", "/school-life/students-without-badges/", "/school-life/student-cards/",
+              "/school-life/student-cards/history/"),
+    **_routes(Policy.FILTERED, "POST", "/school-life/check-ins/sessions/start/", "/school-life/student-cards/issue/",
+              "/school-life/student-cards/{student_id}/lost/"),
     **_routes(Policy.FILTERED, "PATCH", "/school-life/check-ins/sessions/{session_id}/end/"),
     **_routes(Policy.FILTERED, "DELETE", "/school-life/student-cards/{student_id}/"),
     **_routes(Policy.FILTERED, "GET POST", "/student-badges/"),
