@@ -1338,6 +1338,18 @@ l’appareil. La clé du client ne choisit donc ni l’établissement, ni la sal
 la séance. Preuves : `src/pages/public/kioskQueue.test.ts` et les cas de rejeu /
 appareils distincts de `backend/tests/test_kiosk.py`.
 
+### Écran Badges : onglets et permissions d'affichage (P15-L8, 2026-12-26)
+
+Aucune permission nouvelle. Le serveur décide ; l'interface ne fait que masquer.
+
+| Onglet (`/admin/badges?tab=…`) | Affiché si (interface) | Exigé par le serveur |
+|---|---|---|
+| Vérifier (`verify`), Cartes émises (`cards`), Visiteurs (`visitors`) | `students:update` | `students:write` |
+| Personnel (`staff`) | `hr_directory:read` | `hr_directory:read` / `hr_directory:write` |
+| Paramètres (lien vers les réglages de présence) | `settings:manage` | `settings:write` |
+
+`POST /id-badges/verify/` renvoie aussi la photo de l'élève, pour le contrôle visuel.
+
 ### Pointages : retard, double scan, correction (P15-L6, 2026-12-26)
 
 Aucune permission nouvelle.

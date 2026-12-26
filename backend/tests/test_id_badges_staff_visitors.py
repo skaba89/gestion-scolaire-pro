@@ -181,9 +181,10 @@ class TestVerify:
         with SessionLocal() as db:
             db.add(Student(id=sid, tenant_id=tid, registration_number=f"M-{sid[:8]}", first_name="Awa",
                            last_name="Fictive", date_of_birth=date(2012, 1, 1), gender=Gender.FEMALE,
-                           status=StudentStatus.ACTIVE, card_uid=code))
+                           status=StudentStatus.ACTIVE, card_uid=code, photo_url="/uploads/fictif.png"))
             db.commit()
-        assert _verify(tid, code).json()["valid"] is True
+        checked = _verify(tid, code).json()
+        assert (checked["valid"], checked["photo_url"]) == (True, "/uploads/fictif.png")
         with SessionLocal() as db:
             db.query(Student).filter(Student.id == sid).update({"status": StudentStatus.DROPPED_OUT})
             db.commit()

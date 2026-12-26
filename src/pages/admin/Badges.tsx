@@ -7,7 +7,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { QrCode, History, IdCard, UserCheck } from "lucide-react";
+import { Archive, History, IdCard, QrCode, Settings, ShieldCheck, UserCheck } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useTenantUrl } from "@/hooks/useTenantUrl";
 
 import { adminQueries } from "@/queries/admin";
 import {
@@ -15,6 +17,7 @@ import {
   cardToBadge,
   issueStudentCards,
   listStudentCards,
+  replaceLostCard,
   resolveScannedCard,
   revokeStudentCard,
 } from "@/features/students/utils/studentCards";
@@ -30,6 +33,8 @@ import { BadgeDetailDialog } from "@/components/admin/badges/BadgeDetailDialog";
 
 import QRScanner from "@/components/badges/QRScanner";
 import CheckInHistory from "@/components/badges/CheckInHistory";
+import BadgeVerify from "@/components/badges/BadgeVerify";
+import CardHistory from "@/components/badges/CardHistory";
 import StaffBadges from "@/components/badges/StaffBadges";
 import VisitorBadges from "@/components/badges/VisitorBadges";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -47,6 +52,8 @@ function loadBadgePhoto(url?: string | null): Promise<HTMLImageElement | null> {
     img.src = resolveUploadUrl(url);
   });
 }
+
+const TABS = ["badges", "verify", "history", "cards", "staff", "visitors"];
 
 const STATUS_COLORS: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-800",
@@ -75,6 +82,12 @@ export default function BadgesPage() {
   // Équivalent, côté interface, de `students:write` (mêmes rôles) exigé par le serveur.
   const canManageVisitors = can("students:update");
   const { studentLabel, StudentLabel, studentsLabel, StudentsLabel } = useStudentLabel();
+  const { getTenantUrl } = useTenantUrl();
+  // `?tab=` garde l'onglet au rechargement et permet un lien direct (poste de garde : ?tab=verify).
+  const [params, setParams] = useSearchParams();
+  const allowed: Record<string, boolean> = { verify: canManageVisitors, cards: canManageVisitors, visitors: canManageVisitors, staff: canReadStaff };
+  const wanted = params.get("tab") ?? "";
+  const tab = TABS.includes(wanted) && allowed[wanted] !== false ? wanted : "badges";
 
   const [searchTerm, setSearchTerm] = useState("");
   const [classroomFilter, setClassroomFilter] = useState<string>("all");
@@ -97,7 +110,10 @@ export default function BadgesPage() {
     })),
     [cards],
   );
-  const refreshCards = () => queryClient.invalidateQueries({ queryKey: ["student-cards"] });
+  const refreshCards = () => {
+    queryClient.invalidateQueries({ queryKey: ["student-cards"] });
+    queryClient.invalidateQueries({ queryKey: ["student-card-history"] });
+  };
 
   const { data: classrooms = [] } = useQuery({
     ...adminQueries.classrooms(tenant?.id || ""),
@@ -123,7 +139,7 @@ export default function BadgesPage() {
     if (action === "ACTIVE") return;
     try {
       if (action === "LOST") {
-        const [card] = await issueStudentCards([studentId], true);
+        const card = await replaceLostCard(studentId);
         if (selectedBadge?.id === studentId && card) setSelectedBadge(cardToBadge(card));
         toast.success(t("badges.cardReissued"));
       } else {
@@ -352,16 +368,28 @@ export default function BadgesPage() {
         withoutBadge={studentsWithoutBadge.length}
       />
 
-      <Tabs defaultValue="badges" className="space-y-4">
-        <TabsList>
+      <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })} className="space-y-4">
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="badges">
             <QrCode className="h-4 w-4 mr-2" />
             {t("badges.tabBadges")}
           </TabsTrigger>
+          {canManageVisitors && (
+            <TabsTrigger value="verify">
+              <ShieldCheck className="h-4 w-4 mr-2" />
+              {t("badges.verify.tab")}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="history">
             <History className="h-4 w-4 mr-2" />
             {t("badges.tabHistory")}
           </TabsTrigger>
+          {canManageVisitors && (
+            <TabsTrigger value="cards">
+              <Archive className="h-4 w-4 mr-2" />
+              {t("badges.cardHistory.tab")}
+            </TabsTrigger>
+          )}
           {canReadStaff && (
             <TabsTrigger value="staff">
               <IdCard className="h-4 w-4 mr-2" />
@@ -373,6 +401,13 @@ export default function BadgesPage() {
               <UserCheck className="h-4 w-4 mr-2" />
               {t("badges.people.visitorsTab")}
             </TabsTrigger>
+          )}
+          {can("settings:manage") && (
+            <Link to={`${getTenantUrl("/admin/settings")}?section=attendance`}
+              className="inline-flex items-center px-3 py-1.5 text-sm font-medium underline-offset-4 hover:underline">
+              <Settings className="h-4 w-4 mr-2" aria-hidden="true" />
+              {t("badges.scanSettings.link")}
+            </Link>
           )}
         </TabsList>
 
@@ -419,6 +454,8 @@ export default function BadgesPage() {
           {tenant && user && <CheckInHistory key={`${tenant.id}:${user.id}`} tenantId={tenant.id} userId={user.id} canCorrect={canManageVisitors} />}
         </TabsContent>
 
+        {canManageVisitors && <TabsContent value="verify"><BadgeVerify /></TabsContent>}
+        {canManageVisitors && <TabsContent value="cards"><CardHistory /></TabsContent>}
         {canReadStaff && (
           <TabsContent value="staff"><StaffBadges canWrite={can("hr_directory:write")} /></TabsContent>
         )}
