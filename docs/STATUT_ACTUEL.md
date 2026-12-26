@@ -1717,3 +1717,9 @@ La règle métier de l’auto-pointage reste à valider.
   migration modifié. Tests : `backend/tests/test_dsig_gateway_provider.py` (transport simulé).
   **Non activé** en production ni en REC ; activation réelle subordonnée à la qualification OVH
   de la passerelle (étape 2) et à la DPIA. Retour arrière : `AI_PROVIDER_MODE=external`.
+
+- **2026-12-26 — P15, badges scolaires (DEV et démonstration ; production inchangée).**
+  Lots L1 à L8 et L6b fusionnés (#885 à #894) : cycle de vie des cartes, impression CR80, badges du
+  personnel et des visiteurs, retards, correction auditée, scans hors connexion, vérification,
+  notification facultative des parents. Contrôle final, limites et points à connaître avant un
+  déploiement : `docs/P15_BADGES_QA.md`. La démonstration contient L1 à L6.

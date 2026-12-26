@@ -32,6 +32,12 @@ def current_year(db: Session, tenant_id: str) -> Optional[AcademicYear]:
     )
 
 
+def expiry_for(year: Optional[AcademicYear]) -> Optional[date]:
+    """Fin de l'année scolaire en cours. Année déjà terminée mais pas encore remplacée : pas de date de fin,
+    sinon la carte serait refusée dès son émission."""
+    return year.end_date if year and year.end_date and year.end_date >= date.today() else None
+
+
 def active_badge(db: Session, tenant_id: str, student_id) -> Optional[IdBadge]:
     return (
         db.query(IdBadge)
@@ -69,7 +75,7 @@ def open_badge(db: Session, tenant_id: str, student, card_uid: str, *, user_id: 
     badge = IdBadge(
         tenant_id=tenant_id, holder_type="STUDENT", student_id=str(student.id), card_uid=card_uid,
         status="ACTIVE", academic_year_id=str(year.id) if year else None, issued_at=_now(),
-        expires_on=year.end_date if year else None, issued_by_user_id=user_id,
+        expires_on=expiry_for(year), issued_by_user_id=user_id,
     )
     db.add(badge)
     return badge

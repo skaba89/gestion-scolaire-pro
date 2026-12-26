@@ -92,7 +92,9 @@ def list_audit_logs(
     # supprimé ou de la plateforme garde son user_id, sans nom.
     rows = db.execute(text(f"""
         SELECT l.*, u.email AS user_email,
-               NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS user_name
+               COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
+                        CASE WHEN l.user_id LIKE 'kiosk:%' THEN 'Borne de pointage'
+                             WHEN l.user_id = 'public' THEN 'Formulaire public' END) AS user_name
         FROM (
             SELECT a.id, a.tenant_id, a.user_id, a.action, COALESCE(a.severity, 'INFO') AS severity,
                    a.resource_type, a.resource_id, a.details, a.ip_address, a.user_agent, a.created_at
