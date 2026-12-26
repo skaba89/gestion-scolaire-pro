@@ -316,6 +316,8 @@ class Settings(BaseSettings):
     # not per tenant (a platform-wide retention policy, same as other
     # RGPD/backup settings in this app).
     PUBLIC_FORM_RETENTION_DAYS: int = parse_int_env("PUBLIC_FORM_RETENTION_DAYS", 365)
+    # P15-L7 : passages aux bornes et identités de visiteurs, un an (30 jours au minimum).
+    SCAN_RETENTION_DAYS: int = parse_int_env("SCAN_RETENTION_DAYS", 365)
 
     # Load-test rate-limit bypass (Phase "national/international scale" —
     # see docs/runbooks/load-testing.md). POST /auth/login/ is rate-limited

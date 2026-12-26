@@ -58,6 +58,64 @@ export function withDelay(body: unknown, now = Date.now()): unknown {
   return { ...rest, delay_seconds: Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0 };
 }
 
+/** Serveur momentanément indisponible (redémarrage, saturation) : le scan doit attendre, pas être perdu. */
+const TRANSIENT_STATUSES = [408, 429, 502, 503, 504];
+
+function keepIfTransient(error: unknown): never {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  // Sans `response`, la file traite l'échec comme une coupure réseau et conserve le scan.
+  if (status && TRANSIENT_STATUSES.includes(status)) throw { request: {}, message: `HTTP ${status}` };
+  throw error;
+}
+
+export interface RefusedScans {
+  count: number;
+  /** Heure (ISO) du plus ancien et du plus récent des scans refusés. */
+  first: string;
+  last: string;
+}
+
+const refusedKey = (tenantSlug: string) => `schoolflow:kiosk_refused:${tenantSlug}`;
+
+/** Scans différés que le serveur a refusés, conservés jusqu'à ce qu'un adulte en prenne connaissance. */
+export function getRefusedScans(tenantSlug: string): RefusedScans | null {
+  try {
+    const stored = JSON.parse(localStorage.getItem(refusedKey(tenantSlug)) ?? "null") as RefusedScans | null;
+    return stored && stored.count > 0 ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearRefusedScans(tenantSlug: string): void {
+  localStorage.removeItem(refusedKey(tenantSlug));
+}
+
+function rememberRefused(tenantSlug: string, actions: OfflineAction[]): void {
+  if (actions.length === 0) return;
+  const known = getRefusedScans(tenantSlug);
+  const times = [...actions.map((a) => a.createdAt), ...(known ? [known.first, known.last] : [])].sort();
+  localStorage.setItem(refusedKey(tenantSlug), JSON.stringify({
+    count: (known?.count ?? 0) + actions.length, first: times[0], last: times[times.length - 1],
+  }));
+}
+
+/** Date du plus ancien scan en attente : au-delà de 24 h, le serveur le refusera. */
+export async function kioskOldestPending(tenantSlug: string): Promise<string | null> {
+  const tenantScope = scope(tenantSlug);
+  const waiting = (await getQueuedActions()).filter((a) =>
+    a.kind === "kiosk-scan" && a.tenantId === tenantScope && (a.status === "PENDING" || a.status === "SYNCING"));
+  return waiting[0]?.createdAt ?? null;
+}
+
+// Un seul envoi à la fois : la reprise périodique ne doit pas emporter le scan en cours et son accusé.
+let lastRun: Promise<unknown> = Promise.resolve();
+function exclusive<T>(work: () => Promise<T>): Promise<T> {
+  const run = lastRun.then(work, work);
+  lastRun = run.catch(() => undefined);
+  return run;
+}
+
 function deviceClient(token: string, transport: AxiosInstance | HttpClient): HttpClient {
   const call = (method: "post" | "patch" | "put") =>
     (url: string, body?: unknown, config?: HttpRequestConfig) => {
@@ -67,7 +125,7 @@ function deviceClient(token: string, transport: AxiosInstance | HttpClient): Htt
           ...config?.headers,
           "X-Kiosk-Token": token,
         },
-      });
+      }).catch(keepIfTransient);
     };
   return { post: call("post"), patch: call("patch"), put: call("put") };
 }
@@ -103,14 +161,16 @@ export async function recordKioskScan(
     userId: null,
   });
   let receipt: KioskScanData | undefined;
-  await flushOfflineQueue(
+  const flushed = await exclusive(() => flushOfflineQueue(
     tenantScope,
     deviceClient(token, transport),
     null,
     (action, response) => {
       if (action.id === entry.id) receipt = responseData(response);
     },
-  );
+  ));
+  // Le refus du scan en cours s'affiche aussitôt ; les autres sont des scans différés.
+  rememberRefused(tenantSlug, flushed.rejected.filter((action) => action.id !== entry.id));
   const stored = (await getQueuedActions()).find((action) => action.id === entry.id);
   return {
     status: stored?.status ?? "REJECTED",
@@ -126,15 +186,18 @@ export async function syncKioskScans(
   transport: AxiosInstance | HttpClient = kioskTransport,
   onSynced?: (data: KioskScanData) => void,
 ): Promise<number> {
-  await recoverInterruptedActions();
-  await flushOfflineQueue(
-    scope(tenantSlug),
-    deviceClient(token, transport),
-    null,
-    (_action, response) => {
-      const data = responseData(response);
-      if (data && onSynced) onSynced(data);
-    },
-  );
+  const flushed = await exclusive(async () => {
+    await recoverInterruptedActions();
+    return flushOfflineQueue(
+      scope(tenantSlug),
+      deviceClient(token, transport),
+      null,
+      (_action, response) => {
+        const data = responseData(response);
+        if (data && onSynced) onSynced(data);
+      },
+    );
+  });
+  rememberRefused(tenantSlug, flushed.rejected);
   return kioskPendingCount(tenantSlug);
 }

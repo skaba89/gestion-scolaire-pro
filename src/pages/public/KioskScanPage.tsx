@@ -13,7 +13,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ScanLine, LogIn, LogOut, Settings, CheckCircle2, XCircle, BookX, WifiOff } from "lucide-react";
 import { resolveUploadUrl } from "@/utils/url";
+import { format } from "date-fns";
 import {
+    clearRefusedScans,
+    getRefusedScans,
+    kioskOldestPending,
     kioskPendingCount,
     recordKioskScan,
     syncKioskScans,
@@ -23,6 +27,10 @@ import {
 function tokenStorageKey(tenantSlug: string) {
     return `schoolflow:kiosk_token:${tenantSlug}`;
 }
+
+// Au-delà de 24 h le serveur refuse un scan différé : on prévient assez tôt pour agir.
+const STALE_WARNING_MS = 12 * 60 * 60 * 1000;
+const RETRY_MS = 60_000;
 
 type ScanResult = {
     status: "success" | "pending" | "not_found" | "error";
@@ -42,6 +50,8 @@ export default function KioskScanPage() {
     const [resetOpen, setResetOpen] = useState(false);
     const [pendingCount, setPendingCount] = useState(0);
     const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+    const [oldestPending, setOldestPending] = useState<string | null>(null);
+    const [refused, setRefused] = useState(() => getRefusedScans(tenantSlug));
 
     const showSuccess = useCallback((data: KioskScanData) => {
         const name = `${data.student_first_name} ${data.student_last_name}`;
@@ -70,8 +80,11 @@ export default function KioskScanPage() {
     useEffect(() => {
         let active = true;
         const refreshPending = async () => {
-            const count = await kioskPendingCount(tenantSlug);
-            if (active) setPendingCount(count);
+            const [count, oldest] = await Promise.all([kioskPendingCount(tenantSlug), kioskOldestPending(tenantSlug)]);
+            if (!active) return;
+            setPendingCount(count);
+            setOldestPending(oldest);
+            setRefused(getRefusedScans(tenantSlug));
         };
         const synchronize = async () => {
             setIsOnline(navigator.onLine);
@@ -80,19 +93,22 @@ export default function KioskScanPage() {
                 return;
             }
             try {
-                const count = await syncKioskScans(tenantSlug, token, undefined, showSuccess);
-                if (active) setPendingCount(count);
-            } catch {
+                await syncKioskScans(tenantSlug, token, undefined, showSuccess);
+            } finally {
                 await refreshPending();
             }
         };
-        void synchronize();
-        window.addEventListener("online", synchronize);
-        window.addEventListener("offline", synchronize);
+        const run = () => { synchronize().catch((error) => console.error("Kiosk sync failed", error)); };
+        run();
+        // « online » ne se déclenche pas quand c'est le serveur qui revient : reprise régulière.
+        const timer = window.setInterval(run, RETRY_MS);
+        window.addEventListener("online", run);
+        window.addEventListener("offline", run);
         return () => {
             active = false;
-            window.removeEventListener("online", synchronize);
-            window.removeEventListener("offline", synchronize);
+            window.clearInterval(timer);
+            window.removeEventListener("online", run);
+            window.removeEventListener("offline", run);
         };
     }, [showSuccess, tenantSlug, token]);
 
@@ -116,6 +132,8 @@ export default function KioskScanPage() {
         try {
             const result = await recordKioskScan(tenantSlug, token, qrData, direction);
             setPendingCount(result.pending);
+            setOldestPending(await kioskOldestPending(tenantSlug));
+            setRefused(getRefusedScans(tenantSlug));
             if (result.status === "SYNCED" && result.data) {
                 showSuccess(result.data);
                 return;
@@ -183,6 +201,32 @@ export default function KioskScanPage() {
                     <Settings className="h-5 w-5 text-muted-foreground" />
                 </Button>
             </div>
+
+            {(!isOnline || pendingCount > 0) && (
+                <div role="status" className="flex items-center gap-2 rounded-md bg-warning p-3 text-sm text-warning-foreground">
+                    <WifiOff className="h-5 w-5 shrink-0" />
+                    <span>
+                        {t(isOnline ? "badges.kiosk.waitingServer" : "badges.kiosk.offline", { number: pendingCount })}
+                        {oldestPending && Date.now() - Date.parse(oldestPending) > STALE_WARNING_MS
+                            && ` ${t("badges.kiosk.staleWarning", { since: format(new Date(oldestPending), "dd/MM HH:mm") })}`}
+                    </span>
+                </div>
+            )}
+            {refused && (
+                <div role="alert" className="flex items-center gap-3 rounded-md bg-destructive p-3 text-sm text-destructive-foreground">
+                    <XCircle className="h-5 w-5 shrink-0" />
+                    <span className="flex-1">
+                        {t("badges.kiosk.refused", {
+                            number: refused.count,
+                            first: format(new Date(refused.first), "dd/MM HH:mm"),
+                            last: format(new Date(refused.last), "dd/MM HH:mm"),
+                        })}
+                    </span>
+                    <Button size="sm" variant="secondary" onClick={() => { clearRefusedScans(tenantSlug); setRefused(null); }}>
+                        {t("badges.kiosk.acknowledge")}
+                    </Button>
+                </div>
+            )}
 
             <div className="flex justify-center gap-2">
                 <Button

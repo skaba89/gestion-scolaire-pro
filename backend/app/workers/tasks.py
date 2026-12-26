@@ -1320,6 +1320,17 @@ async def purge_old_public_form_submissions(ctx: dict, *, retention_days: Option
     return {"deleted": deleted, "retention_days": days}
 
 
+async def purge_old_scans_job(ctx: dict) -> dict:
+    """Pointages et identités de visiteurs plus anciens que SCAN_RETENTION_DAYS (app/services/scan_retention.py)."""
+    from app.core.config import settings
+    from app.services.scan_retention import purge_old_scans
+
+    result = await asyncio.to_thread(purge_old_scans, settings.SCAN_RETENTION_DAYS)
+    logger.info("purge_old_scans_job: %d scan(s) deleted, %d visitor(s) erased, older than %d days",
+                result["scans_deleted"], result["visitors_erased"], result["retention_days"])
+    return result
+
+
 async def reconcile_pending_payments(ctx: dict) -> dict:
     """Relit chez l'opérateur les paiements restés en attente (LOT-05) des seuls
     établissements qui l'ont activé. Voir app/services/payment_reconciliation.py."""
@@ -1469,6 +1480,7 @@ class WorkerSettings:
         purge_old_public_form_submissions,
         send_tenant_5xx_alert,
         check_inactive_tenants,
+        purge_old_scans_job,
         expire_subscriptions_job,
         reconcile_pending_payments,
         send_automatic_payment_reminders,
@@ -1480,6 +1492,7 @@ class WorkerSettings:
     cron_jobs = [
         cron(purge_expired_idempotency_keys, hour=3, minute=0),
         cron(purge_old_public_form_submissions, hour=3, minute=30),
+        cron(purge_old_scans_job, hour=3, minute=45),
         # Tenant-inactivity digest (docs/TENANT_MONITORING.md) — daily is
         # enough given its own 7-day re-alert dedup; send_tenant_5xx_alert
         # is NOT listed here, it's only ever enqueued on-demand by
