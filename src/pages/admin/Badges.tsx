@@ -72,7 +72,8 @@ export default function BadgesPage() {
   const queryClient = useQueryClient();
   const { can } = usePermissions();
   const canReadStaff = can("hr_directory:read");
-  const canManageVisitors = can("students:write");
+  // Équivalent, côté interface, de `students:write` (mêmes rôles) exigé par le serveur.
+  const canManageVisitors = can("students:update");
   const { studentLabel, StudentLabel, studentsLabel, StudentsLabel } = useStudentLabel();
 
   const [searchTerm, setSearchTerm] = useState("");
