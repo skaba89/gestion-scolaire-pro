@@ -19,6 +19,7 @@ interface AttendanceConfig {
   trackSessionAttendance: boolean;
   scanDebounceSeconds: number;
   kioskShowPhoto: boolean;
+  notifyParentsOnScan: boolean;
 }
 
 const AttendanceSettings = () => {
@@ -35,6 +36,7 @@ const AttendanceSettings = () => {
     trackSessionAttendance: true,
     scanDebounceSeconds: 30,
     kioskShowPhoto: true,
+    notifyParentsOnScan: false,
   });
 
   useEffect(() => {
@@ -49,6 +51,7 @@ const AttendanceSettings = () => {
         trackSessionAttendance: settings.trackSessionAttendance ?? true,
         scanDebounceSeconds: settings.scanDebounceSeconds ?? 30,
         kioskShowPhoto: settings.kioskShowPhoto ?? true,
+        notifyParentsOnScan: settings.notifyParentsOnScan === true,
       });
     }
   }, [tenant]);
@@ -201,6 +204,15 @@ const AttendanceSettings = () => {
             <Label htmlFor="kioskShowPhoto">{t("badges.scanSettings.photo")}</Label>
             <Switch id="kioskShowPhoto" checked={config.kioskShowPhoto}
               onCheckedChange={(v) => setConfig({ ...config, kioskShowPhoto: v })} />
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="notifyParentsOnScan">{t("badges.scanSettings.notifyParents")}</Label>
+              <p className="text-xs text-muted-foreground">{t("badges.scanSettings.notifyParentsHint")}</p>
+            </div>
+            <Switch id="notifyParentsOnScan" checked={config.notifyParentsOnScan}
+              onCheckedChange={(v) => setConfig({ ...config, notifyParentsOnScan: v })} />
           </div>
         </div>
 

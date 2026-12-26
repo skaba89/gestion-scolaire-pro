@@ -31,7 +31,7 @@ from app.core.security import require_permission
 from app.core.tenant_resolution import enter_tenant_context_or_404, resolve_current_tenant_id
 from app.models import KioskDevice, Room, Student, StudentCheckIn, Tenant
 from app.schemas.kiosk import KioskDeviceCreate, KioskDeviceCreated, KioskDeviceInDB, KioskScanRequest
-from app.services import scan_rules
+from app.services import scan_notifications, scan_rules
 from app.utils.audit import log_audit
 
 # A student may badge in up to this many minutes before a course's
@@ -468,6 +468,11 @@ def kiosk_scan(
     library_overdue_titles = (_find_overdue_library_loans(db, tenant_id=device.tenant_id, student=student)
                               if "library" in active_modules else [])
 
+    # Retard signalé seulement s'il vient d'être inscrit : une présence déjà saisie fait foi.
+    scan_notifications.notify_parents(
+        db, tenant=tenant, student=student, direction=direction, moment=now, at_gate=device.room_id is None,
+        late=late if attendance_marked else 0, course_name=course_name,
+    )
     db.commit()
 
     return {

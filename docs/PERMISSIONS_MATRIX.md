@@ -1363,7 +1363,8 @@ Motif obligatoire ; valeurs d'origine au journal (`CHECK_IN_CORRECTED`, `CHECK_I
 par cycle appliqué (FILTERED). Un enseignant ne peut pas corriger un pointage.
 
 Réglages lus par la borne dans `tenant.settings` : `lateThresholdMinutes` (15), `scanDebounceSeconds`
-(30, 0 = désactivé), `kioskShowPhoto` (vrai). Un scan hors connexion transmet sa durée d'attente
+(30, 0 = désactivé), `kioskShowPhoto` (vrai), `notifyParentsOnScan` (faux ; notification dans l'application
+seulement, jamais de SMS ni d'e-mail). Un scan hors connexion transmet sa durée d'attente
 (`delay_seconds`, 24 h au plus) : le retard est calculé sur l'heure réelle du passage.
 
 ### Badges du personnel et des visiteurs, vérification (P15-L5, 2026-12-26)
