@@ -650,6 +650,7 @@
     "entries_other": "{{count}} entradas"
   },
   "badges": {
+    "print": {"classLabel": "Clase:", "registrationLabel": "Matrícula:", "versoPersonal": "Esta tarjeta es personal y debe presentarse a la entrada del centro.", "versoLost": "En caso de pérdida, avise de inmediato a la secretaría: la tarjeta será desactivada.", "validUntil": "Válida hasta el {{date}}", "formatLabel": "Formato de impresión", "formatA4": "Hoja A4 con marcas de corte", "formatPvc": "Impresora de tarjetas PVC (una tarjeta por página)", "orientationLabel": "Orientación de la tarjeta", "portrait": "Vertical", "landscape": "Horizontal", "duplexLabel": "Anverso y reverso", "hint": "Formato CR80 (85,60 × 53,98 mm). Imprima al 100 %, sin escalar; elija «Guardar como PDF» para obtener un PDF."},
     "noClass": "Sin clase",
     "badgeCreated": "Insignia creada con éxito",
     "badgeCreateError": "No se puede crear la insignia",

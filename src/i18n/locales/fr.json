@@ -732,6 +732,7 @@
         "entries_other": "{{count}} entrées"
     },
     "badges": {
+        "print": {"classLabel": "Classe :", "registrationLabel": "Matricule :", "versoPersonal": "Cette carte est personnelle et doit être présentée à l'entrée de l'établissement.", "versoLost": "En cas de perte, prévenez immédiatement le secrétariat : la carte sera désactivée.", "validUntil": "Valable jusqu'au {{date}}", "formatLabel": "Format d'impression", "formatA4": "Planche A4 avec repères de coupe", "formatPvc": "Imprimante à cartes PVC (une carte par page)", "orientationLabel": "Orientation de la carte", "portrait": "Portrait", "landscape": "Paysage", "duplexLabel": "Recto verso", "hint": "Format CR80 (85,60 × 53,98 mm). Imprimez à 100 %, sans mise à l'échelle ; choisissez « Enregistrer au format PDF » pour obtenir un PDF."},
         "noClass": "Sans classe",
         "badgeCreated": "Badge créé avec succès",
         "badgeCreateError": "Impossible de créer le badge",
