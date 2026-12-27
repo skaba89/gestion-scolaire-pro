@@ -13,7 +13,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { resolveUploadUrl } from "@/utils/url";
 import { isPlanRequiredError } from "@/lib/plan-required";
 import { PlanRequiredNotice } from "@/components/ai/PlanRequiredNotice";
-import { ChatStreamError } from "@/lib/ai-chat-response";
+import { ChatStreamError, chatErrorKey } from "@/lib/ai-chat-response";
 import { streamChatWithAI } from "@/queries/ai";
 
 interface Message {
@@ -135,7 +135,7 @@ export const ChatBot = () => {
       } else if (isPlanRequiredError(error)) {
         setMessages([...newMessages, { role: "assistant", content: "", planRequired: true }]);
       } else {
-        const message = error instanceof ChatStreamError && error.message ? error.message : t("aiChat.genericError");
+        const message = error instanceof ChatStreamError && error.message ? error.message : t(chatErrorKey(error));
         toast.error(t("aiChat.toastError"));
         setMessages([...newMessages, { role: "assistant", content: [response, message].filter(Boolean).join("\n\n"), incomplete: true }]);
       }

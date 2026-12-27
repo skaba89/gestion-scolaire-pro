@@ -3165,6 +3165,8 @@
     "viewPlans": "View plans"
   },
   "aiChat": {
+    "limitReached": "Request limit reached. Try again later or contact your administrator.",
+    "unavailable": "The AI assistant is not available for your account or school.",
       "stop": "Stop generating",
       "stopped": "Generation stopped.",
       "incomplete": "Incomplete response",
@@ -3273,6 +3275,70 @@
     }
   },
   "superAdminTenants": {
+    "capacity": {
+      "button": "Capacity and services",
+      "title": "Capacity and services",
+      "back": "Back to schools",
+      "loadError": "This school's capacity could not be loaded.",
+      "retry": "Try again",
+      "limitsTitle": "School limits",
+      "limitsText": "A school-specific limit is kept when the plan changes. Lowering a limit deletes no data: only new additions are refused.",
+      "limits": {
+        "max_students": "Students",
+        "max_teachers": "Teacher accounts",
+        "max_staff": "Staff accounts (secretary, accounting, staff)",
+        "max_ai_requests": "AI requests per month"
+      },
+      "usage": "Used: {{used}} / {{limit}}",
+      "unlimited": "Unlimited",
+      "modePlan": "Plan limit ({{limit}})",
+      "modeCustom": "School-specific limit",
+      "valueOf": "New limit: {{label}}",
+      "invalid": "Enter a whole number between 0 and {{max}}.",
+      "exceeded": "The school is already over this limit ({{used}} for {{limit}}). Nothing will be deleted, but nothing can be added.",
+      "reached": "Limit reached ({{used}} of {{limit}}): nothing can be added.",
+      "aiTitle": "AI assistant",
+      "aiText": "When off, the assistant refuses every request from this school. The monthly quota restarts on the first day of the month (UTC).",
+      "aiSwitch": "Allow the AI assistant for this school",
+      "reset": "Return to plan limits",
+      "save": "Save",
+      "saving": "Saving...",
+      "saved": "Capacity updated.",
+      "saveError": "The changes were not saved.",
+      "servicesTitle": "Service status",
+      "servicesText": "Checks that the settings are present, without sending a test message. No key is shown.",
+      "configured": "Configured",
+      "notReady": "Needs setup",
+      "services": {
+        "whatsapp": "WhatsApp",
+        "platform_email": "Platform email (invitations, passwords)",
+        "school_email": "School email (notices to families)",
+        "ai": "AI assistant"
+      },
+      "missing": {
+        "whatsapp": {
+          "whatsappPhoneId": "Meta phone number ID",
+          "whatsappAccessToken": "Meta access token",
+          "whatsappVerifyToken": "Webhook verification token",
+          "whatsappAppSecret": "Meta app secret",
+          "whatsappEnabled": "WhatsApp is turned off in the school settings"
+        },
+        "platform_email": {
+          "provider": "No sending service is configured on the server"
+        },
+        "school_email": {
+          "provider": "No sending service is configured in the school settings"
+        },
+        "ai": {
+          "provider": "No AI provider is configured on the server",
+          "disabled": "AI is turned off for this school"
+        }
+      },
+      "provider": {
+        "dsig": "Provider: DSIG gateway.",
+        "external": "External provider: questions leave the platform."
+      }
+    },
     "accessDenied": "Access denied",
     "accessDeniedText": "This page is reserved for the Super Administrator.",
     "title": "Super Admin",

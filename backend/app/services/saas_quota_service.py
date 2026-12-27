@@ -33,7 +33,7 @@ from app.models.saas import SubscriptionPlan, TenantQuotaUsage, TenantSubscripti
 from app.models.student import Student
 from app.models.tenant import Tenant
 from app.models.user import User
-from app.services.plan_catalog import PLAN_CATALOG, TRIAL_PLAN_SLUG
+from app.services.plan_catalog import PLAN_CATALOG, TRIAL_PLAN_SLUG, custom_limits
 
 
 @dataclass(frozen=True)
@@ -108,6 +108,11 @@ class SaaSQuotaService:
         return usage
 
     def get_limits(self, tenant: Tenant) -> dict[str, Any]:
+        """Limites de l'offre, remplacées par celles que la plateforme a fixées pour l'école."""
+        own = {k: v for k, v in custom_limits(tenant.settings).items() if k in _LIMIT_KEYS}
+        return {**self._plan_limits(tenant), **own}
+
+    def _plan_limits(self, tenant: Tenant) -> dict[str, Any]:
         plan = self.get_plan_for_tenant(tenant)
         if plan:
             return {
@@ -150,12 +155,14 @@ class SaaSQuotaService:
             usage = self.calculate_usage(str(tenant.id))
 
         limits = self.get_limits(tenant)
+        from app.services.capacity import current_period
+        ai_requests = usage.ai_requests_count if usage.ai_period == current_period() else 0
         decisions = [
             self._decision("students", usage.students_count, limits.get("max_students")),
             self._decision("users", usage.users_count, limits.get("max_users")),
             self._decision("campuses", usage.campuses_count, limits.get("max_campuses")),
             self._decision("storage_gb", int((usage.storage_used_mb or 0) / 1024), limits.get("max_storage_gb")),
-            self._decision("ai_requests", usage.ai_requests_count, limits.get("max_ai_requests")),
+            self._decision("ai_requests", ai_requests, limits.get("max_ai_requests")),
             self._decision("exports_today", usage.exports_count_today, limits.get("max_exports_per_day")),
         ]
         return {
@@ -169,7 +176,7 @@ class SaaSQuotaService:
                 "users_count": usage.users_count,
                 "campuses_count": usage.campuses_count,
                 "storage_used_mb": usage.storage_used_mb,
-                "ai_requests_count": usage.ai_requests_count,
+                "ai_requests_count": ai_requests,
                 "exports_count_today": usage.exports_count_today,
                 "last_calculated_at": usage.last_calculated_at.isoformat() if usage.last_calculated_at else None,
             },

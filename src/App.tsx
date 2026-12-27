@@ -52,6 +52,7 @@ const SuperAdminDashboard = lazy(() => import("./pages/superadmin/SuperAdminDash
 const SuperAdminProfile = lazy(() => import("./pages/admin/ProfileSettings"));
 const CreateTenantWithAdmin = lazy(() => import("./pages/superadmin/CreateTenantWithAdmin"));
 const SaaSDashboard = lazy(() => import("./pages/superadmin/SaaSDashboard"));
+const TenantCapacity = lazy(() => import("./pages/superadmin/TenantCapacity"));
 const SubscriptionRequests = lazy(() => import("./pages/superadmin/SubscriptionRequests"));
 const TenantAuth = lazy(() => import("./pages/TenantAuth"));
 const TenantSettings = lazy(() => import("./pages/superadmin/TenantSettings"));
@@ -152,6 +153,7 @@ const AppContent = memo(() => {
                 <Route path="subscription-requests" element={<SubscriptionRequests />} />
                 <Route path="tenants" element={<SuperAdminDashboard />} />
                 <Route path="tenants/:tenantId/settings" element={<TenantSettings />} />
+                <Route path="tenants/:tenantId/capacity" element={<TenantCapacity />} />
                 <Route path="create-tenant" element={<CreateTenantWithAdmin />} />
                 <Route path="profile" element={<SuperAdminProfile />} />
               </Route>
