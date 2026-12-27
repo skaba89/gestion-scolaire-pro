@@ -1560,7 +1560,57 @@
         "tabRequests": "Demandes",
         "tabExports": "Exports",
         "tabRisks": "Risques",
-        "confirmAnonymize": "Confirmer l'anonymisation"
+        "confirmAnonymize": "Confirmer l'anonymisation",
+        "accountless": {
+            "tab": "Sans compte",
+            "intro": "Anonymiser la fiche d'une personne inscrite qui n'a jamais eu de compte et qui a quitté l'établissement.",
+            "searchLabel": "Nom ou matricule",
+            "noResult": "Aucune fiche sans compte ne correspond.",
+            "examine": "Examiner",
+            "back": "Retour aux résultats",
+            "previewTitle": "Aperçu de l'anonymisation",
+            "erasedTitle": "Sera effacé",
+            "keptTitle": "Sera conservé",
+            "manualTitle": "À vérifier à la main : un nom peut y figurer",
+            "irreversible": "Cette action est irréversible.",
+            "originLabel": "Qui fait la demande ?",
+            "originPlaceholder": "Choisir…",
+            "reasonHelp": "Le motif est journalisé : n'y écrivez pas le nom de la personne.",
+            "confirmLabel": "Pour confirmer, saisissez le matricule {{value}}",
+            "done": "Fiche anonymisée",
+            "filesToCheck": "Fichiers à vérifier à la main : {{count}}",
+            "erased": {
+                "identity": "Nom, contacts, adresse, parents, jour et mois de naissance",
+                "photo": "Photo",
+                "admission_applications": "Candidatures et leurs documents",
+                "badges": "Cartes et badges",
+                "notification_events": "Coordonnées des notifications envoyées",
+                "parent_links": "Liens avec un compte parent"
+            },
+            "kept": {
+                "registration": "Matricule",
+                "invoices": "Factures",
+                "payments": "Paiements",
+                "grades": "Notes",
+                "attendance": "Présences",
+                "enrollments": "Inscriptions"
+            },
+            "manual": {
+                "invoices": "Factures avec texte ou PDF",
+                "payments": "Paiements avec note ou reçu",
+                "notifications": "Notifications citant le nom",
+                "incidents": "Incidents",
+                "early_warnings": "Alertes",
+                "appointments": "Rendez-vous avec notes",
+                "message_threads": "Conversations",
+                "homework_submissions": "Devoirs rendus"
+            },
+            "origin": {
+                "LEGAL_GUARDIAN": "Représentant légal",
+                "ADULT_STUDENT": "La personne elle-même, majeure",
+                "SCHOOL": "L'établissement"
+            }
+        }
     },
     "videoMeetings": {
         "pageTitle": "Réunions Vidéo",
