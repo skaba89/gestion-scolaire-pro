@@ -54,6 +54,7 @@ from app.services.subscription_maintenance import (
     expire_overdue_subscriptions,
 )
 from app.services.plan_catalog import (
+    custom_limits,
     TRIAL_PLAN_SLUG,
     clear_subscription_ended,
     is_on_quote,
@@ -280,15 +281,17 @@ async def request_subscription(
 
     tenant = _get_tenant(db, str(tenant_id))
 
-    if plan.max_students is not None:
+    # Une limite d'élèves fixée par la plateforme pour cette école remplace celle de l'offre.
+    max_students = custom_limits(tenant.settings).get("max_students", plan.max_students)
+    if max_students is not None:
         students_count = (
             db.query(func.count(Student.id)).filter(Student.tenant_id == str(tenant_id)).scalar() or 0
         )
-        if students_count > plan.max_students:
+        if students_count > max_students:
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    f"L'offre {plan.name} est limitée à {plan.max_students} élèves ; "
+                    f"L'offre {plan.name} est limitée à {max_students} élèves ; "
                     f"votre établissement en compte {students_count}. Choisissez une offre supérieure."
                 ),
             )

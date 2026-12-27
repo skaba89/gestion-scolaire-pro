@@ -917,6 +917,22 @@ enfants ; `student_id` d'une autre famille → 403 ; sans enfant lié → liste
 vide. Aucun autre rôle non privilégié ne détient `payments:read`.
 Tests : `backend/tests/test_parent_finance_scope.py` (26 cas).
 
+## Capacités et services d'une école — 2026-12-27
+
+| Route | Rôle | Effet |
+|---|---|---|
+| `GET /platform/tenants/{id}/capacity/` | SUPER_ADMIN (403 sinon) | limites, usage, état de WhatsApp, de l'e-mail et de l'IA (noms de réglages manquants, jamais une valeur) |
+| `PATCH /platform/tenants/{id}/capacity/` | SUPER_ADMIN (403 sinon) | limites propres à l'école, activation de l'IA ; audit `UPDATE_CAPACITY` |
+
+- Réglage dans `tenants.settings.platform_capacity`, clé protégée : une école ne peut pas l'écrire. Une limite propre survit au changement d'offre.
+- Une limite propre d'élèves vaut pour la création, l'import et la conversion d'une admission. La limite d'**offre** reste
+  contrôlée à la création individuelle seulement, comme avant.
+- Enseignants (rôle TEACHER) et personnel (STAFF, SECRETARY, ACCOUNTANT) : contrôle à l'attribution du rôle et à l'import, 409 au-delà ;
+  aucune limite tant que la plateforme n'en fixe pas.
+- IA : quota mensuel (`tenant_quota_usage.ai_period`, mois UTC), 429 au-delà ; les réponses locales ne sont pas décomptées. IA coupée : 403.
+
+Tests : `backend/tests/test_platform_capacity.py`.
+
 ## IA (`POST /ai/chat`, `POST /ai/audit`) — 2026-10-25
 
 Chaque appel consomme le quota Groq partagé de la plateforme. Les deux routes

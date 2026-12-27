@@ -3165,6 +3165,8 @@
         "viewPlans": "Voir les offres"
     },
     "aiChat": {
+        "limitReached": "Limite de demandes atteinte. Réessayez plus tard ou contactez votre administrateur.",
+        "unavailable": "L'assistant IA n'est pas disponible pour votre compte ou votre établissement.",
         "stop": "Arrêter la génération",
         "stopped": "Génération arrêtée.",
         "incomplete": "Réponse incomplète",
@@ -3273,6 +3275,70 @@
         }
     },
     "superAdminTenants": {
+        "capacity": {
+            "button": "Capacités et services",
+            "title": "Capacités et services",
+            "back": "Retour aux établissements",
+            "loadError": "Impossible de charger les capacités de cet établissement.",
+            "retry": "Réessayer",
+            "limitsTitle": "Limites de l'établissement",
+            "limitsText": "Une limite propre à l'école est conservée quand le forfait change. Diminuer une limite ne supprime aucune donnée : seuls les nouveaux ajouts sont refusés.",
+            "limits": {
+                "max_students": "Élèves",
+                "max_teachers": "Comptes enseignants",
+                "max_staff": "Comptes du personnel (secrétariat, comptabilité, personnel)",
+                "max_ai_requests": "Demandes à l'IA par mois"
+            },
+            "usage": "Utilisé : {{used}} / {{limit}}",
+            "unlimited": "Illimité",
+            "modePlan": "Limite du forfait ({{limit}})",
+            "modeCustom": "Limite propre à l'école",
+            "valueOf": "Nouvelle limite : {{label}}",
+            "invalid": "Saisissez un nombre entier entre 0 et {{max}}.",
+            "exceeded": "L'école dépasse déjà cette limite ({{used}} pour {{limit}}). Rien ne sera supprimé, mais aucun ajout ne sera possible.",
+            "reached": "Limite atteinte ({{used}} sur {{limit}}) : aucun ajout ne sera possible.",
+            "aiTitle": "Assistant IA",
+            "aiText": "Coupé, l'assistant refuse toutes les demandes de cette école. Le quota mensuel repart à zéro le premier jour du mois (UTC).",
+            "aiSwitch": "Autoriser l'assistant IA pour cette école",
+            "reset": "Revenir aux limites du forfait",
+            "save": "Enregistrer",
+            "saving": "Enregistrement...",
+            "saved": "Capacités mises à jour.",
+            "saveError": "Les modifications n'ont pas été enregistrées.",
+            "servicesTitle": "État des services",
+            "servicesText": "Vérifie que les réglages sont présents, sans envoyer de message d'essai. Aucune clé n'est affichée.",
+            "configured": "Configuré",
+            "notReady": "À configurer",
+            "services": {
+                "whatsapp": "WhatsApp",
+                "platform_email": "E-mails de la plateforme (invitations, mots de passe)",
+                "school_email": "E-mails de l'école (avis aux familles)",
+                "ai": "Assistant IA"
+            },
+            "missing": {
+                "whatsapp": {
+                    "whatsappPhoneId": "Identifiant du numéro de téléphone Meta",
+                    "whatsappAccessToken": "Jeton d'accès Meta",
+                    "whatsappVerifyToken": "Jeton de vérification du webhook",
+                    "whatsappAppSecret": "Clé secrète de l'application Meta",
+                    "whatsappEnabled": "WhatsApp est désactivé dans les paramètres de l'école"
+                },
+                "platform_email": {
+                    "provider": "Aucun service d'envoi configuré sur le serveur"
+                },
+                "school_email": {
+                    "provider": "Aucun service d'envoi configuré dans les paramètres de l'école"
+                },
+                "ai": {
+                    "provider": "Aucun fournisseur d'IA configuré sur le serveur",
+                    "disabled": "L'IA est coupée pour cette école"
+                }
+            },
+            "provider": {
+                "dsig": "Fournisseur : passerelle DSIG.",
+                "external": "Fournisseur externe : les questions quittent la plateforme."
+            }
+        },
         "accessDenied": "Accès refusé",
         "accessDeniedText": "Cette page est réservée au Super Administrateur.",
         "title": "Super Admin",

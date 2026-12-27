@@ -743,6 +743,9 @@ def convert_to_student(
             parent_phone=app["parent_phone"], parent_email=(app.get("parent_email") or "").strip() or None,
         )
 
+    from app.services import capacity
+    capacity.require_place(db, tenant_id, "max_students")
+
     student = None
     if payload.registration_number:
         try:

@@ -14,6 +14,7 @@ from app.core.security import get_current_user, require_permission, ROLE_PERMISS
 from app.core.config import settings
 from app.utils.audit import log_audit
 from app.models import Student, User, UserRole
+from app.services import capacity
 import logging
 
 logger = logging.getLogger(__name__)
@@ -408,11 +409,13 @@ def assign_role_direct(
     if body.role in {"SUPER_ADMIN", "TENANT_ADMIN"} and "SUPER_ADMIN" not in current_user.get("roles", []):
         raise HTTPException(status_code=403, detail="Only SUPER_ADMIN can assign privileged roles")
     _require_user_in_tenant(db, body.user_id, tid)
+    capacity.require_role_places(db, tid, [body.role], user_id=body.user_id)
     try:
         db.execute(text("""
-            INSERT INTO user_roles (user_id, tenant_id, role, created_at)
-            VALUES (:user_id, :tenant_id, :role, NOW())
-            ON CONFLICT DO NOTHING
+            INSERT INTO user_roles (id, user_id, tenant_id, role, created_at, updated_at)
+            SELECT gen_random_uuid(), :user_id, :tenant_id, CAST(:role AS VARCHAR), NOW(), NOW()
+            WHERE NOT EXISTS (SELECT 1 FROM user_roles
+                              WHERE user_id = :user_id AND tenant_id = :tenant_id AND role = CAST(:role AS VARCHAR))
         """), {"user_id": body.user_id, "tenant_id": tid, "role": body.role})
         db.commit()
         return {
@@ -943,6 +946,7 @@ def update_user_roles(
                 detail="Only SUPER_ADMIN can modify privileged role assignments",
             )
 
+    capacity.require_role_places(db, tenant_id, body.roles, user_id=user_id)
     # Replace roles
     db.execute(
         text("DELETE FROM user_roles WHERE user_id = :user_id AND tenant_id = :tenant_id"),
@@ -951,9 +955,10 @@ def update_user_roles(
     for role in body.roles:
         db.execute(
             text("""
-                INSERT INTO user_roles (user_id, tenant_id, role, created_at)
-                VALUES (:user_id, :tenant_id, :role, NOW())
-                ON CONFLICT DO NOTHING
+                INSERT INTO user_roles (id, user_id, tenant_id, role, created_at, updated_at)
+                SELECT gen_random_uuid(), :user_id, :tenant_id, CAST(:role AS VARCHAR), NOW(), NOW()
+                WHERE NOT EXISTS (SELECT 1 FROM user_roles
+                                  WHERE user_id = :user_id AND tenant_id = :tenant_id AND role = CAST(:role AS VARCHAR))
             """),
             {"user_id": user_id, "tenant_id": tenant_id, "role": role}
         )
@@ -1017,12 +1022,14 @@ def assign_role(
     ).fetchone()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Role already assigned to this user")
+    capacity.require_role_places(db, tenant_id, [body.role], user_id=user_id)
 
     db.execute(
         text("""
-            INSERT INTO user_roles (user_id, tenant_id, role, created_at)
-            VALUES (:user_id, :tenant_id, :role, NOW())
-            ON CONFLICT DO NOTHING
+            INSERT INTO user_roles (id, user_id, tenant_id, role, created_at, updated_at)
+            SELECT gen_random_uuid(), :user_id, :tenant_id, CAST(:role AS VARCHAR), NOW(), NOW()
+            WHERE NOT EXISTS (SELECT 1 FROM user_roles
+                              WHERE user_id = :user_id AND tenant_id = :tenant_id AND role = CAST(:role AS VARCHAR))
         """),
         {"user_id": user_id, "tenant_id": tenant_id, "role": body.role}
     )
@@ -1355,6 +1362,7 @@ async def create_user(
     # Platform-wide check (strict RLS would only show this tenant's users).
     if find_user_by_email_in_any_tenant(db, normalized_email):
         raise HTTPException(status_code=409, detail="User with this email already exists")
+    capacity.require_role_places(db, tenant_id, body.roles)
 
     if body.password:
         raw_password = body.password

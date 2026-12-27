@@ -58,6 +58,9 @@ def run_teacher_import(
     error_rows = []
     emails_in_batch: set[str] = set()
 
+    from app.services import capacity
+    places = capacity.remaining(db, tenant_id, "max_teachers")
+
     for i, row in enumerate(rows, start=2):
         try:
             def get(field: str) -> str:
@@ -102,6 +105,11 @@ def run_teacher_import(
             dob = parse_date(dob_str) if dob_str else None
             if dob_str and dob is None:
                 error_rows.append({"row": i, "error": f"Date de naissance invalide: '{dob_str}' (ignorée)", "data": dict(row)})
+
+            if places is not None and created >= places:
+                skipped += 1
+                error_rows.append({"row": i, "error": capacity.limit_reached_message("max_teachers"), "data": dict(row)})
+                continue
 
             teacher = User(
                 tenant_id=tenant_id,

@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenant } from "@/contexts/TenantContext";
 import { streamChatWithAI } from "@/queries/ai";
-import { ChatStreamError } from "@/lib/ai-chat-response";
+import { ChatStreamError, chatErrorKey } from "@/lib/ai-chat-response";
 import { isPlanRequiredError } from "@/lib/plan-required";
 import { PlanRequiredNotice } from "./PlanRequiredNotice";
 
@@ -129,7 +129,7 @@ export const AIChatWidget = () => {
       } else if (isPlanRequiredError(error)) {
         setMessages([...updatedMessages, PLAN_REQUIRED_MESSAGE]);
       } else {
-        const message = error instanceof ChatStreamError && error.message ? error.message : t("aiChat.genericError");
+        const message = error instanceof ChatStreamError && error.message ? error.message : t(chatErrorKey(error));
         setMessages([...updatedMessages, { role: "assistant", content: [response, message].filter(Boolean).join("\n\n"), isError: true, incomplete: true }]);
         toast.error(t("aiChat.toastError"));
       }
