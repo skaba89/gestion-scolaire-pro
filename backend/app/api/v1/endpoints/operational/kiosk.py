@@ -31,6 +31,7 @@ from app.core.security import require_permission
 from app.core.tenant_resolution import enter_tenant_context_or_404, resolve_current_tenant_id
 from app.models import KioskDevice, Room, Student, StudentCheckIn, Tenant
 from app.schemas.kiosk import KioskDeviceCreate, KioskDeviceCreated, KioskDeviceInDB, KioskScanRequest
+from app.services import badge_absence
 from app.services import scan_notifications, scan_rules
 from app.utils.audit import log_audit
 
@@ -159,7 +160,8 @@ def _find_current_slot_for_room(db: Session, *, tenant_id, room_id, now: datetim
     }).mappings().first()
 
 
-def _auto_mark_attendance(db: Session, *, tenant_id, student_id, slot: dict, today, late: int = 0) -> bool:
+def _auto_mark_attendance(db: Session, *, tenant_id, student_id, slot: dict, today, late: int = 0,
+                          scanned_at: Optional[datetime] = None) -> bool:
     """Marks the student PRESENT (or LATE, when `late` minutes > 0) for the
     course currently in session in the badged room, unless already enrolled elsewhere or already recorded
     for today (never overwrites a teacher's own manual entry — same
@@ -172,6 +174,9 @@ def _auto_mark_attendance(db: Session, *, tenant_id, student_id, slot: dict, tod
     """), {"tenant_id": tenant_id, "student_id": student_id, "class_id": slot["class_id"]}).first()
     if not enrolled:
         return False
+    if scanned_at is not None:   # badge arrivé en différé : il contredit l'absence automatique du même cours
+        badge_absence.drop_automatic_absence(db, tenant_id=tenant_id, student_id=student_id, day=today,
+                                             subject_id=slot["subject_id"], scanned_at=scanned_at)
 
     existing = db.execute(text("""
         SELECT id FROM attendance
@@ -459,6 +464,7 @@ def kiosk_scan(
         late = scan_rules.late_minutes(now, slot["start_time"], scan_rules.late_threshold_minutes(tenant.settings))
         attendance_marked = _auto_mark_attendance(
             db, tenant_id=device.tenant_id, student_id=student.id, slot=slot, today=now.date(), late=late,
+            scanned_at=now,
         )
         subject = db.execute(text("SELECT name FROM subjects WHERE id = :id"), {"id": slot["subject_id"]}).scalar()
         course_name = subject

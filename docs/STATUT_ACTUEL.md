@@ -1723,3 +1723,9 @@ La règle métier de l’auto-pointage reste à valider.
   personnel et des visiteurs, retards, correction auditée, scans hors connexion, vérification,
   notification facultative des parents. Contrôle final, limites et points à connaître avant un
   déploiement : `docs/P15_BADGES_QA.md`. La démonstration contient L1 à L6.
+
+- **2026-12-26 — production sur `649c6495` (badges P15 complets, migrations jusqu'à `20261226_0001`).**
+  Interruption d'environ 15 s ; retour arrière par `images-rollback.sh restaurer 93ada99b`.
+- **2026-12-26 — P16, absence automatique par badge (DEV, non déployée, désactivée par défaut).**
+  Réglage `autoAbsenceFromBadge` : 30 min après la fin d'un cours, l'inscrit qui n'a pas badgé dans la salle est
+  marqué absent. Règles et cas exclus : `docs/PERMISSIONS_MATRIX.md`. Aucune migration.
