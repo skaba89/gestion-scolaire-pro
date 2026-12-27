@@ -220,6 +220,9 @@ def run_student_import(
     skipped = 0
     error_rows = []
 
+    from app.services import capacity
+    places = capacity.remaining(db, tenant_id, "max_students")
+
     for i, row in enumerate(rows, start=2):
         try:
             def get(field: str) -> str:
@@ -297,6 +300,11 @@ def run_student_import(
             except ValidationError as exc:
                 skipped += 1
                 error_rows.append({"row": i, "error": " ; ".join(schema_errors(exc)), "data": dict(row)})
+                continue
+
+            if places is not None and created >= places:
+                skipped += 1
+                error_rows.append({"row": i, "error": capacity.limit_reached_message("max_students"), "data": dict(row)})
                 continue
 
             # Point de sauvegarde par ligne : une erreur inattendue n'annule

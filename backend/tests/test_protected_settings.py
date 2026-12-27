@@ -19,14 +19,16 @@ STORED = {
     "lmd_validation_rules": {"revision": "r1", "rules": {"a": 1}},
     "quotas": {"max_students": 500, "max_storage_mb": 1024},
     "subscription_ended_at": "2026-01-01T00:00:00",
+    "platform_capacity": {"limits": {"max_students": 700}, "ai_enabled": False},
 }
 OTHER = {
     "academic_rules": {"default": {"passing_grade": 0}},
     "lmd_validation_rules": {"revision": "r2", "rules": {}},
     "quotas": {"max_students": None, "max_storage_mb": None},
     "subscription_ended_at": "2099-01-01T00:00:00",
+    "platform_capacity": {"limits": {"max_students": None}, "ai_enabled": True},
 }
-BILLING = ["quotas", "subscription_ended_at"]
+BILLING = ["quotas", "subscription_ended_at", "platform_capacity"]
 # PATCH /settings/ refuse déjà (422) les règles académiques et LMD ; PATCH /{id}/ les acceptait.
 CASES = [("{id}/", key) for key in STORED] + [("settings/", key) for key in BILLING]
 
@@ -105,7 +107,8 @@ def test_the_end_of_the_subscription_cannot_be_prepared_in_advance(path):
 
 
 def test_billing_still_updates_its_own_values():
-    tid = _school(dict(STORED))
+    # Une limite propre à l'école l'emporterait sur celle de l'offre (test_platform_capacity.py).
+    tid = _school({key: value for key, value in STORED.items() if key != "platform_capacity"})
     with SessionLocal() as db:
         tenant = db.get(Tenant, uuid.UUID(tid))
         apply_quota_limits(tenant, 2000, 50)

@@ -1270,6 +1270,8 @@ async def create_tenant_admin_user(
     # The new account and its role belong to this tenant: write them under
     # its RLS context (WITH CHECK), as for the other SUPER_ADMIN routes (#278).
     enter_tenant_context_or_404(db, tenant.id)
+    from app.services import capacity
+    capacity.require_role_places(db, tenant.id, [body.role])
 
     import secrets
     from app.core.security import get_password_hash

@@ -12,6 +12,7 @@ from contextlib import aclosing
 from typing import Any, AsyncIterator, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from slowapi import Limiter
@@ -20,6 +21,7 @@ from app.core.client_ip import get_client_ip
 from app.core.security import get_current_user, require_permission, require_plan, user_has_permission
 from app.core.config import settings
 from app.services.ai_business_assistant import BUSINESS_MODEL, answer_local
+from app.services import capacity
 from app.services.groq_service import groq_service, DsigGatewayError
 
 logger = logging.getLogger(__name__)
@@ -187,6 +189,19 @@ def _server_platform_name(current_user: dict) -> str:
 # génération réelle n'existe pour les leçons (non enregistrées côté serveur).
 
 
+async def _require_ai_enabled(current_user: dict = Depends(get_current_user)) -> None:
+    """IA coupée par la plateforme pour cette école (page « Capacités et services »)."""
+    if tenant_id := current_user.get("tenant_id"):
+        await run_in_threadpool(capacity.require_ai_enabled, str(tenant_id))
+
+
+async def _count_request(current_user: dict) -> None:
+    """Juste avant l'appel au fournisseur : ni réponse locale, ni IA non configurée ne sont décomptées."""
+    tenant_id = current_user.get("tenant_id")
+    if tenant_id and groq_service.provider_kind:
+        await run_in_threadpool(capacity.consume_ai_request, str(tenant_id))
+
+
 @router.post("/chat")
 @limiter.limit("20/minute")
 async def chat(
@@ -194,6 +209,7 @@ async def chat(
     body: ChatRequest | ChatRequestV2,
     current_user: dict = Depends(_chat_user),
     _plan: dict = Depends(require_plan("standard")),
+    _ai: None = Depends(_require_ai_enabled),
 ):
     """
     Chat support endpoint.
@@ -274,6 +290,8 @@ async def chat(
             },
         )
 
+    await _count_request(current_user)
+
     if stream:
         chunks = await groq_service.chat_completion(
             message=message,
@@ -340,6 +358,7 @@ async def audit(
     req: AuditRequest,
     current_user: dict = Depends(_audit_user),
     _plan: dict = Depends(require_plan("standard")),
+    _ai: None = Depends(_require_ai_enabled),
 ):
     """
     Audit analysis endpoint.
@@ -364,6 +383,8 @@ async def audit(
         platform_name,
         req.stream,
     )
+
+    await _count_request(current_user)
 
     if req.stream:
         chunks = await groq_service.audit_analysis(

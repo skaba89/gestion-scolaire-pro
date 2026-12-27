@@ -45,6 +45,8 @@ class _FakeSession:
 
 
 class _FakeGroq:
+    provider_kind = None  # le décompte mensuel est vérifié dans test_platform_capacity.py
+
     def __init__(self):
         self.calls: list[dict] = []
 

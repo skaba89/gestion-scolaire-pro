@@ -3241,6 +3241,8 @@
     "viewPlans": "查看套餐"
   },
   "aiChat": {
+    "limitReached": "已达到请求上限。请稍后重试或联系管理员。",
+    "unavailable": "您的账户或学校无法使用 AI 助手。",
       "stop": "停止生成",
       "stopped": "生成已停止。",
       "incomplete": "回复不完整",
@@ -3349,6 +3351,70 @@
     }
   },
   "superAdminTenants": {
+    "capacity": {
+      "button": "容量与服务",
+      "title": "容量与服务",
+      "back": "返回学校列表",
+      "loadError": "无法加载该学校的容量。",
+      "retry": "重试",
+      "limitsTitle": "学校限额",
+      "limitsText": "更换套餐时会保留学校的专属限额。降低限额不会删除任何数据，只会拒绝新增。",
+      "limits": {
+        "max_students": "学生",
+        "max_teachers": "教师账户",
+        "max_staff": "员工账户（秘书、会计、员工）",
+        "max_ai_requests": "每月 AI 请求数"
+      },
+      "usage": "已用：{{used}} / {{limit}}",
+      "unlimited": "不限",
+      "modePlan": "套餐限额（{{limit}}）",
+      "modeCustom": "学校专属限额",
+      "valueOf": "新限额：{{label}}",
+      "invalid": "请输入 0 到 {{max}} 之间的整数。",
+      "exceeded": "学校已超过该限额（{{used}}，限额 {{limit}}）。不会删除任何内容，但无法新增。",
+      "reached": "已达到限额（{{used}}/{{limit}}）：无法新增。",
+      "aiTitle": "AI 助手",
+      "aiText": "关闭后，助手会拒绝该学校的所有请求。每月配额在每月第一天（UTC）重置。",
+      "aiSwitch": "允许该学校使用 AI 助手",
+      "reset": "恢复套餐限额",
+      "save": "保存",
+      "saving": "正在保存...",
+      "saved": "容量已更新。",
+      "saveError": "更改未保存。",
+      "servicesTitle": "服务状态",
+      "servicesText": "仅检查设置是否存在，不发送测试消息。不显示任何密钥。",
+      "configured": "已配置",
+      "notReady": "待配置",
+      "services": {
+        "whatsapp": "WhatsApp",
+        "platform_email": "平台邮件（邀请、密码）",
+        "school_email": "学校邮件（家庭通知）",
+        "ai": "AI 助手"
+      },
+      "missing": {
+        "whatsapp": {
+          "whatsappPhoneId": "Meta 电话号码 ID",
+          "whatsappAccessToken": "Meta 访问令牌",
+          "whatsappVerifyToken": "Webhook 验证令牌",
+          "whatsappAppSecret": "Meta 应用密钥",
+          "whatsappEnabled": "学校设置中已关闭 WhatsApp"
+        },
+        "platform_email": {
+          "provider": "服务器未配置发送服务"
+        },
+        "school_email": {
+          "provider": "学校设置中未配置发送服务"
+        },
+        "ai": {
+          "provider": "服务器未配置 AI 提供商",
+          "disabled": "该学校的 AI 已关闭"
+        }
+      },
+      "provider": {
+        "dsig": "提供商：DSIG 网关。",
+        "external": "外部提供商：问题会离开平台。"
+      }
+    },
     "accessDenied": "拒绝访问",
     "accessDeniedText": "此页面仅限超级管理员访问。",
     "title": "超级管理员",
