@@ -11,6 +11,9 @@ reused across test runs would silently resolve to a stale tenant left
 over from a previous run instead of the one this test just created.
 """
 import datetime
+import json
+import hmac
+import hashlib
 import uuid
 
 from conftest import get_test_client
@@ -27,6 +30,15 @@ from app.models.tenant import Tenant  # noqa: E402
 from app.models.user import User  # noqa: E402
 
 WEBHOOK_URL = "/api/v1/whatsapp/webhook/"
+APP_SECRET = "test-app-secret"
+
+
+def _post_webhook(payload: dict):
+    """Envoi signé comme le fait Meta : la signature est obligatoire partout."""
+    body = json.dumps(payload).encode()
+    signature = "sha256=" + hmac.new(APP_SECRET.encode(), body, hashlib.sha256).hexdigest()
+    return client.post(WEBHOOK_URL, content=body,
+                       headers={"Content-Type": "application/json", "X-Hub-Signature-256": signature})
 
 
 def _phone_number_id() -> str:
@@ -35,6 +47,7 @@ def _phone_number_id() -> str:
 
 
 def _make_tenant(**settings) -> str:
+    settings.setdefault("whatsappAppSecret", APP_SECRET)
     tenant_id = str(uuid.uuid4())
     with SessionLocal() as db:
         db.add(Tenant(
@@ -83,7 +96,7 @@ class TestInboundMessagePersistence:
         parent_id = _make_parent(tenant_id, "+224623456789")
         mid = f"wamid.{uuid.uuid4().hex}"
 
-        resp = client.post(WEBHOOK_URL, json=_inbound_payload(
+        resp = _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224623456789",
             text="Bonjour, mon enfant est malade aujourd'hui.", message_id=mid,
         ))
@@ -123,7 +136,7 @@ class TestInboundMessagePersistence:
             db.commit()
 
         mid = f"wamid.{uuid.uuid4().hex}"
-        resp = client.post(WEBHOOK_URL, json=_inbound_payload(
+        resp = _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224611112222",
             text="Merci pour le bulletin.", message_id=mid,
         ))
@@ -141,11 +154,11 @@ class TestInboundMessagePersistence:
 
         mid1 = f"wamid.{uuid.uuid4().hex}"
         mid2 = f"wamid.{uuid.uuid4().hex}"
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224699998888",
             text="Premier message", message_id=mid1,
         ))
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224699998888",
             text="Deuxième message", message_id=mid2,
         ))
@@ -169,7 +182,7 @@ class TestInboundMessagePersistence:
         _make_tenant(whatsappPhoneId=pnid)
         mid = f"wamid.{uuid.uuid4().hex}"
 
-        resp = client.post(WEBHOOK_URL, json=_inbound_payload(
+        resp = _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224600000000",
             text="Qui êtes-vous ?", message_id=mid,
         ))
@@ -194,8 +207,8 @@ class TestInboundMessagePersistence:
             text="Bonjour", message_id=mid,
         )
 
-        resp1 = client.post(WEBHOOK_URL, json=payload)
-        resp2 = client.post(WEBHOOK_URL, json=payload)
+        resp1 = _post_webhook(payload)
+        resp2 = _post_webhook(payload)
         assert resp1.status_code == 200
         assert resp2.status_code == 200
         assert resp1.json()["messages_persisted"] == 1
@@ -207,7 +220,7 @@ class TestInboundMessagePersistence:
 
     def test_unresolved_tenant_counts_as_unmatched_not_error(self):
         mid = f"wamid.{uuid.uuid4().hex}"
-        resp = client.post(WEBHOOK_URL, json=_inbound_payload(
+        resp = _post_webhook(_inbound_payload(
             phone_number_id="not-any-tenants-phone-id", from_phone="224600000000",
             text="Test", message_id=mid,
         ))
@@ -227,7 +240,7 @@ class TestUnknownSenderThreadIsolation:
         _make_tenant(whatsappPhoneId=pnid)
         mid = f"wamid.{uuid.uuid4().hex}"
 
-        resp = client.post(WEBHOOK_URL, json=_inbound_payload(
+        resp = _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224700000001",
             text="Bonjour A", message_id=mid,
         ))
@@ -246,11 +259,11 @@ class TestUnknownSenderThreadIsolation:
         mid_a = f"wamid.{uuid.uuid4().hex}"
         mid_b = f"wamid.{uuid.uuid4().hex}"
 
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224700000002",
             text="Bonjour A", message_id=mid_a,
         ))
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224700000003",
             text="Bonjour B", message_id=mid_b,
         ))
@@ -270,11 +283,11 @@ class TestUnknownSenderThreadIsolation:
         mid1 = f"wamid.{uuid.uuid4().hex}"
         mid2 = f"wamid.{uuid.uuid4().hex}"
 
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224700000004",
             text="Premier message", message_id=mid1,
         ))
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224700000004",
             text="Deuxième message", message_id=mid2,
         ))
@@ -290,7 +303,7 @@ class TestUnknownSenderThreadIsolation:
         mid = f"wamid.{uuid.uuid4().hex}"
         phone = "224700000005"
 
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone=phone,
             text="Bonjour", message_id=mid,
         ))
@@ -308,7 +321,7 @@ class TestUnknownSenderThreadIsolation:
         mid = f"wamid.{uuid.uuid4().hex}"
         phone = "224700000006"
 
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone=phone,
             text="Bonjour", message_id=mid,
         ))
@@ -328,11 +341,11 @@ class TestUnknownSenderThreadIsolation:
         mid1 = f"wamid.{uuid.uuid4().hex}"
         mid2 = f"wamid.{uuid.uuid4().hex}"
 
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224700000007",
             text="Premier message", message_id=mid1,
         ))
-        client.post(WEBHOOK_URL, json=_inbound_payload(
+        _post_webhook(_inbound_payload(
             phone_number_id=pnid, from_phone="224700000007",
             text="Deuxième message", message_id=mid2,
         ))
@@ -360,7 +373,7 @@ class TestNonTextMessageType:
                 "messages": [{"id": mid, "from": "224688887777", "type": "image"}],
             }}]}]
         }
-        resp = client.post(WEBHOOK_URL, json=payload)
+        resp = _post_webhook(payload)
         assert resp.status_code == 200, resp.text
         assert resp.json()["messages_persisted"] == 1
 
