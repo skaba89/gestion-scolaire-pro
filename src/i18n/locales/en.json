@@ -3328,7 +3328,16 @@
       "current": "Current plan:",
       "next": "New plan",
       "saving": "Saving...",
-      "save": "Save"
+      "save": "Save",
+      "status": "Status",
+      "trialEnd": "Trial end (UTC)",
+      "extend": "Extend by {{days}} days",
+      "endRequired": "Choose an end date from today onwards.",
+      "trialOver": "The trial is over: the institution's access is limited or blocked. Changing only the plan does not restore it.",
+      "trialOverShort": "Trial over",
+      "hintTrial": "Full access until the end date, with no revenue counted.",
+      "hintActive": "Full access with no end date, counted as revenue. Use only once payment is received.",
+      "hintEnded": "Read-only, then the institution is blocked when the grace period ends."
     },
     "toggle": {
       "deactivated": "Institution {{name}} deactivated. Every session has been revoked.",
