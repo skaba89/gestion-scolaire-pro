@@ -8,12 +8,9 @@ d'orchestration (`whatsapp_service.py`), jobs Arq. Testé.
 **Étape 2 (livrée)** : endpoint webhook `GET/POST /api/v1/whatsapp/webhook/`
 — validation Meta, réception des statuts (idempotente), vérification de
 signature HMAC-SHA256 (`X-Hub-Signature-256`).
-**En production/staging (`ENVIRONMENT=production|staging`), la signature
-est obligatoire** : un tenant résolu sans `whatsappAppSecret` configuré, ou
-une requête sans en-tête `X-Hub-Signature-256` valide, est rejetée avec un
-403 — voir `app/api/v1/endpoints/core/whatsapp_webhook.py::_is_production()`.
-Hors production (dev/CI), un secret absent est encore accepté mais loggé
-bruyamment en WARNING, pour ne jamais s'appuyer dessus silencieusement.
+**La signature est obligatoire dans tous les environnements**, sans dépendre
+d'`ENVIRONMENT` : un tenant résolu sans `whatsappAppSecret` configuré, ou une
+requête sans en-tête `X-Hub-Signature-256` valide, est rejeté avec un 403.
 Testé.
 
 **Étape 3 (livrée)** : `GET/PATCH /api/v1/notifications/settings/` et
@@ -107,17 +104,16 @@ plateforme :
   "whatsappAccessToken": "EAAxxxxx...",
   "whatsappPhoneId": "1234567890",
   "whatsappVerifyToken": "un-secret-choisi-par-vous",
-  "whatsappAppSecret": "app-secret-meta-optionnel-en-dev-obligatoire-en-prod"
+  "whatsappAppSecret": "app-secret-meta-obligatoire"
 }
 ```
 
 - `whatsappVerifyToken` : requis pour que le handshake GET Meta fonctionne
   (Meta → Configuration → Webhook → "Verify Token", même valeur des deux
   côtés).
-- `whatsappAppSecret` : **obligatoire en production/staging** (voir Étape 2
-  ci-dessus), optionnel en dev. Active la vérification de signature HMAC
+- `whatsappAppSecret` : **obligatoire** (voir Étape 2 ci-dessus). Active la vérification de signature HMAC
   sur chaque événement POST (Meta → Paramètres de l'app → "App Secret").
-  Sans lui en production, chaque webhook entrant est rejeté avec un 403.
+  Sans lui, chaque webhook entrant est rejeté avec un 403.
 
 À ajouter dans une prochaine étape : `whatsappBusinessAccountId`,
 `whatsappDefaultLanguage`.
@@ -244,6 +240,5 @@ non identifié) ; `message_items` est un message dans un sens ou l'autre.
 - **"you can only send template messages"** hors template : la fenêtre de
   24h après le dernier message du parent est dépassée — seul un template
   approuvé peut relancer la conversation.
-- **403 "App secret not configured" en production** : `whatsappAppSecret`
-  n'est pas renseigné pour ce tenant — obligatoire dès que
-  `ENVIRONMENT=production` ou `staging` (voir Configuration ci-dessus).
+- **403 "App secret not configured"** : `whatsappAppSecret`
+  n'est pas renseigné pour ce tenant (voir Configuration ci-dessus).

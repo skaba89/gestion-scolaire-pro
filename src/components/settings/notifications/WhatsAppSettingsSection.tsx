@@ -236,11 +236,11 @@ export function WhatsAppSettingsSection({
             <div className="mt-3">
               <SecretInput
                 id="waAppSecret"
-                label="App Secret (recommandé)"
+                label="App Secret (obligatoire pour recevoir)"
                 value={appSecret}
                 onChange={setAppSecret}
                 placeholder={server?.whatsappAppSecretConfigured ? MASKED_PLACEHOLDER : "Paramètres de l'app Meta → App Secret"}
-                hint="Active la vérification de signature des webhooks entrants"
+                hint="Sans lui, tous les messages et statuts entrants sont refusés"
               />
             </div>
           </div>
