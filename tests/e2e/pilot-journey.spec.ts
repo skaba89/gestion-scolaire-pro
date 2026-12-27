@@ -1,4 +1,5 @@
 import { exec } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { promisify } from 'node:util';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
@@ -155,28 +156,35 @@ test.describe.serial('Parcours pilote école — bout en bout', () => {
 
   test('4. Un webhook WhatsApp entrant simulé est persisté et visible dans l\'inbox admin', async ({ request, page }) => {
     const phoneNumberId = `e2e-pnid-${Date.now()}`;
+    const appSecret = `e2e-secret-${Date.now()}`;
     await request.patch(`${API_BASE}/tenants/settings/`, {
       headers: { Authorization: `Bearer ${tenantAdminToken}`, 'X-Tenant-ID': tenantId },
-      data: { whatsappPhoneId: phoneNumberId },
+      data: { whatsappPhoneId: phoneNumberId, whatsappAppSecret: appSecret },
     });
 
     const fromPhone = `224${Date.now().toString().slice(-9)}`;
-    const webhookResp = await request.post(`${API_BASE}/whatsapp/webhook/`, {
-      data: {
-        entry: [{
-          changes: [{
-            value: {
-              metadata: { phone_number_id: phoneNumberId },
-              messages: [{
-                id: `wamid.e2e.${Date.now()}`,
-                from: fromPhone,
-                type: 'text',
-                text: { body: 'Bonjour, message de test E2E pilote.' },
-              }],
-            },
-          }],
+    const webhookPayload = JSON.stringify({
+      entry: [{
+        changes: [{
+          value: {
+            metadata: { phone_number_id: phoneNumberId },
+            messages: [{
+              id: `wamid.e2e.${Date.now()}`,
+              from: fromPhone,
+              type: 'text',
+              text: { body: 'Bonjour, message de test E2E pilote.' },
+            }],
+          },
         }],
+      }],
+    });
+    // Signé comme le fait Meta : le webhook refuse tout envoi non signé.
+    const webhookResp = await request.post(`${API_BASE}/whatsapp/webhook/`, {
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Hub-Signature-256': `sha256=${createHmac('sha256', appSecret).update(webhookPayload).digest('hex')}`,
       },
+      data: Buffer.from(webhookPayload),
     });
     expect(webhookResp.ok(), await webhookResp.text()).toBeTruthy();
     const webhookBody = await webhookResp.json();

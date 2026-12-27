@@ -62,6 +62,11 @@ def _now_utc() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def _naive_utc(value: datetime) -> datetime:
+    """Heure UTC sans fuseau, comme trial_ends_at (le décalage reçu est converti, pas ignoré)."""
+    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+
+
 def _is_trial_valid(tenant: Tenant) -> bool:
     if tenant.subscription_status != "trialing":
         return False
@@ -521,6 +526,14 @@ async def update_tenant_subscription(
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant introuvable.")
 
+    # Refusés plutôt qu'acceptés sans effet : l'établissement resterait bloqué.
+    expires_naive = _naive_utc(body.expires_at) if body.expires_at else None
+    trial_end = expires_naive or tenant.trial_ends_at
+    if body.status == "trialing" and not (trial_end and trial_end > _now_utc()):
+        raise HTTPException(status_code=422, detail="Indiquez une date de fin d'essai à venir.")
+    if body.status == "active" and plan_weight(body.plan or tenant.subscription_plan) == 0:
+        raise HTTPException(status_code=422, detail="Choisissez une offre avant d'activer l'abonnement.")
+
     changes = {}
     if body.plan is not None:
         changes["plan"] = {"from": tenant.subscription_plan, "to": body.plan}
@@ -536,13 +549,15 @@ async def update_tenant_subscription(
             clear_subscription_ended(tenant)
         elif body.status != "trialing":
             mark_subscription_ended(tenant, _now_utc())
-    if body.expires_at is not None:
-        expires_naive = body.expires_at.replace(tzinfo=None)
+    if expires_naive is not None:
         changes["expires_at"] = {
             "from": tenant.trial_ends_at.isoformat() if tenant.trial_ends_at else None,
             "to": expires_naive.isoformat(),
         }
         tenant.trial_ends_at = expires_naive
+    if _is_trial_valid(tenant):
+        # Essai rouvert : sans cela, sa prochaine fin reprendrait l'ancien délai et bloquerait aussitôt.
+        clear_subscription_ended(tenant)
 
     if not changes:
         raise HTTPException(status_code=400, detail="Aucun champ à mettre à jour.")

@@ -1478,7 +1478,57 @@
     "tabRequests": "Solicitudes",
     "tabExports": "Exportaciones",
     "tabRisks": "Riesgos",
-    "confirmAnonymize": "Confirmar la anonimización"
+    "confirmAnonymize": "Confirmar la anonimización",
+    "accountless": {
+      "tab": "Sin cuenta",
+      "intro": "Anonimizar la ficha de una persona inscrita que nunca tuvo cuenta y que dejó el centro.",
+      "searchLabel": "Nombre o matrícula",
+      "noResult": "Ninguna ficha sin cuenta coincide.",
+      "examine": "Examinar",
+      "back": "Volver a los resultados",
+      "previewTitle": "Vista previa de la anonimización",
+      "erasedTitle": "Se borrará",
+      "keptTitle": "Se conservará",
+      "manualTitle": "Revisar a mano: puede aparecer un nombre",
+      "irreversible": "Esta acción es irreversible.",
+      "originLabel": "¿Quién hace la solicitud?",
+      "originPlaceholder": "Elegir…",
+      "reasonHelp": "El motivo queda registrado: no escriba el nombre de la persona.",
+      "confirmLabel": "Para confirmar, introduzca la matrícula {{value}}",
+      "done": "Ficha anonimizada",
+      "filesToCheck": "Archivos por revisar a mano: {{count}}",
+      "erased": {
+        "identity": "Nombre, contactos, dirección, padres, día y mes de nacimiento",
+        "photo": "Foto",
+        "admission_applications": "Solicitudes de admisión y sus documentos",
+        "badges": "Tarjetas e insignias",
+        "notification_events": "Datos de contacto de las notificaciones enviadas",
+        "parent_links": "Vínculos con una cuenta de padre o madre"
+      },
+      "kept": {
+        "registration": "Matrícula",
+        "invoices": "Facturas",
+        "payments": "Pagos",
+        "grades": "Notas",
+        "attendance": "Asistencia",
+        "enrollments": "Inscripciones"
+      },
+      "manual": {
+        "invoices": "Facturas con texto o PDF",
+        "payments": "Pagos con nota o recibo",
+        "notifications": "Notificaciones que citan el nombre",
+        "incidents": "Incidentes",
+        "early_warnings": "Alertas",
+        "appointments": "Citas con notas",
+        "message_threads": "Conversaciones",
+        "homework_submissions": "Tareas entregadas"
+      },
+      "origin": {
+        "LEGAL_GUARDIAN": "Representante legal",
+        "ADULT_STUDENT": "La propia persona, mayor de edad",
+        "SCHOOL": "El centro"
+      }
+    }
   },
   "videoMeetings": {
     "pageTitle": "Reuniones de Vídeo",
@@ -3370,7 +3420,16 @@
       "current": "Plan actual:",
       "next": "Nuevo plan",
       "saving": "Guardando...",
-      "save": "Guardar"
+      "save": "Guardar",
+      "status": "Estado",
+      "trialEnd": "Fin de la prueba (UTC)",
+      "extend": "Prolongar {{days}} días",
+      "endRequired": "Elija una fecha de fin a partir de hoy.",
+      "trialOver": "La prueba ha terminado: el acceso del centro está limitado o bloqueado. Cambiar solo el plan no lo restablece.",
+      "trialOverShort": "Prueba terminada",
+      "hintTrial": "Acceso completo hasta la fecha de fin, sin ingresos contabilizados.",
+      "hintActive": "Acceso completo sin fecha de fin, contabilizado como ingreso. Úselo solo tras recibir el pago.",
+      "hintEnded": "Solo lectura y, al terminar el plazo, bloqueo del centro."
     },
     "toggle": {
       "deactivated": "Centro {{name}} desactivado. Se han revocado todas las sesiones.",

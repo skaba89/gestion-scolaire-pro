@@ -67,9 +67,9 @@ ou les messages entrants des parents n'apparaissent plus dans
    Doit renvoyer `test123` en texte brut, 200. Une 403 signifie que
    `whatsappVerifyToken` (settings du tenant) ne correspond plus à celui
    configuré côté Meta.
-3. En production/staging, une requête POST sans signature
+3. Une requête POST sans signature
    `X-Hub-Signature-256` valide est **rejetée avec 403 par design** (voir
-   `app/api/v1/endpoints/core/whatsapp_webhook.py::_is_production()`) —
+   `app/api/v1/endpoints/core/whatsapp_webhook.py`) —
    ce n'est pas un bug si les logs montrent des 403 : vérifier que
    `whatsappAppSecret` du tenant correspond bien à l'App Secret Meta
    actuel (une rotation de secret côté Meta sans mise à jour du tenant

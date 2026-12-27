@@ -40,8 +40,8 @@ curl -i "https://schoolflow-api.onrender.com/api/v1/whatsapp/webhook/?hub.mode=s
 
 ## 3. Signature webhook en production
 
-Le code (`whatsapp_webhook.py`, corrigé dans cette session) exige désormais en
-production : app secret configuré + signature `X-Hub-Signature-256` valide.
+Le code (`whatsapp_webhook.py`, corrigé dans cette session) exige dans
+tous les environnements : app secret configuré + signature `X-Hub-Signature-256` valide.
 
 - [ ] Requête `POST` **sans** header de signature → `403`
 - [ ] Requête `POST` avec une signature **invalide** (mauvais secret) → `403`
