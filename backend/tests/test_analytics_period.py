@@ -33,7 +33,8 @@ def test_period_with_attendance_keeps_its_rate(school, analytics):
 @needs_postgres
 def test_last_day_of_the_period_is_included(school, analytics):
     # Factures du jeu créées aujourd'hui (created_at = maintenant) : la période qui finit aujourd'hui les compte.
-    body = get(school, "secretary_free", "/analytics/financial-kpis/", end_date=TODAY.isoformat())
+    # Date lue ici et non à l'import : une suite lancée avant minuit crée ces factures le lendemain de TODAY.
+    body = get(school, "secretary_free", "/analytics/financial-kpis/", end_date=date.today().isoformat())
     assert body["totalRevenue"] == 150000
 
 
