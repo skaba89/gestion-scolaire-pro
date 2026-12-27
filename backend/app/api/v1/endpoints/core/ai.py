@@ -71,6 +71,7 @@ router = APIRouter()
 MAX_MESSAGE_CHARS = 4000
 MAX_HISTORY_MESSAGES = 20
 MAX_AUDIT_DATA_BYTES = 50_000
+MAX_CONTEXT_CHARS = 2000
 
 
 def _ai_rate_key(request: Request) -> str:
@@ -153,6 +154,9 @@ class ChatRequestV2(BaseModel):
     tenantName: Optional[str] = Field(None, max_length=200)
     userId: Optional[str] = None
     language: Optional[str] = "fr"
+    # Chiffres agrégés de la page « Insights IA ». Séparés de la question : collés devant elle, ils
+    # faisaient passer toute question (« Bonjour ») pour une demande de statistiques.
+    context: Optional[str] = Field(None, max_length=MAX_CONTEXT_CHARS)
     stream: bool = False
 
 
@@ -289,6 +293,11 @@ async def chat(
                 "X-Accel-Buffering": "no",
             },
         )
+
+    # Après la voie locale, qui ne juge que la question : le contexte ne sert qu'au fournisseur.
+    context = body.context.strip() if isinstance(body, ChatRequestV2) and body.context else ""
+    if context:
+        message = f"{context}\n\nQuestion: {message}"
 
     await _count_request(current_user)
 
