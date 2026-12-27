@@ -3328,7 +3328,16 @@
             "current": "Offre actuelle :",
             "next": "Nouvelle offre",
             "saving": "Enregistrement...",
-            "save": "Enregistrer"
+            "save": "Enregistrer",
+            "status": "Statut",
+            "trialEnd": "Fin de l'essai (UTC)",
+            "extend": "Prolonger de {{days}} jours",
+            "endRequired": "Choisissez une date de fin à partir d'aujourd'hui.",
+            "trialOver": "L'essai est terminé : l'accès de l'établissement est limité ou bloqué. Changer seulement l'offre ne le rétablit pas.",
+            "trialOverShort": "Essai terminé",
+            "hintTrial": "Accès complet jusqu'à la date de fin, sans recette comptée.",
+            "hintActive": "Accès complet sans date de fin, compté dans les revenus. À n'utiliser qu'après paiement.",
+            "hintEnded": "Lecture seule, puis blocage de l'établissement à la fin du délai."
         },
         "toggle": {
             "deactivated": "Établissement {{name}} désactivé. Toutes les sessions ont été révoquées.",

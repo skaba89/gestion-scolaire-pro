@@ -3404,7 +3404,16 @@
       "current": "当前套餐：",
       "next": "新套餐",
       "saving": "正在保存...",
-      "save": "保存"
+      "save": "保存",
+      "status": "状态",
+      "trialEnd": "试用结束日期（UTC）",
+      "extend": "延长 {{days}} 天",
+      "endRequired": "请选择今天或之后的结束日期。",
+      "trialOver": "试用已结束：该机构的访问受限或被阻止。仅更改套餐不会恢复访问。",
+      "trialOverShort": "试用已结束",
+      "hintTrial": "在结束日期前可完全访问，不计入收入。",
+      "hintActive": "完全访问且无结束日期，计入收入。仅在收到付款后使用。",
+      "hintEnded": "只读，宽限期结束后机构将被阻止访问。"
     },
     "toggle": {
       "deactivated": "机构 {{name}} 已停用，所有会话均已撤销。",

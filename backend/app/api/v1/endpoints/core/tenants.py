@@ -1538,6 +1538,7 @@ async def get_super_admin_tenant_stats(
             "admin_count": admin_counts.get(t.id, 0),
             "subscription_plan": t.subscription_plan or TRIAL_PLAN_SLUG,
             "subscription_status": t.subscription_status or "trialing",
+            "trial_ends_at": t.trial_ends_at.isoformat() if t.trial_ends_at else None,
         })
     return result
 

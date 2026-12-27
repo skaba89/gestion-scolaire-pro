@@ -3370,7 +3370,16 @@
       "current": "Plan actual:",
       "next": "Nuevo plan",
       "saving": "Guardando...",
-      "save": "Guardar"
+      "save": "Guardar",
+      "status": "Estado",
+      "trialEnd": "Fin de la prueba (UTC)",
+      "extend": "Prolongar {{days}} días",
+      "endRequired": "Elija una fecha de fin a partir de hoy.",
+      "trialOver": "La prueba ha terminado: el acceso del centro está limitado o bloqueado. Cambiar solo el plan no lo restablece.",
+      "trialOverShort": "Prueba terminada",
+      "hintTrial": "Acceso completo hasta la fecha de fin, sin ingresos contabilizados.",
+      "hintActive": "Acceso completo sin fecha de fin, contabilizado como ingreso. Úselo solo tras recibir el pago.",
+      "hintEnded": "Solo lectura y, al terminar el plazo, bloqueo del centro."
     },
     "toggle": {
       "deactivated": "Centro {{name}} desactivado. Se han revocado todas las sesiones.",

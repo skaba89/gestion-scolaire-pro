@@ -21,11 +21,12 @@ import {
 import { toast } from "sonner";
 import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { PLAN_SLUGS, planLabel } from "@/lib/pricing";
+import { planLabel } from "@/lib/pricing";
+import { TenantSubscriptionDialog, isTrialOver } from "./TenantSubscriptionDialog";
 import {
   Building2, Search, Plus, Users, GraduationCap, CheckCircle, XCircle,
   Eye, UserPlus, Shield, ExternalLink, School, Power, AlertTriangle, Settings,
-  CreditCard, Activity,
+  Activity,
 } from "lucide-react";
 
 interface TenantStat {
@@ -44,6 +45,7 @@ interface TenantStat {
   admin_count: number;
   subscription_plan: string;
   subscription_status: string;
+  trial_ends_at?: string | null;
 }
 
 // Textes : superAdminTenants.* (locales).
@@ -269,6 +271,9 @@ const SuperAdminDashboard = () => {
                           <TableCell>{tenant.student_count}</TableCell>
                           <TableCell>
                             <Badge variant="outline">{planLabel(t, tenant.subscription_plan)}</Badge>
+                            <p className={`mt-1 text-xs ${isTrialOver(tenant) ? "text-destructive" : "text-muted-foreground"}`}>
+                              {isTrialOver(tenant) ? t(`${NS}.subscription.trialOverShort`) : t(`billing.status.${tenant.subscription_status}`)}
+                            </p>
                           </TableCell>
                           <TableCell>
                             <Badge variant={tenant.is_active ? "default" : "secondary"}>
@@ -582,90 +587,6 @@ function AddAdminDialog({ tenant, onSuccess }: { tenant: TenantStat; onSuccess: 
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ─── Tenant Subscription Dialog ─────────────────────────────────────────────
-// Grille du 2026-10-26, pas d'offre gratuite : le backend (PATCH
-// /platform/tenants/{id}/subscription/) n'accepte que standard / medium /
-// premium / enterprise, cette liste en est le miroir.
-
-function TenantSubscriptionDialog({ tenant, onSuccess }: { tenant: TenantStat; onSuccess: () => void }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [plan, setPlan] = useState(tenant.subscription_plan);
-
-  const handleSave = async () => {
-    if (plan === tenant.subscription_plan) {
-      setOpen(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      await apiClient.patch(`/platform/tenants/${tenant.id}/subscription/`, { plan });
-      toast.success(t(`${NS}.subscription.updated`, { name: tenant.name, plan: planLabel(t, plan) }));
-      setOpen(false);
-      onSuccess();
-    } catch (err: any) {
-      const detail = err?.response?.data?.detail || t(`${NS}.subscription.error`);
-      toast.error(detail);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setPlan(tenant.subscription_plan);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" title={t(`${NS}.subscription.title`)}>
-          <CreditCard className="w-4 h-4" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <CreditCard className="w-5 h-5" />
-            {t(`${NS}.subscription.title`)}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="text-sm text-muted-foreground">
-            <p><strong>{t(`${NS}.subscription.tenant`)}</strong> {tenant.name}</p>
-            <p><strong>{t(`${NS}.subscription.current`)}</strong> {planLabel(t, tenant.subscription_plan)}</p>
-          </div>
-          <div className="space-y-2">
-            <Label>{t(`${NS}.subscription.next`)}</Label>
-            <Select value={plan} onValueChange={setPlan}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PLAN_SLUGS.map((slug) => (
-                  <SelectItem key={slug} value={slug}>
-                    {planLabel(t, slug)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">{t(`${NS}.cancel`)}</Button>
-          </DialogClose>
-          <Button onClick={handleSave} disabled={loading}>
-            {loading ? t(`${NS}.subscription.saving`) : t(`${NS}.subscription.save`)}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
