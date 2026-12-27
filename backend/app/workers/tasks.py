@@ -1331,6 +1331,16 @@ async def purge_old_scans_job(ctx: dict) -> dict:
     return result
 
 
+async def mark_badge_absences_job(ctx: dict) -> dict:
+    """Absences automatiques des élèves qui n'ont pas badgé (app/services/badge_absence.py)."""
+    from app.services.badge_absence import mark_absences
+
+    result = await asyncio.to_thread(mark_absences)
+    if result["marked"] or result["failed"]:
+        logger.info("mark_badge_absences_job: %(marked)d absence(s), %(schools)d school(s), %(failed)d failed", result)
+    return result
+
+
 async def reconcile_pending_payments(ctx: dict) -> dict:
     """Relit chez l'opérateur les paiements restés en attente (LOT-05) des seuls
     établissements qui l'ont activé. Voir app/services/payment_reconciliation.py."""
@@ -1481,6 +1491,7 @@ class WorkerSettings:
         send_tenant_5xx_alert,
         check_inactive_tenants,
         purge_old_scans_job,
+        mark_badge_absences_job,
         expire_subscriptions_job,
         reconcile_pending_payments,
         send_automatic_payment_reminders,
@@ -1493,6 +1504,8 @@ class WorkerSettings:
         cron(purge_expired_idempotency_keys, hour=3, minute=0),
         cron(purge_old_public_form_submissions, hour=3, minute=30),
         cron(purge_old_scans_job, hour=3, minute=45),
+        # Sans effet tant qu'aucun établissement ne l'a activé.
+        cron(mark_badge_absences_job, minute={5, 20, 35, 50}),
         # Tenant-inactivity digest (docs/TENANT_MONITORING.md) — daily is
         # enough given its own 7-day re-alert dedup; send_tenant_5xx_alert
         # is NOT listed here, it's only ever enqueued on-demand by

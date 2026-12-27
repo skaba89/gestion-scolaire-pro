@@ -20,6 +20,7 @@ interface AttendanceConfig {
   scanDebounceSeconds: number;
   kioskShowPhoto: boolean;
   notifyParentsOnScan: boolean;
+  autoAbsenceFromBadge: boolean;
 }
 
 const AttendanceSettings = () => {
@@ -37,6 +38,7 @@ const AttendanceSettings = () => {
     scanDebounceSeconds: 30,
     kioskShowPhoto: true,
     notifyParentsOnScan: false,
+    autoAbsenceFromBadge: false,
   });
 
   useEffect(() => {
@@ -52,6 +54,7 @@ const AttendanceSettings = () => {
         scanDebounceSeconds: settings.scanDebounceSeconds ?? 30,
         kioskShowPhoto: settings.kioskShowPhoto ?? true,
         notifyParentsOnScan: settings.notifyParentsOnScan === true,
+        autoAbsenceFromBadge: settings.autoAbsenceFromBadge === true,
       });
     }
   }, [tenant]);
@@ -213,6 +216,15 @@ const AttendanceSettings = () => {
             </div>
             <Switch id="notifyParentsOnScan" checked={config.notifyParentsOnScan}
               onCheckedChange={(v) => setConfig({ ...config, notifyParentsOnScan: v })} />
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="autoAbsenceFromBadge">{t("badges.scanSettings.autoAbsence")}</Label>
+              <p className="text-xs text-muted-foreground">{t("badges.scanSettings.autoAbsenceHint")}</p>
+            </div>
+            <Switch id="autoAbsenceFromBadge" checked={config.autoAbsenceFromBadge}
+              onCheckedChange={(v) => setConfig({ ...config, autoAbsenceFromBadge: v })} />
           </div>
         </div>
 
