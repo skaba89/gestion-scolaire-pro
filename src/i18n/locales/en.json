@@ -1560,7 +1560,57 @@
     "tabRequests": "Requests",
     "tabExports": "Exports",
     "tabRisks": "Risks",
-    "confirmAnonymize": "Confirm anonymization"
+    "confirmAnonymize": "Confirm anonymization",
+    "accountless": {
+      "tab": "No account",
+      "intro": "Anonymize the record of an enrolled person who never had an account and has left the school.",
+      "searchLabel": "Name or registration number",
+      "noResult": "No matching record without an account.",
+      "examine": "Review",
+      "back": "Back to results",
+      "previewTitle": "Anonymization preview",
+      "erasedTitle": "Will be erased",
+      "keptTitle": "Will be kept",
+      "manualTitle": "Check by hand: a name may appear there",
+      "irreversible": "This action cannot be undone.",
+      "originLabel": "Who is making the request?",
+      "originPlaceholder": "Choose…",
+      "reasonHelp": "The reason is logged: do not write the person's name in it.",
+      "confirmLabel": "To confirm, enter the registration number {{value}}",
+      "done": "Record anonymized",
+      "filesToCheck": "Files to check by hand: {{count}}",
+      "erased": {
+        "identity": "Name, contacts, address, parents, day and month of birth",
+        "photo": "Photo",
+        "admission_applications": "Applications and their documents",
+        "badges": "Cards and badges",
+        "notification_events": "Contact details in sent notifications",
+        "parent_links": "Links to a parent account"
+      },
+      "kept": {
+        "registration": "Registration number",
+        "invoices": "Invoices",
+        "payments": "Payments",
+        "grades": "Grades",
+        "attendance": "Attendance",
+        "enrollments": "Enrollments"
+      },
+      "manual": {
+        "invoices": "Invoices with text or a PDF",
+        "payments": "Payments with a note or receipt",
+        "notifications": "Notifications mentioning the name",
+        "incidents": "Incidents",
+        "early_warnings": "Alerts",
+        "appointments": "Appointments with notes",
+        "message_threads": "Conversations",
+        "homework_submissions": "Submitted homework"
+      },
+      "origin": {
+        "LEGAL_GUARDIAN": "Legal guardian",
+        "ADULT_STUDENT": "The person, of legal age",
+        "SCHOOL": "The school"
+      }
+    }
   },
   "videoMeetings": {
     "pageTitle": "Video Meetings",
@@ -3328,7 +3378,16 @@
       "current": "Current plan:",
       "next": "New plan",
       "saving": "Saving...",
-      "save": "Save"
+      "save": "Save",
+      "status": "Status",
+      "trialEnd": "Trial end (UTC)",
+      "extend": "Extend by {{days}} days",
+      "endRequired": "Choose an end date from today onwards.",
+      "trialOver": "The trial is over: the institution's access is limited or blocked. Changing only the plan does not restore it.",
+      "trialOverShort": "Trial over",
+      "hintTrial": "Full access until the end date, with no revenue counted.",
+      "hintActive": "Full access with no end date, counted as revenue. Use only once payment is received.",
+      "hintEnded": "Read-only, then the institution is blocked when the grace period ends."
     },
     "toggle": {
       "deactivated": "Institution {{name}} deactivated. Every session has been revoked.",

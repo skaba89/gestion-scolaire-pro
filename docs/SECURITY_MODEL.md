@@ -233,6 +233,21 @@ Endpoints dédiés (`rgpd.py`) : droit à l'oubli, export de données,
 consentements. Suppression de compte : demande tracée
 (`account_deletion_requests`), pas de suppression immédiate silencieuse.
 
+**Élève sans compte** (2026-12-27) : `GET /rgpd/students/?q=`,
+`GET /rgpd/students/{id}/anonymization-preview/` et `POST /rgpd/students/{id}/anonymize/`,
+permission `rgpd:write`. Refus : élève encore actif, élève avec compte, solde impayé.
+Les données effacées sont définies à un seul endroit, `app/services/student_privacy.py`,
+commun aux élèves avec et sans compte. Factures, paiements, notes, présences,
+inscriptions et **matricule** sont conservés : c'est une pseudonymisation, à présenter
+comme telle. Les textes libres (incidents, messages, notes de facture, PDF) ne sont pas
+modifiés ; l'aperçu les compte dans `manual_review`.
+
+**Sauvegardes** : l'identité reste dans les sauvegardes jusqu'à leur expiration. Après la
+restauration d'une sauvegarde, rejouer les anonymisations postérieures à sa date : relever
+dans la base remplacée (ou une sauvegarde plus récente) les `resource_id` des entrées
+`audit_logs` d'action `RGPD_STUDENT_ANONYMIZE`, `RGPD_DIRECT_DELETE` et
+`RGPD_DELETE_PROCESSED`, puis relancer l'opération pour chacun avant de rouvrir le service.
+
 ## 8. Frontend (XSS)
 
 - Tout HTML fourni par un tenant/utilisateur et injecté via

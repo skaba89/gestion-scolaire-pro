@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
+import { AccountlessStudentTab } from "@/components/admin/rgpd/AccountlessStudentTab";
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -300,10 +301,11 @@ export default function AdminRGPDPanel() {
                 </CardHeader>
                 <CardContent>
                     <Tabs value={activeTab} onValueChange={setActiveTab}>
-                        <TabsList className="grid w-full grid-cols-3">
+                        <TabsList className="grid h-auto w-full grid-cols-2 md:grid-cols-4">
                             <TabsTrigger value="requests">{t("rgpd.tabRequests", { count: pendingRequests.length })}</TabsTrigger>
                             <TabsTrigger value="exports">{t("rgpd.tabExports", { count: exportHistory.length })}</TabsTrigger>
                             <TabsTrigger value="risks">{t("rgpd.tabRisks", { count: retentionRisks.length })}</TabsTrigger>
+                            <TabsTrigger value="accountless">{t("rgpd.accountless.tab")}</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value="requests" className="space-y-4 pt-4">
@@ -446,6 +448,10 @@ export default function AdminRGPDPanel() {
                                 </Table>
                             </div>
                             )}
+                        </TabsContent>
+
+                        <TabsContent value="accountless" className="pt-4">
+                            <AccountlessStudentTab />
                         </TabsContent>
                     </Tabs>
                 </CardContent>

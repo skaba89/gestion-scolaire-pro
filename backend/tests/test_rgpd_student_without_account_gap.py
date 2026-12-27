@@ -1,37 +1,14 @@
-"""F16 (gouvernance des données) — lacune RGPD « élève sans compte ».
+"""F16 (gouvernance des données) — « élève sans compte », lacune corrigée le 2026-12-27.
 
-Constat (lecture de app/api/v1/endpoints/core/rgpd.py et
-app/crud/student.py, confirmé par exécution réelle sur PostgreSQL 16) : la
-seule voie d'anonymisation existante (``_anonymize_user``, utilisée par
-``/rgpd/direct-delete/{user_id}/`` et par le traitement d'une demande de
-suppression) part toujours d'un ``User``. Elle n'atteint la ligne
-``students`` que si celle-ci a un ``user_id`` renseigné, ou un ``email``
-qui correspond à un compte existant (voir ``_related_student_ids``).
+Beaucoup d'élèves, souvent mineurs, sont créés par le secrétariat sans compte
+(``user_id`` NULL). Ce fichier prouve, sur PostgreSQL réel :
 
-Or beaucoup d'élèves — en particulier des mineurs — sont créés par le
-secrétariat SANS compte portail (pas de ``user_id``, souvent pas
-d'``email``). Pour un tel élève qui quitte l'établissement :
+1. que la suppression physique refuse un élève ayant un historique financier ;
+2. que l'anonymisation d'un élève AVEC compte garde factures et paiements intacts ;
+3. que l'anonymisation d'un élève SANS compte, à partir de son ``student_id``, donne
+   les mêmes garanties.
 
-- ``DELETE /students/{id}/`` (``crud.student.delete_student``) refuse tout
-  élève ayant un historique scolaire ou financier
-  (``StudentHasProtectedHistory``) — volontaire et correct ;
-- aucune route ni aucun service n'anonymise l'élève à partir de son
-  ``student_id``.
-
-Ce fichier :
-
-1. prouve que le refus de suppression physique protège bien l'historique
-   financier (test qui passe) ;
-2. prouve que l'anonymisation existante (élève AVEC compte) conserve
-   factures et paiements intacts tout en effaçant l'identité (test qui
-   passe — garantie d'intégrité financière à ne pas régresser) ;
-3. décrit le comportement attendu pour l'élève SANS compte, marqué
-   ``xfail(strict=True)`` : la lacune n'est PAS corrigée. Dès qu'un service
-   ``crud.student.anonymize_student(db, student_id, tenant_id)`` existera et
-   satisfera ce contrat, le test passera, ``strict`` le fera échouer
-   (XPASS) et obligera à retirer le marqueur. Le correctif touche des
-   données de mineurs, la finance et un nouvel endpoint : il attend l'accord
-   du propriétaire (plan dans DATA_QUALITY_REPORT.md).
+Les règles d'accès de la route sont testées dans test_rgpd_student_anonymize.py.
 """
 from decimal import Decimal
 from uuid import uuid4
@@ -46,13 +23,6 @@ from app.models.user import User
 
 pytestmark = pytest.mark.skipif(
     engine.dialect.name != "postgresql", reason="Requires real PostgreSQL tables"
-)
-
-GAP_REASON = (
-    "Lacune RGPD F16 non corrigée : aucun service ni aucune route n'anonymise "
-    "un élève sans compte utilisateur (user_id NULL) à partir de son "
-    "student_id ; correctif soumis à l'accord du propriétaire "
-    "(données de mineurs, finance, nouvel endpoint) — voir DATA_QUALITY_REPORT.md"
 )
 
 
@@ -198,23 +168,19 @@ class TestExistingAnonymizationKeepsFinancialRecords:
         assert payments_after[0]["amount"] == Decimal("200")
 
 
-class TestAccountlessStudentAnonymizationGap:
-    @pytest.mark.xfail(strict=True, raises=AttributeError, reason=GAP_REASON)
+class TestAccountlessStudentAnonymization:
     def test_accountless_student_can_be_anonymized_keeping_financial_records(
         self, departing_student_with_history
     ):
-        """Contrat attendu (non implémenté) : un élève sans compte, avec
-        historique financier, peut être anonymisé à partir de son student_id ;
+        """Un élève sans compte, avec historique financier, peut être anonymisé à partir de son student_id ;
         son identité et celle de ses parents sont effacées, ses factures et
         paiements restent intacts et rattachés."""
         tenant_id, student_id = departing_student_with_history
         assert _student_pii(student_id)["user_id"] is None
         invoices_before, payments_before = _financial_snapshot(student_id)
 
-        # AttributeError tant que le service n'existe pas : c'est la lacune.
-        anonymize_student = getattr(crud_student, "anonymize_student")
         with SessionLocal() as db:
-            anonymize_student(db, student_id, tenant_id)
+            crud_student.anonymize_student(db, student_id, tenant_id)
             db.commit()
 
         pii = _student_pii(student_id)

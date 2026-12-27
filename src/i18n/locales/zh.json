@@ -1512,7 +1512,57 @@
     "tabRequests": "请求",
     "tabExports": "导出",
     "tabRisks": "风险",
-    "confirmAnonymize": "确认匿名化"
+    "confirmAnonymize": "确认匿名化",
+    "accountless": {
+      "tab": "无账户",
+      "intro": "对从未有过账户且已离校的注册人员档案进行匿名化。",
+      "searchLabel": "姓名或学号",
+      "noResult": "没有匹配的无账户档案。",
+      "examine": "查看",
+      "back": "返回结果",
+      "previewTitle": "匿名化预览",
+      "erasedTitle": "将被删除",
+      "keptTitle": "将被保留",
+      "manualTitle": "需人工检查：其中可能包含姓名",
+      "irreversible": "此操作不可撤销。",
+      "originLabel": "由谁提出申请？",
+      "originPlaceholder": "请选择…",
+      "reasonHelp": "原因会被记录：请勿填写该人员的姓名。",
+      "confirmLabel": "如需确认，请输入学号 {{value}}",
+      "done": "档案已匿名化",
+      "filesToCheck": "需人工检查的文件：{{count}}",
+      "erased": {
+        "identity": "姓名、联系方式、地址、家长、出生月日",
+        "photo": "照片",
+        "admission_applications": "入学申请及其文件",
+        "badges": "卡片和徽章",
+        "notification_events": "已发送通知中的联系方式",
+        "parent_links": "与家长账户的关联"
+      },
+      "kept": {
+        "registration": "学号",
+        "invoices": "发票",
+        "payments": "付款",
+        "grades": "成绩",
+        "attendance": "考勤",
+        "enrollments": "注册记录"
+      },
+      "manual": {
+        "invoices": "含文字或 PDF 的发票",
+        "payments": "含备注或收据的付款",
+        "notifications": "提及姓名的通知",
+        "incidents": "事件",
+        "early_warnings": "警报",
+        "appointments": "含备注的预约",
+        "message_threads": "对话",
+        "homework_submissions": "已提交的作业"
+      },
+      "origin": {
+        "LEGAL_GUARDIAN": "法定监护人",
+        "ADULT_STUDENT": "本人（已成年）",
+        "SCHOOL": "学校"
+      }
+    }
   },
   "videoMeetings": {
     "pageTitle": "视频会议",
@@ -3404,7 +3454,16 @@
       "current": "当前套餐：",
       "next": "新套餐",
       "saving": "正在保存...",
-      "save": "保存"
+      "save": "保存",
+      "status": "状态",
+      "trialEnd": "试用结束日期（UTC）",
+      "extend": "延长 {{days}} 天",
+      "endRequired": "请选择今天或之后的结束日期。",
+      "trialOver": "试用已结束：该机构的访问受限或被阻止。仅更改套餐不会恢复访问。",
+      "trialOverShort": "试用已结束",
+      "hintTrial": "在结束日期前可完全访问，不计入收入。",
+      "hintActive": "完全访问且无结束日期，计入收入。仅在收到付款后使用。",
+      "hintEnded": "只读，宽限期结束后机构将被阻止访问。"
     },
     "toggle": {
       "deactivated": "机构 {{name}} 已停用，所有会话均已撤销。",

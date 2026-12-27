@@ -10,6 +10,8 @@ import hmac
 import json
 import uuid
 
+import pytest
+
 from conftest import get_test_client
 
 client = get_test_client()
@@ -75,7 +77,7 @@ class TestVerifyHandshake:
 class TestPostDelivery:
     def test_valid_status_update_is_processed(self):
         phone_number_id = f"pnid-{uuid.uuid4().hex}"
-        tenant_id = _make_tenant(whatsappAccessToken="x", whatsappPhoneId=phone_number_id)
+        tenant_id = _make_tenant(whatsappAccessToken="x", whatsappPhoneId=phone_number_id, whatsappAppSecret="s3")
         mid = f"wamid.{uuid.uuid4().hex}"
         with SessionLocal() as db:
             event = whatsapp_service.create_pending_event(
@@ -93,7 +95,10 @@ class TestPostDelivery:
                 }]
             }]
         }
-        resp = client.post(WEBHOOK_URL, json=payload)
+        raw = json.dumps(payload).encode()
+        resp = client.post(WEBHOOK_URL, content=raw, headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": "sha256=" + hmac.new(b"s3", raw, hashlib.sha256).hexdigest()})
         assert resp.status_code == 200
         body = resp.json()
         assert body["processed"] is True
@@ -252,15 +257,6 @@ class TestSignatureVerification:
         )
         assert resp.status_code == 403
 
-    def test_no_app_secret_configured_skips_verification(self):
-        """No whatsappAppSecret configured for this tenant — the event
-        must still be processed (documented limitation, not a crash)."""
-        tenant_id = _make_tenant(whatsappAccessToken="x", whatsappPhoneId="5551234569")
-        payload = {"entry": [{"changes": [{"value": {"metadata": {"phone_number_id": "5551234569"}, "statuses": []}}]}]}
-        resp = client.post(WEBHOOK_URL, json=payload)
-        assert resp.status_code == 200
-        assert resp.json()["processed"] is True
-
 
 class TestProductionSignatureEnforcement:
     """ENVIRONMENT=production (or staging) must never accept an unverified
@@ -309,15 +305,31 @@ class TestProductionSignatureEnforcement:
         assert resp.status_code == 200
         assert resp.json()["processed"] is True
 
-    def test_dev_without_app_secret_returns_200_with_warning(self, monkeypatch, caplog):
-        """Outside production, an unconfigured app secret is tolerated
-        (so local dev / a tenant mid-setup isn't blocked) but must log a
-        clear warning — never a silent pass."""
-        monkeypatch.delenv("ENVIRONMENT", raising=False)
-        _make_tenant(whatsappAccessToken="x", whatsappPhoneId="7770001115")
-        payload = {"entry": [{"changes": [{"value": {"metadata": {"phone_number_id": "7770001115"}, "statuses": []}}]}]}
-        with caplog.at_level("WARNING"):
-            resp = client.post(WEBHOOK_URL, json=payload)
-        assert resp.status_code == 200
-        assert resp.json()["processed"] is True
-        assert any("UNVERIFIED" in r.message for r in caplog.records)
+    @pytest.mark.parametrize("environment", [None, "development", "production"])
+    @pytest.mark.parametrize("signature", [None, "sha256=faux", "sha256=\u00e9"])
+    @pytest.mark.parametrize("secret", [None, "a-real-secret"])
+    def test_unverified_payload_is_refused_and_writes_nothing(self, monkeypatch, environment, signature, secret):
+        """Constaté en production le 2026-12-27 : ENVIRONMENT non défini, un envoi non signé était
+        accepté pour un établissement sans App Secret. Le refus ne dépend plus de l'environnement."""
+        if environment is None:
+            monkeypatch.delenv("ENVIRONMENT", raising=False)
+        else:
+            monkeypatch.setenv("ENVIRONMENT", environment)
+        phone_id = f"pnid-{uuid.uuid4().hex}"
+        tenant_id = _make_tenant(whatsappAccessToken="x", whatsappPhoneId=phone_id,
+                                 **({"whatsappAppSecret": secret} if secret else {}))
+        mid = f"wamid.{uuid.uuid4().hex}"
+        with SessionLocal() as db:
+            event = whatsapp_service.create_pending_event(
+                db, tenant_id=tenant_id, event_type="absence_alert", channel="whatsapp",
+            )
+            whatsapp_service.mark_event_sent(db, event, mid)
+        payload = {"entry": [{"changes": [{"value": {
+            "metadata": {"phone_number_id": phone_id},
+            "statuses": [{"id": mid, "status": "delivered", "timestamp": "1700000000"}],
+        }}]}]}
+        headers = {"X-Hub-Signature-256": signature.encode("latin-1")} if signature else {}
+        resp = client.post(WEBHOOK_URL, json=payload, headers=headers)
+        assert resp.status_code == 403
+        with SessionLocal() as db:
+            assert db.query(NotificationEvent).filter_by(provider_message_id=mid).one().status == "SENT"

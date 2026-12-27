@@ -1,5 +1,5 @@
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from typing import List, Literal, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from pydantic import BaseModel, Field
 from slowapi import Limiter
 from app.core.client_ip import get_client_ip
@@ -22,6 +22,8 @@ from app.core.security import get_current_user, require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.utils.audit import log_audit
 from app.models.audit_log import AuditLog
+from app.crud import student as crud_student
+from app.services import student_privacy
 import uuid
 from datetime import datetime, timedelta, timezone
 import logging
@@ -91,7 +93,20 @@ def _serialize_value(value):
     return str(value)
 
 
-def _anonymize_user(db: Session, user: User) -> None:
+def _delete_files_or_abort(db: Session, keys: list[str]) -> None:
+    """Supprime les fichiers avant le commit ; si le stockage échoue, rien n'est anonymisé."""
+    try:
+        student_privacy.delete_files(keys)
+    except Exception as exc:
+        db.rollback()
+        logger.error("RGPD : suppression de fichier impossible, anonymisation annulée (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Le stockage des fichiers est indisponible : rien n'a été anonymisé. Réessayez plus tard.",
+        )
+
+
+def _anonymize_user(db: Session, user: User, *, actor_id: Optional[str] = None) -> list[str]:
     """Remove direct identifiers from the user/profile records AND from
     every Student row tied to them.
 
@@ -113,6 +128,9 @@ def _anonymize_user(db: Session, user: User) -> None:
       parent_name/parent_phone/parent_email columns duplicated onto the
       child's row are cleared — never the child's own name/identity.
       Erasing a parent's data must never erase their child's record.
+
+    Returns the storage keys to delete before committing (student photo,
+    admission documents) — see _delete_files_or_abort().
     """
     original_email = user.email
     tenant_id = user.tenant_id
@@ -143,16 +161,9 @@ def _anonymize_user(db: Session, user: User) -> None:
             and_(Student.user_id.is_(None), Student.email == original_email) if original_email else False,
         ),
     ).all()
+    file_keys: list[str] = []
     for student in own_students:
-        student.first_name = "Élève"
-        student.last_name = "Anonymisé"
-        student.email = None
-        student.phone = None
-        student.address = None
-        student.city = None
-        student.parent_name = None
-        student.parent_phone = None
-        student.parent_email = None
+        file_keys += student_privacy.anonymize_student_record(db, student, actor_id=actor_id).file_keys
 
     own_student_ids = {s.id for s in own_students}
     parent_linked_ids = {
@@ -166,6 +177,7 @@ def _anonymize_user(db: Session, user: User) -> None:
             student.parent_name = None
             student.parent_phone = None
             student.parent_email = None
+    return file_keys
 
 @router.post("/requests/", response_model=DeletionRequest)
 def create_deletion_request(
@@ -258,6 +270,7 @@ def process_deletion_request(
     db_obj.processed_at = datetime.now(timezone.utc)
     db_obj.processed_by = uuid.UUID(current_user["id"])
     
+    file_keys: list[str] = []
     if update_in.status == "PROCESSED":
         # Perform actual anonymization
         user_to_delete = db.query(User).filter(
@@ -266,8 +279,8 @@ def process_deletion_request(
         ).first()
         if not user_to_delete:
             raise HTTPException(status_code=404, detail="User not found")
-        _anonymize_user(db, user_to_delete)
-                
+        file_keys = _anonymize_user(db, user_to_delete, actor_id=current_user.get("id"))
+
         # Log audit
         log_audit(
             db,
@@ -279,6 +292,7 @@ def process_deletion_request(
             details={"request_id": str(db_obj.id)}
         )
 
+    _delete_files_or_abort(db, file_keys)
     db.commit()
     db.refresh(db_obj)
     return db_obj
@@ -493,8 +507,8 @@ def direct_delete_user(
             detail="Target user does not belong to your tenant."
         )
         
-    _anonymize_user(db, user_to_delete)
-        
+    file_keys = _anonymize_user(db, user_to_delete, actor_id=current_user.get("id"))
+
     # Log audit
     log_audit(
         db,
@@ -505,9 +519,94 @@ def direct_delete_user(
         resource_id=str(user_id),
         details={"reason": reason}
     )
-    
+
+    _delete_files_or_abort(db, file_keys)
     db.commit()
     return {"message": "User anonymized successfully"}
+
+
+# ─── Élève sans compte (plan validé le 2026-12-27) ───────────────────────────
+
+class StudentAnonymizeRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+    # Qui demande : représentant légal, élève majeur, ou l'établissement lui-même.
+    request_origin: Literal["LEGAL_GUARDIAN", "ADULT_STUDENT", "SCHOOL"]
+    # Matricule ressaisi : confirmation d'une opération irréversible.
+    registration_number: str = Field(min_length=1, max_length=50)
+
+
+@router.get("/students/")
+@limiter.limit("30/minute")
+def search_accountless_students(
+    request: Request,
+    q: str = Query(min_length=2, max_length=100),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("rgpd:write")),
+):
+    """Élèves sans compte de l'établissement, par nom ou matricule (20 au plus)."""
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    return [student_privacy.student_row(s) for s in student_privacy.search_accountless(db, tenant_id, q)]
+
+
+@router.get("/students/{student_id}/anonymization-preview/")
+@limiter.limit("30/minute")
+def preview_student_anonymization(
+    request: Request,
+    student_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("rgpd:write")),
+):
+    """Ce qui serait effacé, conservé ou à vérifier à la main. Ne modifie rien."""
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    student = crud_student.get_student(db, student_id, tenant_id)
+    if student is None:
+        raise HTTPException(status_code=404, detail="Élève introuvable")
+    return student_privacy.preview(db, student)
+
+
+@router.post("/students/{student_id}/anonymize/")
+@limiter.limit("5/minute")
+def anonymize_accountless_student(
+    request: Request,
+    student_id: uuid.UUID,
+    body: StudentAnonymizeRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("rgpd:write")),
+):
+    """Anonymise un élève sans compte. Irréversible ; factures, paiements et notes intacts."""
+    tenant_id = str(resolve_current_tenant_id(request, current_user, db))
+    # Verrou jusqu'au commit : les contrôles ci-dessous portent sur l'état réellement anonymisé.
+    student = db.query(Student).filter(
+        Student.id == student_id, Student.tenant_id == tenant_id,
+    ).with_for_update().first()
+    if student is None:
+        raise HTTPException(status_code=404, detail="Élève introuvable")
+    blocked = student_privacy.blocking_reason(db, student)
+    if blocked:
+        raise HTTPException(status_code=409, detail=blocked)
+    if body.registration_number.strip() != student.registration_number:
+        raise HTTPException(status_code=422, detail="Le matricule saisi ne correspond pas à cet élève.")
+    if student_privacy.reason_names_student(body.reason, student):
+        raise HTTPException(status_code=422, detail="Le motif est journalisé : retirez-en le nom de l'élève.")
+
+    result = crud_student.anonymize_student(db, student_id, tenant_id, actor_id=current_user.get("id"))
+    log_audit(
+        db,
+        user_id=current_user.get("id"),
+        tenant_id=tenant_id,
+        action="RGPD_STUDENT_ANONYMIZE",
+        resource_type="STUDENT",
+        resource_id=str(student_id),
+        details={
+            "reason": body.reason.strip(),
+            "request_origin": body.request_origin,
+            "files_deleted": len(result.file_keys),
+            "files_to_check": result.unresolved_files,
+        },
+    )
+    _delete_files_or_abort(db, result.file_keys)
+    db.commit()
+    return {"id": str(student_id), "files_to_check": result.unresolved_files}
 
 @router.post("/export/")
 @limiter.limit("5/minute")
