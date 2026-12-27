@@ -162,3 +162,21 @@ def delete_student(db: Session, student_id: UUID, tenant_id: UUID) -> bool:
     db.delete(db_student)
     db.commit()
     return True
+
+
+def anonymize_student(db: Session, student_id: UUID, tenant_id: UUID, *, actor_id: Optional[str] = None):
+    """Anonymise l'élève à partir de sa fiche (avec ou sans compte), sans valider la transaction.
+
+    Factures, paiements, notes, présences et inscriptions restent intacts. Les règles d'accès
+    (élève sorti, solde nul…) sont vérifiées par la route. None si l'élève est introuvable dans
+    cet établissement ; sinon l'appelant supprime ``file_keys`` puis valide.
+    """
+    from app.services.student_privacy import anonymize_student_record
+
+    student = db.query(Student).filter(
+        Student.id == student_id,
+        Student.tenant_id == tenant_id,
+    ).with_for_update().first()
+    if student is None:
+        return None
+    return anonymize_student_record(db, student, actor_id=actor_id)

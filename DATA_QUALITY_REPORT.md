@@ -121,6 +121,9 @@ proposé :
 | Tests | Retrait du marqueur xfail (le test ci-dessus devient vert) ; endpoint : 200 nominal, 401, 403 (rôle sans `rgpd:write`, ex. SCHOOL_ADMIN), 404 cross-tenant, audit présent, factures/paiements intacts, élève actif refusé si décidé ; suite PostgreSQL en CI. |
 | Rollback | Revert du commit (code seul, aucune migration). Les anonymisations déjà effectuées ne sont pas réversibles : restauration depuis la sauvegarde chiffrée B2 uniquement. |
 
+> **Mise à jour du 2026-12-27** : lacune corrigée côté serveur, voir `docs/SECURITY_MODEL.md` §7.
+> Le tableau ci-dessus est le plan d'origine, conservé pour l'historique.
+
 ### Autres constats de gouvernance (mineurs, non bloquants)
 
 - Correction P404 : la version précédente affirmait qu'aucune UI
