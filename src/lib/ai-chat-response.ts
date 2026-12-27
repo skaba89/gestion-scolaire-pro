@@ -23,6 +23,12 @@ export async function readJsonChatReply(resp: Response): Promise<string | null> 
 /** Erreur de flux contrôlée par notre API, jamais un détail fournisseur. */
 export class ChatStreamError extends Error {}
 
+/** Clé du message à afficher : refus connus de l'API (IA coupée, quota ou débit atteint), sinon générique. */
+export function chatErrorKey(error: unknown): string {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  return status === 429 ? "aiChat.limitReached" : status === 403 ? "aiChat.unavailable" : "aiChat.genericError";
+}
+
 /** Décodage incrémental UTF-8/SSE : un événement peut traverser plusieurs chunks
  * HTTP, et plusieurs événements peuvent arriver simultanément. Un EOF sans
  * done est une interruption, pas une réponse valide. */

@@ -405,6 +405,11 @@ class GroqService:
     def _is_available(self) -> bool:
         return self._dsig is not None or self._groq is not None or bool(self._fallbacks)
 
+    @property
+    def provider_kind(self) -> Optional[str]:
+        """« dsig », « external » ou None : jamais de nom de clé ni d'adresse."""
+        return "dsig" if self._dsig is not None else "external" if self._is_available() else None
+
     async def _dsig_completion(self, messages: list[dict[str, str]], max_tokens: Optional[int]) -> dict[str, Any]:
         """Mode exclusif : succès ou erreur explicite, jamais de repli externe."""
         assert self._dsig is not None

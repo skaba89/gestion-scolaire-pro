@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Request
-from app.api.v1.endpoints.core import users, storage, realtime, auth, rgpd, analytics, mfa, tenants, notifications, audit, health, ai, public_pages, webhooks, search, imports as data_imports, billing, platform, saas_enterprise, ministry, whatsapp_webhook
+from app.api.v1.endpoints.core import users, storage, realtime, auth, rgpd, analytics, mfa, tenants, notifications, audit, health, ai, platform_capacity, public_pages, webhooks, search, imports as data_imports, billing, platform, saas_enterprise, ministry, whatsapp_webhook
 from app.api.v1.endpoints.academic import students, grades, academic_years, campuses, levels, subjects, departments, terms, assessments, teachers, attendance, homework, transcripts, faculties, semesters, teaching_units, exam_sessions
 from app.api.v1.endpoints.academic import elearning
 from app.api.v1.endpoints.finance import family_account, payments, payment_schedules, reminder_automation
@@ -77,6 +77,7 @@ api_router.include_router(webhooks.router, prefix="/webhooks", tags=["Webhooks"]
 api_router.include_router(whatsapp_webhook.router, prefix="/whatsapp", tags=["WhatsApp"])
 api_router.include_router(billing.router, prefix="/billing", tags=["Billing"])
 api_router.include_router(platform.router, prefix="/platform", tags=["Platform (SaaS)"])
+api_router.include_router(platform_capacity.router, prefix="/platform", tags=["Platform (SaaS)"])
 # saas_enterprise.py was written for Phase 4 (plans, quotas, branding, custom
 # domains) but never wired into the router — the endpoints existed only as
 # unreachable code (verified: /platform/domains/me/ 404'd even with a valid

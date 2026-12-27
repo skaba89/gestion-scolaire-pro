@@ -31,6 +31,11 @@ au-delà de son quota de plan, avec un risque réel de bloquer un client
 payant en production sans préavis. Ne pas faire cette fusion sans
 validation explicite et sans avoir d'abord confirmé l'usage réel du
 tenant pilote face à son plan.
+
+Enseignants et personnel : ce middleware ne les compte pas réellement
+(aucune route ne crée de compte sous ces préfixes). Leurs limites, fixées
+école par école par la plateforme, sont appliquées à l'attribution du rôle
+(app/services/capacity.py::require_role_places).
 """
 import logging
 from fastapi.concurrency import run_in_threadpool

@@ -3207,6 +3207,8 @@
     "viewPlans": "Ver los planes"
   },
   "aiChat": {
+    "limitReached": "Límite de solicitudes alcanzado. Inténtelo más tarde o contacte con su administrador.",
+    "unavailable": "El asistente de IA no está disponible para su cuenta o su centro.",
       "stop": "Detener generación",
       "stopped": "Generación detenida.",
       "incomplete": "Respuesta incompleta",
@@ -3315,6 +3317,70 @@
     }
   },
   "superAdminTenants": {
+    "capacity": {
+      "button": "Capacidades y servicios",
+      "title": "Capacidades y servicios",
+      "back": "Volver a los centros",
+      "loadError": "No se pudieron cargar las capacidades de este centro.",
+      "retry": "Reintentar",
+      "limitsTitle": "Límites del centro",
+      "limitsText": "Un límite propio del centro se conserva cuando cambia el plan. Reducir un límite no elimina ningún dato: solo se rechazan las nuevas altas.",
+      "limits": {
+        "max_students": "Alumnos",
+        "max_teachers": "Cuentas de docentes",
+        "max_staff": "Cuentas del personal (secretaría, contabilidad, personal)",
+        "max_ai_requests": "Solicitudes a la IA por mes"
+      },
+      "usage": "Usado: {{used}} / {{limit}}",
+      "unlimited": "Ilimitado",
+      "modePlan": "Límite del plan ({{limit}})",
+      "modeCustom": "Límite propio del centro",
+      "valueOf": "Nuevo límite: {{label}}",
+      "invalid": "Introduzca un número entero entre 0 y {{max}}.",
+      "exceeded": "El centro ya supera este límite ({{used}} de {{limit}}). No se eliminará nada, pero no se podrá añadir nada.",
+      "reached": "Límite alcanzado ({{used}} de {{limit}}): no se podrá añadir nada.",
+      "aiTitle": "Asistente de IA",
+      "aiText": "Si está desactivado, el asistente rechaza todas las solicitudes de este centro. La cuota mensual se reinicia el primer día del mes (UTC).",
+      "aiSwitch": "Permitir el asistente de IA en este centro",
+      "reset": "Volver a los límites del plan",
+      "save": "Guardar",
+      "saving": "Guardando...",
+      "saved": "Capacidades actualizadas.",
+      "saveError": "No se guardaron los cambios.",
+      "servicesTitle": "Estado de los servicios",
+      "servicesText": "Comprueba que los ajustes están presentes, sin enviar mensajes de prueba. No se muestra ninguna clave.",
+      "configured": "Configurado",
+      "notReady": "Por configurar",
+      "services": {
+        "whatsapp": "WhatsApp",
+        "platform_email": "Correos de la plataforma (invitaciones, contraseñas)",
+        "school_email": "Correos del centro (avisos a las familias)",
+        "ai": "Asistente de IA"
+      },
+      "missing": {
+        "whatsapp": {
+          "whatsappPhoneId": "Identificador del número de teléfono de Meta",
+          "whatsappAccessToken": "Token de acceso de Meta",
+          "whatsappVerifyToken": "Token de verificación del webhook",
+          "whatsappAppSecret": "Clave secreta de la aplicación de Meta",
+          "whatsappEnabled": "WhatsApp está desactivado en los ajustes del centro"
+        },
+        "platform_email": {
+          "provider": "No hay ningún servicio de envío configurado en el servidor"
+        },
+        "school_email": {
+          "provider": "No hay ningún servicio de envío configurado en los ajustes del centro"
+        },
+        "ai": {
+          "provider": "No hay ningún proveedor de IA configurado en el servidor",
+          "disabled": "La IA está desactivada para este centro"
+        }
+      },
+      "provider": {
+        "dsig": "Proveedor: pasarela DSIG.",
+        "external": "Proveedor externo: las preguntas salen de la plataforma."
+      }
+    },
     "accessDenied": "Acceso denegado",
     "accessDeniedText": "Esta página está reservada al Superadministrador.",
     "title": "Super Admin",

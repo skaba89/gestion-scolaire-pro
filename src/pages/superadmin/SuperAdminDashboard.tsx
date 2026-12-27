@@ -26,7 +26,7 @@ import { TenantSubscriptionDialog, isTrialOver } from "./TenantSubscriptionDialo
 import {
   Building2, Search, Plus, Users, GraduationCap, CheckCircle, XCircle,
   Eye, UserPlus, Shield, ExternalLink, School, Power, AlertTriangle, Settings,
-  Activity,
+  Activity, Gauge,
 } from "lucide-react";
 
 interface TenantStat {
@@ -289,6 +289,14 @@ const SuperAdminDashboard = () => {
                                 title={t(`${NS}.settings`)}
                               >
                                 <Settings className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => navigate(`/super-admin/tenants/${tenant.id}/capacity`)}
+                                title={t(`${NS}.capacity.button`)}
+                              >
+                                <Gauge className="w-4 h-4" />
                               </Button>
                               <TenantDetailDialog tenant={tenant} />
                               <TenantHealthDialog tenant={tenant} />

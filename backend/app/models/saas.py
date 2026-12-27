@@ -87,7 +87,9 @@ class TenantQuotaUsage(Base, UUIDMixin, TimestampMixin):
     users_count = Column(Integer, nullable=False, default=0)
     campuses_count = Column(Integer, nullable=False, default=0)
     storage_used_mb = Column(Integer, nullable=False, default=0)
+    # Demandes IA du mois `ai_period` (AAAA-MM, UTC) ; un autre mois vaut zéro (app/services/capacity.py).
     ai_requests_count = Column(Integer, nullable=False, default=0)
+    ai_period = Column(String(7), nullable=True)
     exports_count_today = Column(Integer, nullable=False, default=0)
     last_calculated_at = Column(DateTime, nullable=True)
 
