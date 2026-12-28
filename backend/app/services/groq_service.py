@@ -23,6 +23,7 @@ import httpx
 from groq import AsyncGroq, GroqError
 
 from app.core.config import settings
+from app.services.ai_guardrails import INSTRUCTIONS_REPLY, LeakDetector
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +133,7 @@ _DSIG_ERRORS = {
     ),
     "unavailable": "Le service IA local est indisponible. Veuillez réessayer plus tard.",
     "misconfigured": "Le service IA local est mal configuré. Contactez l'administrateur.",
+    "guarded": INSTRUCTIONS_REPLY,
     "truncated": "La réponse est incomplète. Précisez votre question puis réessayez.",
 }
 _ROLE_LABELS = {"user": "Utilisateur", "assistant": "Assistant"}
@@ -628,10 +630,29 @@ class GroqService:
             messages.extend(history)
         messages.append({"role": "user", "content": message})
 
+        detector = LeakDetector(system_prompt, platform_name)
         if stream:
-            return self._stream_completion(messages, max_tokens=max_tokens, temperature=0.7)
+            return self._guarded_stream(
+                self._stream_completion(messages, max_tokens=max_tokens, temperature=0.7), detector,
+            )
 
-        return await self._full_completion(messages, max_tokens=max_tokens, temperature=0.7)
+        result = await self._full_completion(messages, max_tokens=max_tokens, temperature=0.7)
+        if detector.leaks(result.get("content") or ""):
+            logger.warning("Réponse IA écartée : consigne système recopiée")
+            return {**result, "content": INSTRUCTIONS_REPLY}
+        return result
+
+    @staticmethod
+    async def _guarded_stream(
+        chunks: AsyncGenerator[str, None], detector: LeakDetector,
+    ) -> AsyncGenerator[str, None]:
+        from contextlib import aclosing
+        async with aclosing(chunks) as active:
+            async for chunk in active:
+                if detector.leaks(chunk):
+                    logger.warning("Flux IA interrompu : consigne système recopiée")
+                    raise DsigGatewayError("guarded")
+                yield chunk
 
     async def audit_analysis(
         self,
