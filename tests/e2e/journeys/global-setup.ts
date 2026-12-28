@@ -7,7 +7,7 @@ import { AUTH_DIR, credentials, loginThroughUi, stateFile, ULS_ROLES, type Role 
  * la route de connexion est limitée à 5 essais par minute et par IP, et
  * chaque compte à 5 sessions actives.
  *
- * Dix comptes dépassent cette limite : les connexions sont espacées pour ne
+ * Onze comptes dépassent cette limite : les connexions sont espacées pour ne
  * jamais en faire plus de LOGINS_PER_WINDOW sur une fenêtre glissante (une
  * place reste libre pour la connexion du script de chargement ULS, lancé
  * juste avant). La limite n'est ni relevée ni contournée.
@@ -31,7 +31,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   const browser = await chromium.launch();
   const history: number[] = [Date.now()]; // connexion du script ULS
   try {
-    for (const role of [...ULS_ROLES, 'witness'] as Role[]) {
+    for (const role of [...ULS_ROLES, 'witness', 'platform'] as Role[]) {
       await paced(history);
       const context = await browser.newContext({ baseURL });
       const page = await context.newPage();

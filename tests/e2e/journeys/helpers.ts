@@ -12,8 +12,9 @@ export type UlsRole = (typeof ULS_ROLES)[number];
 export type Credentials = {
   uls: { id: string; slug: string } & Record<UlsRole, Account>;
   witness: { id: string; slug: string; admin: Account };
+  platform: { admin: Account };
 };
-export type Role = UlsRole | 'witness';
+export type Role = UlsRole | 'witness' | 'platform';
 
 export const API = `${process.env.E2E_API_ORIGIN ?? 'http://localhost:8000'}/api/v1`;
 export const AUTH_DIR = path.resolve('test-results/.auth-journeys');
@@ -24,8 +25,9 @@ export function credentials(): Credentials {
   return JSON.parse(fs.readFileSync(file, 'utf8')) as Credentials;
 }
 
-export function account(role: Role): { slug: string; account: Account } {
+export function account(role: Role): { slug: string | null; account: Account } {
   const c = credentials();
+  if (role === 'platform') return { slug: null, account: c.platform.admin };
   if (role === 'witness') return { slug: c.witness.slug, account: c.witness.admin };
   return { slug: c.uls.slug, account: c.uls[role] };
 }
@@ -66,11 +68,12 @@ export async function loginThroughUi(page: Page, role: Role): Promise<void> {
   // On la marque terminée, comme le ferait l'utilisateur en la fermant ; la
   // clé est conservée dans les sessions enregistrées (storageState).
   await page.addInitScript(() => window.localStorage.setItem('onboarding-completed', 'true'));
-  await page.goto(`/${slug}/login`);
+  const loginPath = slug ? `/${slug}/login` : '/auth';
+  await page.goto(loginPath);
   await page.locator('#email').fill(acc.email);
   await page.locator('#password').fill(acc.password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 30_000 });
+  await page.waitForURL((url) => url.pathname !== loginPath, { timeout: 30_000 });
   await page.waitForLoadState('networkidle');
 }
 
