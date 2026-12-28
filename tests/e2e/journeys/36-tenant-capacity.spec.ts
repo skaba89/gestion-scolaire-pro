@@ -41,7 +41,10 @@ test('le super administrateur règle les limites et coupe l\'IA d\'une école', 
   expect([402, 403]).toContain(refused.status()); // 402 si l'offre du témoin n'ouvre pas l'IA
 
   await page.getByRole('button', { name: 'Revenir aux limites du forfait' }).click();
+  // Le champ disparaît dès le choix, avant l'enregistrement : attendre la réponse du serveur.
+  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().endsWith(capacityUrl()));
   await save.click();
+  expect((await saved).status()).toBe(200);
   await expect(page.getByLabel('Nouvelle limite : Élèves')).toHaveCount(0);
   const data = await (await api(request, 'platform').get(capacityUrl())).json();
   expect(data.limits.max_students.custom).toBe(false);
