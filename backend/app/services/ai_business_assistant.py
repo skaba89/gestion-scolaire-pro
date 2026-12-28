@@ -21,6 +21,10 @@ _STATS_GUIDE = (
     "Je ne dispose pas de statistiques vérifiées. "
     "Consultez les tableaux de bord autorisés de votre établissement ; je n'inventerai pas de chiffres."
 )
+_NO_CALCULATION = (
+    "Je n'effectue aucun calcul sur des montants ou de grands nombres : un résultat faux pourrait être pris pour un "
+    "chiffre de l'école. Consultez le module Finances ou les tableaux de bord, s'ils sont visibles avec vos droits."
+)
 _SIMULATION_SYNTAX = (
     "Utilisez uniquement des montants fictifs entiers en GNF : "
     "simulation frais=1500000 GNF; remise=0 GNF; payé=950000 GNF. "
@@ -37,7 +41,8 @@ _SIMULATION = re.compile(
 )
 _FINANCIAL_INTENT = re.compile(
     r"\b(?:soldes?|paiements?|paye(?:r|s|e|es)?|factures?|"
-    r"impayes?|gnf|tresorerie|dettes?|finances?|versements?|remboursements?)\b"
+    r"impayes?|gnf|tresorerie|dettes?|finances?|versements?|remboursements?|"
+    r"recouvrements?|encaiss(?:e|er|es|ee|ees|ements?))\b"
 )
 _FINANCE_QUALIFIER = re.compile(r"\b(?:frais|remises?|recettes?|montants?|prix|couts?|budget)\b")
 _MONETARY_CONTEXT = re.compile(r"\b(?:scolarite|scolaires?|financier(?:e|es|s)?|monetaires?|francs?|euros?|dollars?|inscriptions?|eleves?|etudiants?|dus|due|dues)\b")
@@ -48,6 +53,17 @@ _STATS_QUERY = re.compile(
 _SCHOOL_DATA = re.compile(
     r"\b(?:eleves?|etudiants?|enseignants?|classes?|inscriptions?|absences?|presences?|"
     r"notes?|reussite|etablissements?|ecoles?|scolaires?|personnels?|bulletins?|effectifs?)\b"
+)
+# Calcul demandé sur un nombre d'au moins 10 000, même sans devise ni mot de finance
+# (« total pour trois à 1 800 000 chacun ») : le modèle n'est jamais sollicité.
+_CALCULATION = re.compile(
+    r"\b(?:combien|total|totaux|sommes?|calcul(?:e|er|es|ez|s)?|taux|pourcentages?|pour cent|restes?|restants?|"
+    r"differences?|addition(?:ne|ner|nez|s)?|soustra(?:is|ire|yez|ction)|multipli(?:e|er|ez|cation)|"
+    r"divis(?:e|er|ez|ion)|reparti(?:s|r|ssez|tion)|moyennes?|chacune?)\b|[%×÷*+=]"
+)
+_LARGE_NUMBER = re.compile(
+    r"(?<![0-9])(?:[0-9]{5,}|[0-9]{2,3}[ .,'][0-9]{3}|[0-9](?:[ .,'][0-9]{3}){2,})(?![0-9])|"
+    r"\b(?:millions?|milliards?)\b"
 )
 _ADMIN_PORTAL_ROLES = frozenset({"SUPER_ADMIN", "TENANT_ADMIN", "DIRECTOR", "ACCOUNTANT", "SECRETARY", "STAFF"})
 
@@ -161,4 +177,6 @@ def answer_local(
         return _FINANCE_GUIDE if can("fees:read") else _DENIED
     if _STATS_QUERY.search(normalized) and _SCHOOL_DATA.search(normalized):
         return _STATS_GUIDE
+    if _CALCULATION.search(normalized) and _LARGE_NUMBER.search(normalized):
+        return _NO_CALCULATION
     return None
