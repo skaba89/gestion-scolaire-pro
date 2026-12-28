@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { streamChatWithAI } from "../queries/ai";
-import { ChatStreamError } from "../lib/ai-chat-response";
+import { ChatStreamError, chatErrorKey } from "../lib/ai-chat-response";
 import { useTranslation } from "react-i18next";
 import { useTenant } from "@/contexts/TenantContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,20 +48,18 @@ export function useAIStream(options: UseAIStreamOptions = {}) {
     try {
       const apiMessages = [
         ...messages.filter(m => !m.incomplete).map(({ role, content }) => ({ role, content })),
-        { role: "user" as const, content: context?.systemContext
-          ? `${context.systemContext}\n\nQuestion: ${userMessage}`
-          : userMessage },
+        { role: "user" as const, content: userMessage },
       ];
       await streamChatWithAI(apiMessages, controller.signal, (chunk) => {
         if (controller.signal.aborted) return;
         response += chunk;
         setMessages([...newMessages, { role: "assistant", content: response, timestamp }]);
-      });
+      }, context?.systemContext); // séparé de la question : le serveur ne juge que celle-ci
     } catch (error) {
       if (active.current !== controller) return;
       const message = controller.signal.aborted
         ? t("aiChat.stopped")
-        : error instanceof ChatStreamError && error.message ? error.message : t("aiChat.genericError");
+        : error instanceof ChatStreamError && error.message ? error.message : t(chatErrorKey(error));
       if (!controller.signal.aborted) options.onError?.(message);
       setMessages([...newMessages, {
         role: "assistant", content: [response, message].filter(Boolean).join("\n\n"),
