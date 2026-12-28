@@ -8,7 +8,8 @@ Crée directement en base (rôle propriétaire, avant le démarrage de l'API) :
   secrétariat, comptabilité, chef de département, étudiant relié à sa fiche,
   parent relié à cet étudiant, ancien étudiant relié à sa fiche diplômée) ;
 - un établissement témoin et son administrateur, pour les contrôles
-  d'isolation.
+  d'isolation ;
+- un super administrateur de la plateforme (sans établissement).
 
 Pourquoi pas l'API : POST /tenants/create-with-admin/ exige l'envoi réel
 d'un e-mail d'invitation, impossible sans serveur d'e-mail en CI.
@@ -77,18 +78,19 @@ def main() -> int:
         tenant.settings = {**(tenant.settings or {}), "onboarding_completed": True}
         return tenant
 
-    def make_user(db, tenant: Tenant, email: str, first: str, last: str, role: str) -> dict:
+    def make_user(db, tenant: Tenant | None, email: str, first: str, last: str, role: str) -> dict:
         password = _password()
+        tenant_id = tenant.id if tenant is not None else None  # None : compte de la plateforme
         user = db.query(User).filter(User.email == email).first()
         if user is None:
             user = User(
-                tenant_id=tenant.id, email=email, username=email,
+                tenant_id=tenant_id, email=email, username=email,
                 first_name=first, last_name=last,
                 is_active=True, is_verified=True, must_change_password=False,
             )
             db.add(user)
             db.flush()
-            db.add(UserRole(tenant_id=tenant.id, user_id=user.id, role=role))
+            db.add(UserRole(tenant_id=tenant_id, user_id=user.id, role=role))
         # Nouveau mot de passe à chaque exécution : le fichier fait foi.
         user.password_hash = get_password_hash(password)
         return {"email": email, "password": password, "id": user.id}
@@ -131,6 +133,9 @@ def main() -> int:
                 "slug": witness.slug,
                 "admin": make_user(db, witness, "admin.temoin@example.com", "Admin", "Témoin", "TENANT_ADMIN"),
             },
+        }
+        credentials["platform"] = {
+            "admin": make_user(db, None, "plateforme.e2e@example.com", "Admin", "Plateforme", "SUPER_ADMIN"),
         }
         accounts = credentials["uls"]
         own = make_student(db, uls, "E2E-ROLE-ETU", "Aissatou", "Diallo",

@@ -271,6 +271,15 @@ jobs:
         env:
           CRAWL_REPORT: e2e-logs/write-routes-crawl.json
 
+      - name: Upload capacity page screenshots (synthetic data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capacity-screens
+          path: e2e-screens/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload GET-routes crawl report
         if: always()
         uses: actions/upload-artifact@v4
