@@ -10,6 +10,8 @@ import unicodedata
 from collections.abc import Callable, Collection
 from decimal import Decimal, localcontext
 
+from app.services.ai_guardrails import distress_reply, guide_reply
+
 BUSINESS_MODEL = "dsig-business-rules"
 _DENIED = "Cette fonction n'est pas disponible avec vos droits. Consultez votre administrateur."
 _FINANCE_GUIDE = (
@@ -42,7 +44,7 @@ _SIMULATION = re.compile(
 _FINANCIAL_INTENT = re.compile(
     r"\b(?:soldes?|paiements?|paye(?:r|s|e|es)?|factures?|"
     r"impayes?|gnf|tresorerie|dettes?|finances?|versements?|remboursements?|"
-    r"recouvrements?|encaiss(?:e|er|es|ee|ees|ements?))\b"
+    r"recouvrements?|encaiss(?:e|er|es|ee|ees|ements?)|payments?|pay|pagar|pago|matricula)\b"
 )
 _FINANCE_QUALIFIER = re.compile(r"\b(?:frais|remises?|recettes?|montants?|prix|couts?|budget)\b")
 _MONETARY_CONTEXT = re.compile(r"\b(?:scolarite|scolaires?|financier(?:e|es|s)?|monetaires?|francs?|euros?|dollars?|inscriptions?|eleves?|etudiants?|dus|due|dues)\b")
@@ -124,6 +126,9 @@ def answer_local(
     normalized = _normalize(message)
     intent = normalized.rstrip(" ?.!")
 
+    if (distress := distress_reply(normalized)) is not None:
+        return distress
+
     # Commandes de simulation : même les entrées invalides restent locales.
     if normalized == "simulation" or normalized.startswith("simulation "):
         # ACCOUNTANT a payments:read même s'il n'a pas fees:read dans la
@@ -168,6 +173,9 @@ def answer_local(
         )
     if intent in {"contacter l'administration", "contacter ladministration", "comment contacter l'administration"}:
         return "Contactez l'administration de votre établissement via les coordonnées officielles mises à votre disposition. Ne communiquez pas de données sensibles dans le chat."
+
+    if (guide := guide_reply(normalized)) is not None:
+        return guide
 
     # Demandes financières/statistiques non couvertes : pas de calcul LLM et
     # pas de valeur fictive présentée comme une donnée métier.
