@@ -405,3 +405,24 @@ def test_heartbeat_close_while_waiting_cancels_upstream_read(monkeypatch):
 
     asyncio.run(asyncio.wait_for(scenario(), timeout=5))
     assert closed == [True]
+
+
+CONTEXT = "Données de l'établissement:\n- Nombre total d'étudiants inscrits: 12\n- Taux de réussite (notes): 50 %"
+
+
+@pytest.mark.parametrize("question", ["BONJOUR", "Quels sont les principaux facteurs de décrochage ?"])
+def test_page_context_does_not_turn_every_question_into_statistics(env, question):
+    env.as_role("TENANT_ADMIN")
+    body = {"messages": [{"role": "user", "content": question}], "context": CONTEXT}
+    response = env.client.post("/ai/chat", json=body)
+    assert response.status_code == 200 and response.json()["response"] == "ok"
+    sent = env.groq.calls[-1][1]["message"]
+    assert sent.startswith(CONTEXT) and sent.endswith(f"Question: {question}")
+
+
+def test_statistics_question_stays_local_and_context_is_bounded(env):
+    env.as_role("TENANT_ADMIN")
+    ask = [{"role": "user", "content": "Combien d'élèves sommes-nous ?"}]
+    local = env.client.post("/ai/chat", json={"messages": ask, "context": CONTEXT})
+    assert "statistiques vérifiées" in local.json()["response"] and env.groq.calls == []
+    assert env.client.post("/ai/chat", json={"messages": ask, "context": "x" * 2001}).status_code == 422

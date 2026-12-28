@@ -121,9 +121,10 @@ export async function streamChatWithAI(
   messages: ChatMessage[],
   signal: AbortSignal,
   onDelta: (text: string) => void,
+  context?: string,
 ): Promise<void> {
   const { data, headers } = await apiClient.post<ReadableStream<Uint8Array>>(
-    "/ai/chat", { messages, stream: true },
+    "/ai/chat", { messages, stream: true, ...(context ? { context } : {}) },
     {
       adapter: "fetch", responseType: "stream", signal,
       timeout: 190_000, // délai serveur configurable jusqu'à 180 s + marge réseau
