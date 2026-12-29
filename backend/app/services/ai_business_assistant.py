@@ -10,6 +10,7 @@ import unicodedata
 from collections.abc import Callable, Collection
 from decimal import Decimal, localcontext
 
+from app.services.ai_answer_catalog import UNSURE_REPLY
 from app.services.ai_guardrails import distress_reply, guide_reply
 
 BUSINESS_MODEL = "dsig-business-rules"
@@ -51,7 +52,7 @@ _FINANCIAL_INTENT = re.compile(
     r"impayes?|gnf|tresorerie|dettes?|finances?|versements?|remboursements?|"
     r"recouvrements?|encaiss(?:e|er|es|ee|ees|ements?)|payments?|pay|pagar|pago|matricula)\b"
 )
-_FINANCE_QUALIFIER = re.compile(r"\b(?:frais|remises?|recettes?|montants?|prix|couts?|budget)\b")
+_FINANCE_QUALIFIER = re.compile(r"\b(?:frais|remises?|recettes?|montants?|prix(?! (?:d'excellence|d'honneur|du merite|litteraires?|scolaires?))|couts?|budget)\b")
 _MONETARY_CONTEXT = re.compile(r"\b(?:scolarite|scolaires?|financier(?:e|es|s)?|monetaires?|francs?|euros?|dollars?|inscriptions?|eleves?|etudiants?|dus|due|dues)\b")
 _NUMERIC_FEE = re.compile(r"\b(?:frais|remises?|montants?)\s*(?:de|d'un|=|:)?\s*[0-9]")
 _STATS_QUERY = re.compile(
@@ -131,6 +132,8 @@ def answer_local(
     également être activés pour l'établissement ; les API appliquent leurs
     propres contrôles. Les autres questions restent au fournisseur existant.
     """
+    if not any(char.isalnum() for char in message):
+        return UNSURE_REPLY  # « ... », « ? » ou émojis seuls : rien à comprendre
     normalized = _normalize(message)
     intent = normalized.rstrip(" ?.!")
 

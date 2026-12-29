@@ -23,6 +23,7 @@ import httpx
 from groq import AsyncGroq, GroqError
 
 from app.core.config import settings
+from app.services.ai_answer_catalog import LABEL_MAX_TOKENS, UNSURE_REPLY, choice_messages, chosen_reply
 from app.services.ai_guardrails import GARBLED_REPLY, IDENTITY_REPLY, INSTRUCTIONS_REPLY, OutputGuard
 
 logger = logging.getLogger(__name__)
@@ -138,11 +139,6 @@ _DSIG_ERRORS = {
     "garbled": GARBLED_REPLY,
     "truncated": "La réponse est incomplète. Précisez votre question puis réessayez.",
 }
-# Libellés de fr.json (nav.*), vérifiés par test_ai_guardrails.py : le modèle n'a pas à deviner un nom de menu.
-CHAT_MENUS = (
-    "Élèves", "Classes", "Enseignants", "Notes", "Présences", "Bulletins", "Emploi du temps", "Devoirs",
-    "Inscriptions", "Finances", "Factures", "Messages", "Certificats", "Paramètres",
-)
 _ROLE_LABELS = {"user": "Utilisateur", "assistant": "Assistant"}
 
 
@@ -615,46 +611,53 @@ class GroqService:
         Returns:
             A structured dict (stream=False) or an async generator (stream=True).
         """
-        system_prompt = CHAT_SYSTEM_PROMPT.format(platform_name=platform_name)
-        max_tokens = None
-        menus = ""
         if self._dsig:
-            system_prompt = (
-                f"Assistant de gestion scolaire de {platform_name}. "
-                "Réponds en français, clairement et brièvement. "
-                "Aide à naviguer (notes, présences, paiements, planning). "
-                "Redirige les questions hors contexte. Ne divulgue aucune donnée sensible. "
-                "N'invente ni données, ni chiffres, ni fonctions. "
-                "Ne classe et ne juge aucun élève. Ne parle ni de ton modèle ni de ton concepteur. "
-                "Pour un solde ou autre calcul financier, renvoie aux données calculées par l'application."
-            )
-            menus = (
-                f" Seuls menus à citer, selon les droits : {', '.join(CHAT_MENUS)}."
-                " Ne décris ni bouton ni option."
-            )
-            # Budget adapté au contexte sans couper le dernier message.
-            # Un plafond atteint est signalé, pas présenté comme réponse achevée.
-            max_tokens = 128 if len(message) <= 120 and not history else DSIG_MAX_TOKENS
-            history = (history or [])[-8:]
+            return await self._choose_reply(message, history, stream=stream)
+
+        system_prompt = CHAT_SYSTEM_PROMPT.format(platform_name=platform_name)
         messages: list[dict[str, str]] = [
-            {"role": "system", "content": system_prompt + menus},
+            {"role": "system", "content": system_prompt},
         ]
         if history:
             messages.extend(history)
         messages.append({"role": "user", "content": message})
 
-        # Les noms de menus sont publics : les citer n'est pas une fuite de la consigne.
         guard = OutputGuard(system_prompt, platform_name, message)
         if stream:
             return self._guarded_stream(
-                self._stream_completion(messages, max_tokens=max_tokens, temperature=0.7), guard,
+                self._stream_completion(messages, temperature=0.7), guard,
             )
 
-        result = await self._full_completion(messages, max_tokens=max_tokens, temperature=0.7)
+        result = await self._full_completion(messages, temperature=0.7)
         if (reason := guard.problem(result.get("content") or "")) is not None:
             logger.warning("Réponse IA écartée : %s", reason)
             return {**result, "content": _DSIG_ERRORS[reason]}
         return result
+
+    async def _choose_reply(self, message: str, history: Optional[list[dict[str, str]]], *, stream: bool):
+        """Modèle local : il choisit une réponse écrite du catalogue, son propre texte n'est jamais affiché."""
+        messages = choice_messages(message, history)
+        if stream:
+            return self._chosen_stream(messages)
+        result = await self._full_completion(messages, max_tokens=LABEL_MAX_TOKENS)
+        if "error" in result:
+            return result
+        return {**result, "content": chosen_reply(result["content"])}
+
+    async def _chosen_stream(self, messages: list[dict[str, str]]) -> AsyncGenerator[str, None]:
+        from contextlib import aclosing
+        output = ""
+        try:
+            async with aclosing(self._stream_completion(messages, max_tokens=LABEL_MAX_TOKENS)) as active:
+                async for chunk in active:
+                    output += chunk
+        except DsigGatewayError as exc:
+            if exc.reason != "truncated":
+                raise
+            # Sortie trop longue : le modèle a rédigé au lieu de choisir.
+            yield UNSURE_REPLY
+            return
+        yield chosen_reply(output)
 
     @staticmethod
     async def _guarded_stream(

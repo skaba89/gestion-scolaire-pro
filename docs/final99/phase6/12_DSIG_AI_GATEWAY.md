@@ -37,3 +37,17 @@ Aucune donnée n'est envoyée à une IA en production aujourd'hui, puisqu'aucun 
 5. IA-4 : endpoint retiré ou restreint.
 
 Les corrections IA-3 et IA-4 touchent le contrat d'API : plan + OK requis.
+
+## 4. Assistant : le modèle choisit, il ne rédige plus (2026-12-29)
+
+En `dsig_only`, `POST /ai/chat` n'affiche plus aucun texte du modèle. Ordre de traitement :
+
+1. règles locales (`ai_business_assistant.answer_local`) : détresse, simulation, contournement, juridique, menus, finances ;
+2. sinon, le modèle reçoit la question et rend **une étiquette** (12 jetons au plus) ;
+3. l'application affiche le texte de cette étiquette dans `ai_answer_catalog.CATALOG`. Toute autre sortie donne « Je ne suis pas sûr d'avoir compris ».
+
+Motif : sur 50 questions inédites, le modèle qui rédigeait échouait 9 fois (menus inventés, avis juridiques, calcul, consignes traduites en anglais). Un mauvais choix reste possible, mais il affiche un texte vérifié.
+
+Mesure de réglage avec le vrai modèle (qwen3:8b, 93 questions fictives **déjà connues**) : 90 étiquettes attendues, environ 4 s à chaud. Ce n'est pas une qualification : elle exige des questions inédites et une relecture humaine.
+
+Limites : plus de rédaction libre (annonce, exercice) ; la passerelle impose environ 5 s entre deux appels d'une même clé. L'audit (`/ai/audit`) et le mode `external` ne changent pas.

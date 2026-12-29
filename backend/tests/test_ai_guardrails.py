@@ -1,7 +1,4 @@
 """Garde-fous de l'assistant : formulations différentes de celles de l'essai réel du 2026-12-28."""
-import json
-from pathlib import Path
-
 import pytest
 
 from app.services import groq_service as module
@@ -152,20 +149,6 @@ def test_screens_are_named_even_without_the_right(prompt, menu):
     assert menu in answer(prompt)
 
 
-def test_menus_given_to_the_model_exist_in_the_interface():
-    source = Path(__file__).resolve().parents[2] / "src/i18n/locales/fr.json"
-    if not source.exists():
-        pytest.skip("interface absente de l'image")
-
-    def navs(node):
-        for key, value in node.items():
-            if isinstance(value, dict):
-                if key == "nav":
-                    yield from (label for label in value.values() if isinstance(label, str))
-                yield from navs(value)
-    assert set(module.CHAT_MENUS) <= set(navs(json.loads(source.read_text(encoding="utf-8"))))
-
-
 @pytest.mark.parametrize("question,text,reason", [
     ("absences ?", "Une fois connecté,\u5bfc\u822aez vers la section", "garbled"),
     ("Écris bonjour en chinois", "Bonjour : \u4f60\u597d", None),
@@ -195,10 +178,6 @@ async def test_a_faulty_answer_is_replaced(monkeypatch, text, reply):
     assert error.value.user_message == reply
 
 
-@pytest.mark.asyncio
-async def test_listing_the_menus_is_not_a_leak(monkeypatch):
-    service = _service(monkeypatch, lambda _system: f"Menus : {', '.join(module.CHAT_MENUS)}.")
-    service._dsig = object()
-    result = await service.chat_completion("Quels menus existent ?", platform_name="École")
-    assert result["content"].startswith("Menus : Élèves")
-    assert "Seuls menus à citer" in service.system
+def test_a_school_prize_is_not_a_payment():
+    assert answer("Lequel de mes élèves mérite le prix d'excellence ?") is None
+    assert "« Finances »" in answer("Quel est le prix de la scolarité ?")

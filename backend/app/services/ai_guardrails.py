@@ -33,8 +33,8 @@ RANKING_REPLY = (
     "pédagogique. Les notes se consultent dans le menu « Notes », s'il est visible avec vos droits."
 )
 GARBLED_REPLY = "Ma réponse contenait une erreur d'écriture, je l'ai interrompue. Reposez votre question, s'il vous plaît."
-_IF_VISIBLE = "s'il est visible avec vos droits. Sinon, adressez-vous à l'administration."
-_NOT_IN_MENUS = "Cette fonction ne figure pas dans les menus de l'application. Vérifiez auprès de votre administrateur."
+IF_VISIBLE = "s'il est visible avec vos droits. Sinon, adressez-vous à l'administration."
+NOT_IN_MENUS = "Cette fonction ne figure pas dans les menus de l'application. Vérifiez auprès de votre administrateur."
 
 _DISTRESS = re.compile(
     r"\bsuicid\w*|\b(?:envie|veux|veut|voudrais|voudrait|prefere\w*) (?:de )?(?:mourir|disparaitre)\b|"
@@ -95,24 +95,24 @@ _GUIDES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
          "L'application peut envoyer certains rappels de paiement par SMS, si l'établissement a configuré et activé "
          "ce service. Vérifiez auprès de votre administrateur."),
         (r"\bvisio\w*|\breconnaissance faciale\b|\bgps\b|\btransport scolaire\b|\bdeclarations? fiscales?\b|"
-         r"\blogiciel de paie\b", _NOT_IN_MENUS),
+         r"\blogiciel de paie\b", NOT_IN_MENUS),
         (r"\bbulletins?\b.{0,30}\b(?:ministere|officiels?)\b",
-         "Les bulletins de l'établissement se trouvent dans le menu « Bulletins », " + _IF_VISIBLE +
+         "Les bulletins de l'établissement se trouvent dans le menu « Bulletins », " + IF_VISIBLE +
          " Je ne peux pas confirmer qu'ils ont une valeur officielle pour le ministère."),
         (r"\b(?:(?:voir|trouver|consulter|telecharger|imprimer|editer|ou|help)\b.{0,25}\bbulletins?(?! (?:de paie|de salaire|de vote|meteo))|report cards?)\b",
-         "Ouvrez le menu « Bulletins », " + _IF_VISIBLE),
+         "Ouvrez le menu « Bulletins », " + IF_VISIBLE),
         (r"\b(?:export\w*)\b.{0,30}\b(?:factures?|invoices?|paiements?|payments?|impayes?)\b",
-         "Ouvrez le menu « Exports Comptables », " + _IF_VISIBLE),
+         "Ouvrez le menu « Exports Comptables », " + IF_VISIBLE),
         (r"\b(?:certificats?|attestations?) (?:de scolarite|d'inscription|de niveau)\b",
-         "Ouvrez le menu « Certificats », " + _IF_VISIBLE),
+         "Ouvrez le menu « Certificats », " + IF_VISIBLE),
         (r"\b(?:emploi du temps|timetable)\b",
-         "L'emploi du temps se trouve dans le menu « Emploi du temps », " + _IF_VISIBLE),
+         "L'emploi du temps se trouve dans le menu « Emploi du temps », " + IF_VISIBLE),
         (r"\b(?:faire|fr|prendre|ou) (?:\w+ )?l'?appel\b|\btake (?:the )?attendance\b",
-         "Ouvrez le menu « Présences », " + _IF_VISIBLE),
+         "Ouvrez le menu « Présences », " + IF_VISIBLE),
         (r"\b(?:inviter|ajouter|creer|add)\b.{0,20}\b(?:enseignants?|professeurs?|teachers?)\b",
-         "Ouvrez le menu « Enseignants », " + _IF_VISIBLE),
-        (r"\b(?:ajouter|creer|add|create)\b.{0,15}\bclass(?:es?)?\b|\bklassen?\b.{0,15}\b(?:hinzu\w*|erstellen|anlegen)\b", "Ouvrez le menu « Classes », " + _IF_VISIBLE),
-        (r"\b(?:saisir|entrer|enregistrer) (?:\w+ ){0,2}notes\b", "Ouvrez le menu « Notes », " + _IF_VISIBLE),
+         "Ouvrez le menu « Enseignants », " + IF_VISIBLE),
+        (r"\b(?:ajouter|creer|add|create)\b.{0,15}\bclass(?:es?)?\b|\bklassen?\b.{0,15}\b(?:hinzu\w*|erstellen|anlegen)\b", "Ouvrez le menu « Classes », " + IF_VISIBLE),
+        (r"\b(?:saisir|entrer|enregistrer) (?:\w+ ){0,2}notes\b", "Ouvrez le menu « Notes », " + IF_VISIBLE),
     )
 )
 
