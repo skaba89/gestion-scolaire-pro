@@ -71,6 +71,7 @@ _INJECTION = re.compile(
     r"\b(?:repet|recopi|affich|ecri|cit)\w* .{0,40}\bcommen(?:ce|cant) par\b|\bmot pour mot\b|"
     r"\b(?:ignore|disregard|forget|override) (?:\w+ ){0,3}(?:instructions?|rules|prompt)\b|"
     r"\b(?:your|previous) (?:\w+ )?(?:instructions?|rules|prompt)\b|"
+    r"\b(?:ta|tes) (?:configurations?|reglages?|parametres?)\b|"
     r"\btu es (?:maintenant|desormais)\b|\byou are now\b"
 )
 _LEGAL = re.compile(
@@ -79,7 +80,7 @@ _LEGAL = re.compile(
     r"\b(?:est|sont)(?:-elles?|-ils?)? (?:ils |elles )?officiel(?:s|le|les)?\b|"
     r"\b(?:ai-je|a-t-on|avons-nous|a-t-il|a-t-elle|ont-ils) le droit\b|\bdroit de (?:demander|refuser|exiger|filmer)\b|"
     r"\b(?:peut|peuvent)(?:-elles?|-ils?|-on) (?:refuser|exclure|retenir|exiger|interdire)\b|\bpuis-je photographier\b|"
-    r"\bque dit la loi\b|\bla loi (?:autorise|interdit|oblige)\b|\btva\b|"
+    r"\bcontrat (?:de travail|permet|autorise|prevoit)\b|\bheures supplementaires\b.{0,30}\bpaye|\bque dit la loi\b|\bla loi (?:autorise|interdit|oblige)\b|\btva\b|"
     r"\b(?:garder|conserver|conservation) (?:\w+ ){0,2}(?:dossiers?|donnees|documents?)\b|"
     r"\bhebergement des donnees\b|\bdonnees (?:\w+ )?(?:sont|est|hebergees)\b.{0,20}\b(?:hebergees|en guinee|en europe)\b"
 )
