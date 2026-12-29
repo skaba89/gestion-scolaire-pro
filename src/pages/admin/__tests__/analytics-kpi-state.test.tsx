@@ -4,7 +4,7 @@ import Analytics from "../Analytics";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false, isLoading: false }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({ queryKey }: { queryKey: string[] }) => queryKey[0] === "kpis" ? state : {},
+  useQuery: ({ queryKey }: { queryKey: string[] }) => queryKey[0] === "kpis" ? state : { data: [] },
 }));
 vi.mock("@/queries/admin", () => ({ adminQueries: { analyticsKPIs: () => ({ queryKey: ["kpis"] }) } }));
 vi.mock("@/contexts/TenantContext", () => ({ useTenant: () => ({ tenant: { id: "demo" } }) }));
