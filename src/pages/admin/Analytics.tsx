@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useTenant } from "@/contexts/TenantContext";
 import { useCurrency } from "@/hooks/useCurrency";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { format, subMonths, eachMonthOfInterval, startOfMonth, endOfMonth, subDays } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { adminQueries } from "@/queries/admin";
@@ -19,6 +20,18 @@ import { AnalyticsFinancesTab } from "@/components/admin/analytics/AnalyticsFina
 import { AnalyticsAITab } from "@/components/admin/analytics/AnalyticsAITab";
 import { dateFnsLocale } from "@/lib/locale";
 import { AnalyticsUnavailable } from "@/components/analytics/AnalyticsUnavailable";
+
+const count = z.number().int().nonnegative();
+const attendanceSeries = z.array(z.object({
+  date: z.iso.date(), taux: z.number().min(0).max(100), présents: count, absents: count,
+}));
+const gradeSeries = z.array(z.object({ range: z.string().min(1), count }));
+const revenueSeries = z.array(z.object({
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), revenue: z.number(),
+}));
+const academicStats = z.object({
+  bySubject: z.array(z.object({ subject_name: z.string().min(1), average_grade: z.number() })),
+});
 
 export default function Analytics() {
   const { t } = useTranslation();
@@ -43,10 +56,10 @@ export default function Analytics() {
         params: { period: selectedPeriod }
       });
       // Format the date for display (e.g. from "YYYY-MM-DD" to "DD/MM")
-      const items = Array.isArray(response.data) ? response.data : [];
-      return items.map((item: any) => ({
+      const items = attendanceSeries.parse(response.data);
+      return items.map((item) => ({
         ...item,
-        date: format(new Date(item.date), "dd/MM", { locale: dateFnsLocale() })
+        date: format(parseISO(item.date), "dd/MM", { locale: dateFnsLocale() })
       }));
     },
     enabled: !!tenant?.id,
@@ -58,8 +71,8 @@ export default function Analytics() {
     queryFn: async () => {
       if (!tenant?.id) return [];
       const response = await apiClient.get('/analytics/grades-distribution/');
-      const data = Array.isArray(response.data) ? response.data : [];
-      return data.map((item: any) => ({
+      const data = gradeSeries.parse(response.data);
+      return data.map((item) => ({
         range: item.range,
         count: item.count,
         fill: item.range === "16-20" ? "hsl(142, 76%, 36%)"
@@ -84,9 +97,9 @@ export default function Analytics() {
 
       // Response gives { period: "YYYY-MM", revenue: X, paid: Y, pending: Z }
       // We want to format "period" into "MMM" (ex: "janv.")
-      const data = Array.isArray(response.data) ? response.data : [];
-      return data.map((item: any) => ({
-        month: format(new Date(item.period + "-01"), "MMM", { locale: dateFnsLocale() }),
+      const data = revenueSeries.parse(response.data);
+      return data.map((item) => ({
+        month: format(parseISO(item.period + "-01"), "MMM", { locale: dateFnsLocale() }),
         montant: item.revenue
       }));
     },
@@ -101,13 +114,13 @@ export default function Analytics() {
       const response = await apiClient.get('/analytics/academic-stats/');
       // Returns { bySubject: [...], byClass: [...] }
       // We want name and moyenne
-      const bySubject = Array.isArray(response.data?.bySubject) ? response.data.bySubject : [];
+      const { bySubject } = academicStats.parse(response.data);
       return bySubject
-        .map((s: any) => ({
+        .map((s) => ({
           name: s.subject_name,
           moyenne: s.average_grade
         }))
-        .sort((a: any, b: any) => b.moyenne - a.moyenne)
+        .sort((a, b) => b.moyenne - a.moyenne)
         .slice(0, 10);
     },
     enabled: !!tenant?.id,
@@ -128,6 +141,10 @@ export default function Analytics() {
       if (failed) void retry();
     }
   };
+
+  if (!tenant?.id) return <AnalyticsUnavailable />;
+
+  const loading = <p role="status">{t("common.loading")}</p>;
 
   return (
     <div className="space-y-6">
@@ -171,27 +188,29 @@ export default function Analytics() {
         </TabsList>
 
         <TabsContent value="attendance" className="space-y-6 focus-visible:outline-none">
-          <AnalyticsAttendanceTab data={attendanceTrend || []} />
+          {!atError && (attendanceTrend ? <AnalyticsAttendanceTab data={attendanceTrend} /> : loading)}
         </TabsContent>
 
         <TabsContent value="grades" className="space-y-6 focus-visible:outline-none">
-          <AnalyticsGradesTab
-            gradesDistribution={gradesDistribution || []}
-            subjectPerformance={subjectPerformance || []}
-          />
+          {!gdError && !spError && (gradesDistribution && subjectPerformance ? (
+            <AnalyticsGradesTab
+              gradesDistribution={gradesDistribution}
+              subjectPerformance={subjectPerformance}
+            />
+          ) : loading)}
         </TabsContent>
 
         <TabsContent value="finances" className="space-y-6 focus-visible:outline-none">
-          {showStats && (
+          {!rvError && !failedStats && (showStats && revenueData ? (
             <AnalyticsFinancesTab
-              revenueData={revenueData || []}
+              revenueData={revenueData}
               totalRevenue={stats.totalRevenue}
               collectedRevenue={stats.collectedRevenue}
               pendingRevenue={stats.pendingRevenue}
               formatCurrency={formatCurrency}
               formatCurrencyCompact={formatCurrencyCompact}
             />
-          )}
+          ) : loading)}
         </TabsContent>
 
         <TabsContent value="ai" className="space-y-6 focus-visible:outline-none">
