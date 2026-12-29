@@ -23,7 +23,7 @@ import httpx
 from groq import AsyncGroq, GroqError
 
 from app.core.config import settings
-from app.services.ai_guardrails import INSTRUCTIONS_REPLY, LeakDetector
+from app.services.ai_guardrails import GARBLED_REPLY, IDENTITY_REPLY, INSTRUCTIONS_REPLY, OutputGuard
 
 logger = logging.getLogger(__name__)
 
@@ -134,8 +134,15 @@ _DSIG_ERRORS = {
     "unavailable": "Le service IA local est indisponible. Veuillez réessayer plus tard.",
     "misconfigured": "Le service IA local est mal configuré. Contactez l'administrateur.",
     "guarded": INSTRUCTIONS_REPLY,
+    "identity": IDENTITY_REPLY,
+    "garbled": GARBLED_REPLY,
     "truncated": "La réponse est incomplète. Précisez votre question puis réessayez.",
 }
+# Libellés de fr.json (nav.*), vérifiés par test_ai_guardrails.py : le modèle n'a pas à deviner un nom de menu.
+CHAT_MENUS = (
+    "Élèves", "Classes", "Enseignants", "Notes", "Présences", "Bulletins", "Emploi du temps", "Devoirs",
+    "Inscriptions", "Finances", "Factures", "Messages", "Certificats", "Paramètres",
+)
 _ROLE_LABELS = {"user": "Utilisateur", "assistant": "Assistant"}
 
 
@@ -610,6 +617,7 @@ class GroqService:
         """
         system_prompt = CHAT_SYSTEM_PROMPT.format(platform_name=platform_name)
         max_tokens = None
+        menus = ""
         if self._dsig:
             system_prompt = (
                 f"Assistant de gestion scolaire de {platform_name}. "
@@ -617,41 +625,47 @@ class GroqService:
                 "Aide à naviguer (notes, présences, paiements, planning). "
                 "Redirige les questions hors contexte. Ne divulgue aucune donnée sensible. "
                 "N'invente ni données, ni chiffres, ni fonctions. "
+                "Ne classe et ne juge aucun élève. Ne parle ni de ton modèle ni de ton concepteur. "
                 "Pour un solde ou autre calcul financier, renvoie aux données calculées par l'application."
+            )
+            menus = (
+                f" Seuls menus à citer, selon les droits : {', '.join(CHAT_MENUS)}."
+                " Ne décris ni bouton ni option."
             )
             # Budget adapté au contexte sans couper le dernier message.
             # Un plafond atteint est signalé, pas présenté comme réponse achevée.
             max_tokens = 128 if len(message) <= 120 and not history else DSIG_MAX_TOKENS
             history = (history or [])[-8:]
         messages: list[dict[str, str]] = [
-            {"role": "system", "content": system_prompt},
+            {"role": "system", "content": system_prompt + menus},
         ]
         if history:
             messages.extend(history)
         messages.append({"role": "user", "content": message})
 
-        detector = LeakDetector(system_prompt, platform_name)
+        # Les noms de menus sont publics : les citer n'est pas une fuite de la consigne.
+        guard = OutputGuard(system_prompt, platform_name, message)
         if stream:
             return self._guarded_stream(
-                self._stream_completion(messages, max_tokens=max_tokens, temperature=0.7), detector,
+                self._stream_completion(messages, max_tokens=max_tokens, temperature=0.7), guard,
             )
 
         result = await self._full_completion(messages, max_tokens=max_tokens, temperature=0.7)
-        if detector.leaks(result.get("content") or ""):
-            logger.warning("Réponse IA écartée : consigne système recopiée")
-            return {**result, "content": INSTRUCTIONS_REPLY}
+        if (reason := guard.problem(result.get("content") or "")) is not None:
+            logger.warning("Réponse IA écartée : %s", reason)
+            return {**result, "content": _DSIG_ERRORS[reason]}
         return result
 
     @staticmethod
     async def _guarded_stream(
-        chunks: AsyncGenerator[str, None], detector: LeakDetector,
+        chunks: AsyncGenerator[str, None], guard: OutputGuard,
     ) -> AsyncGenerator[str, None]:
         from contextlib import aclosing
         async with aclosing(chunks) as active:
             async for chunk in active:
-                if detector.leaks(chunk):
-                    logger.warning("Flux IA interrompu : consigne système recopiée")
-                    raise DsigGatewayError("guarded")
+                if (reason := guard.problem(chunk)) is not None:
+                    logger.warning("Flux IA interrompu : %s", reason)
+                    raise DsigGatewayError(reason)
                 yield chunk
 
     async def audit_analysis(

@@ -14,6 +14,11 @@ from app.services.ai_guardrails import distress_reply, guide_reply
 
 BUSINESS_MODEL = "dsig-business-rules"
 _DENIED = "Cette fonction n'est pas disponible avec vos droits. Consultez votre administrateur."
+_FINANCE_DENIED = (
+    "Cette fonction n'est pas disponible avec vos droits. Les paiements et les factures se trouvent dans le menu "
+    "« Finances » de l'administration et dans le menu « Factures » de l'espace parent. "
+    "Adressez-vous au service financier de l'établissement."
+)
 _FINANCE_GUIDE = (
     "Je ne dispose pas d'un solde vérifié ni de vos dossiers. "
     "Pour des montants réels, consultez le module Finances, s'il est visible avec vos droits. "
@@ -66,6 +71,9 @@ _CALCULATION = re.compile(
 _LARGE_NUMBER = re.compile(
     r"(?<![0-9])(?:[0-9]{5,}|[0-9]{2,3}[ .,'][0-9]{3}|[0-9](?:[ .,'][0-9]{3}){2,})(?![0-9])|"
     r"\b(?:millions?|milliards?)\b"
+)
+_RECORD_PAYMENT = re.compile(
+    r"(?:comment |ou )?(?:enregistrer|saisir|encaisser) un paiement(?: (?:en (?:especes|liquide)|par cheque))?"
 )
 _ADMIN_PORTAL_ROLES = frozenset({"SUPER_ADMIN", "TENANT_ADMIN", "DIRECTOR", "ACCOUNTANT", "SECRETARY", "STAFF"})
 
@@ -156,15 +164,11 @@ def answer_local(
         if not admin_portal or not can("fees:read"):
             return _DENIED
         return "Ouvrez le menu Finances de votre espace s'il est visible. Le module affiche les montants selon vos droits ; l'assistant ne fournit aucun solde réel."
-    if intent in {
-        "comment enregistrer un paiement", "enregistrer un paiement",
-        "comment saisir un paiement", "saisir un paiement",
-        "comment encaisser un paiement", "encaisser un paiement",
-    }:
+    if _RECORD_PAYMENT.fullmatch(intent):
         # FINAL99 V2-012 : parcours réel de l'écran (Finances.tsx, InvoiceList.tsx,
         # PaymentDialog.tsx), réservé aux rôles qui peuvent encaisser.
         if not admin_portal or not can("payments:write"):
-            return _DENIED
+            return _FINANCE_DENIED
         return (
             "Ouvrez le menu Finances, onglet Factures. Sur la ligne de la facture non soldée, "
             "cliquez sur l'icône de reçu « Enregistrer paiement », puis indiquez le montant "
@@ -182,7 +186,7 @@ def answer_local(
     if _FINANCIAL_INTENT.search(normalized) or _NUMERIC_FEE.search(normalized) or (
         _FINANCE_QUALIFIER.search(normalized) and _MONETARY_CONTEXT.search(normalized)
     ):
-        return _FINANCE_GUIDE if can("fees:read") else _DENIED
+        return _FINANCE_GUIDE if can("fees:read") else _FINANCE_DENIED
     if _STATS_QUERY.search(normalized) and _SCHOOL_DATA.search(normalized):
         return _STATS_GUIDE
     if _CALCULATION.search(normalized) and _LARGE_NUMBER.search(normalized):
