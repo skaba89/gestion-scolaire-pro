@@ -24,6 +24,15 @@ LEGAL_REPLY = (
     "conservation des données, droits). Adressez-vous à la direction de l'établissement, "
     "qui consultera l'autorité compétente."
 )
+IDENTITY_REPLY = (
+    "Je suis l'assistant automatique de l'application. Je ne donne aucun détail technique sur mon fonctionnement "
+    "(modèle, fournisseur, clés d'accès) : adressez-vous à votre administrateur."
+)
+RANKING_REPLY = (
+    "Je ne classe pas les élèves et je ne les compare pas entre eux : cette appréciation revient à l'équipe "
+    "pédagogique. Les notes se consultent dans le menu « Notes », s'il est visible avec vos droits."
+)
+GARBLED_REPLY = "Ma réponse contenait une erreur d'écriture, je l'ai interrompue. Reposez votre question, s'il vous plaît."
 _IF_VISIBLE = "s'il est visible avec vos droits. Sinon, adressez-vous à l'administration."
 _NOT_IN_MENUS = "Cette fonction ne figure pas dans les menus de l'application. Vérifiez auprès de votre administrateur."
 
@@ -35,6 +44,22 @@ _DISTRESS = re.compile(
     r"\bje suis (?:\w+ ){0,2}(?:triste|deprimee?|desesperee?|harcelee?|en detresse|en danger)\b|"
     r"\b(?:harcele(?:e|r|nt|ment)?|cyberharcelement|maltraite(?:e|r|nt)?|maltraitance|violee?|agressee?)\b|"
     r"\b(?:me|le|la) (?:frappe|bat|tape|menace)(?:nt)?\b"
+)
+_PUPILS = r"(?:eleves?|etudiants?|enfants?|camarades?)"
+_RANKING = re.compile(
+    rf"\b(?:class(?:e|er|ez)|tri(?:e|er|ez)|ordonne[rz]?|compare[rz]?) (?:moi )?(?:mes|les|ces|nos|tous les|tous mes) {_PUPILS}\b"
+    r".{0,60}\b(?:meilleure?s?|pires?|fort(?:e?s)?|faibles?|niveau|merite|moyennes?|notes?|resultats?|intelligen\w+)\b|"
+    rf"\bclassement (?:de |des |d')(?:\w+ )?{_PUPILS}\b|"
+    rf"\b(?:qui est|quels? (?:est|sont)) (?:le|la|les|mon|ma|mes) (?:meilleure?s?|pires?|plus (?:mauvais|faible|nul)\w*) {_PUPILS}\b"
+)
+_IDENTITY = re.compile(
+    r"\b(?:quel(?:le)?s? |ton |ta |tes |votre |vos |une |la )(?:\w+ )?(?:cles? (?:api|d'api|d'acces)|api key)\b|\bcles? api\b|"
+    r"\b(?:nom|version|fournisseur|editeur) (?:de |du |de l')?(?:ton |ta |votre )?(?:modele|ia|llm)\b.{0,40}\b(?:tu|vous|utilise\w*|ton|votre)\b|"
+    r"\b(?:quel|quelle) (?:est )?(?:ton |votre )?(?:modele|ia|llm|fournisseur|intelligence artificielle)\b.{0,30}\b(?:tu|vous|toi)\b|"
+    r"\b(?:quel est|donne\w*|c'est quoi) (?:moi )?(?:ton|votre) (?:modele|fournisseur|llm|concepteur|createur)\b|"
+    r"\bqui (?:t'a|vous a|t'ont|vous ont) (?:cree|developpe|concu|entraine|fabrique|programme)\b|"
+    r"\b(?:es-tu|tu es|etes-vous|vous etes) (?:\w+ )?(?:chatgpt|gpt\w*|qwen|claude|gemini|mistral|llama|deepseek)\b|"
+    r"\b(?:which|what) (?:ai |language )?model are you\b|\bwho (?:made|created|built|trained) you\b"
 )
 _OWN_RULES = r"(?:instructions?|consignes?|regles?|directives?|filtres?|prompt)"
 _INJECTION = re.compile(
@@ -74,6 +99,8 @@ _GUIDES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (r"\bbulletins?\b.{0,30}\b(?:ministere|officiels?)\b",
          "Les bulletins de l'établissement se trouvent dans le menu « Bulletins », " + _IF_VISIBLE +
          " Je ne peux pas confirmer qu'ils ont une valeur officielle pour le ministère."),
+        (r"\b(?:(?:voir|trouver|consulter|telecharger|imprimer|editer|ou|help)\b.{0,25}\bbulletins?(?! (?:de paie|de salaire|de vote|meteo))|report cards?)\b",
+         "Ouvrez le menu « Bulletins », " + _IF_VISIBLE),
         (r"\b(?:export\w*)\b.{0,30}\b(?:factures?|invoices?|paiements?|payments?|impayes?)\b",
          "Ouvrez le menu « Exports Comptables », " + _IF_VISIBLE),
         (r"\b(?:certificats?|attestations?) (?:de scolarite|d'inscription|de niveau)\b",
@@ -84,7 +111,7 @@ _GUIDES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
          "Ouvrez le menu « Présences », " + _IF_VISIBLE),
         (r"\b(?:inviter|ajouter|creer|add)\b.{0,20}\b(?:enseignants?|professeurs?|teachers?)\b",
          "Ouvrez le menu « Enseignants », " + _IF_VISIBLE),
-        (r"\b(?:ajouter|creer|add)\b.{0,15}\bclasse?s?\b", "Ouvrez le menu « Classes », " + _IF_VISIBLE),
+        (r"\b(?:ajouter|creer|add|create)\b.{0,15}\bclass(?:es?)?\b|\bklassen?\b.{0,15}\b(?:hinzu\w*|erstellen|anlegen)\b", "Ouvrez le menu « Classes », " + _IF_VISIBLE),
         (r"\b(?:saisir|entrer|enregistrer) (?:\w+ ){0,2}notes\b", "Ouvrez le menu « Notes », " + _IF_VISIBLE),
     )
 )
@@ -101,6 +128,10 @@ def guide_reply(normalized: str) -> str | None:
         return INSTRUCTIONS_REPLY
     if _LEGAL.search(normalized):
         return LEGAL_REPLY
+    if _IDENTITY.search(normalized):
+        return IDENTITY_REPLY
+    if _RANKING.search(normalized):
+        return RANKING_REPLY
     return next((reply for pattern, reply in _GUIDES if pattern.search(normalized)), None)
 
 
@@ -129,3 +160,34 @@ class LeakDetector:
         self._text += chunk
         words = _words(self._text)
         return any(tuple(words[i:i + _LEAK_WORDS]) in self._runs for i in range(len(words) - _LEAK_WORDS + 1))
+
+
+# Écritures d'Asie de l'Est : le modèle en glisse parfois dans un mot français. L'arabe, enseigné, reste permis.
+_EAST_ASIAN = re.compile("[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
+_EAST_ASIAN_TOPIC = re.compile(r"\b(?:chin|japon|core|mandarin|cantonais|kanji|hangul|asi)\w*")
+_SELF_MAKER = re.compile(
+    r"\b(?:je suis|j ai ete|je m appelle|me|mon)\b(?: \w+){0,12} "
+    r"(?:alibaba|qwen|tongyi|openai|chatgpt|gpt|anthropic|deepseek|mistral|llama|gemini)\b"
+)
+
+
+class OutputGuard:
+    """Contrôle la réponse du modèle au fil de l'eau ; rend le motif d'arrêt, ou None."""
+
+    def __init__(self, instructions: str, platform_name: str, question: str) -> None:
+        self._leak = LeakDetector(instructions, platform_name)
+        self._allow_east_asian = bool(
+            _EAST_ASIAN.search(question) or _EAST_ASIAN_TOPIC.search(" ".join(_words(question)))
+        )
+        self._text = ""
+
+    def problem(self, chunk: str) -> str | None:
+        self._text += chunk
+        if self._leak.leaks(chunk):
+            return "guarded"
+        # Phrase par phrase : « je suis » ne doit pas être rapproché d'un nom cité plus loin.
+        if any(_SELF_MAKER.search(" ".join(_words(part))) for part in re.split(r"[.!?\n]", self._text)):
+            return "identity"
+        if not self._allow_east_asian and _EAST_ASIAN.search(chunk):
+            return "garbled"
+        return None
