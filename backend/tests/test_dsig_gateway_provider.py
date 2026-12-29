@@ -23,9 +23,12 @@ from pydantic import ValidationError
 from app.core.config import Settings, settings
 from app.services import groq_service as svc_module
 from app.services.groq_service import DSIG_MAX_PROMPT_CHARS, GroqService, build_dsig_prompt
+from app.services.ai_answer_catalog import CATALOG, LABEL_MAX_TOKENS, UNSURE_REPLY
 
 KEY = "dsig-test-key-" + "k" * 40
 URL = "http://gateway.test"
+# Transport seul (utilisé aussi par l'audit) ; le choix de la réponse est vérifié plus bas.
+MESSAGES = [{"role": "user", "content": "Bonjour"}]
 
 
 class _Gateway:
@@ -34,7 +37,7 @@ class _Gateway:
     def __init__(self, status: int = 200, body: dict | None = None, exc: Exception | None = None):
         self.status = status
         self.body = body if body is not None else {
-            "model": "qwen3:1.7b", "text": "Réponse locale",
+            "model": "qwen3:1.7b", "text": "notes",
             "usage": {"prompt_tokens": 12, "completion_tokens": 5},
         }
         self.exc = exc
@@ -80,7 +83,7 @@ def test_dsig_only_answers_through_gateway_without_external_provider(dsig):
     service = dsig(gw)
     result = run(service.chat_completion("Comment saisir une note ?", platform_name="École Test"))
 
-    assert result["content"] == "Réponse locale"
+    assert result["content"] == CATALOG["notes"][1]  # texte du catalogue, pas du modèle
     assert result["provider"] == "dsig"
     assert result["model"] == "qwen3:1.7b"
     assert result["tokens"] == {"prompt": 12, "completion": 5, "total": 17}
@@ -91,10 +94,10 @@ def test_dsig_only_answers_through_gateway_without_external_provider(dsig):
     assert req.headers["authorization"] == f"Bearer {KEY}"
     body = json.loads(req.content)
     assert set(body) == {"prompt", "max_tokens"}  # contrat strict de la passerelle
-    assert body["max_tokens"] <= 256
-    assert "École Test" in body["prompt"]  # prompt système conservé
+    assert body["max_tokens"] == LABEL_MAX_TOKENS
+    assert "École Test" not in body["prompt"]  # début identique pour toutes les écoles
     assert body["prompt"].rstrip().endswith("Assistant :")
-    assert "Utilisateur : Comment saisir une note ?" in body["prompt"]
+    assert "Question à trier : Comment saisir une note ?" in body["prompt"]
 
 
 class _Stream(httpx.AsyncByteStream):
@@ -129,7 +132,7 @@ def test_dsig_only_streaming_yields_real_chunks_and_closes(dsig):
     service = dsig(gw)
 
     async def collect():
-        chunks = await service.chat_completion("Bonjour", stream=True)
+        chunks = service._stream_completion(MESSAGES)
         assert await anext(chunks) == "Bon"
         assert upstream.sent == 1  # second fragment pas encore consommé
         assert await anext(chunks) == "jour"
@@ -147,7 +150,7 @@ def test_dsig_stream_closes_on_consumer_cancel(dsig):
     service = dsig(gw)
 
     async def collect():
-        chunks = await service.chat_completion("Bonjour", stream=True)
+        chunks = service._stream_completion(MESSAGES)
         assert await anext(chunks) == "Bon"
         await chunks.aclose()
 
@@ -168,7 +171,7 @@ def test_dsig_stream_errors_are_terminal(dsig, terminal, reason):
     service = dsig(gw)
 
     async def collect():
-        chunks = await service.chat_completion("Bonjour", stream=True)
+        chunks = service._stream_completion(MESSAGES)
         assert await anext(chunks) == "Bon"
         with pytest.raises(svc_module.DsigGatewayError) as err:
             await anext(chunks)
@@ -340,7 +343,7 @@ def test_stream_read_timeout_releases_connection(dsig):
     gw.handler = lambda _request: httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=upstream)
 
     async def collect():
-        chunks = await dsig(gw).chat_completion("Bonjour", stream=True)
+        chunks = dsig(gw)._stream_completion(MESSAGES)
         assert await anext(chunks) == "Bon"
         with pytest.raises(svc_module.DsigGatewayError) as err:
             await anext(chunks)
@@ -348,3 +351,86 @@ def test_stream_read_timeout_releases_connection(dsig):
 
     run(collect())
     assert upstream.closed
+
+
+# ─── Assistant : le modèle choisit, il ne rédige pas ──────────────────────────
+
+def _streaming(dsig, *parts):
+    upstream = _Stream(list(parts))
+    gw = _Gateway()
+    gw.handler = lambda _request: httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=upstream)
+    return dsig(gw), upstream
+
+
+async def _collect(service, received):
+    async for chunk in await service.chat_completion("Bonjour", stream=True):
+        received.append(chunk)
+
+
+def test_chat_stream_emits_only_the_written_reply(dsig):
+    service, upstream = _streaming(
+        dsig, b'event: delta\ndata: {"text":"no"}\n\n', b'event: delta\ndata: {"text":"tes"}\n\n',
+        b'event: done\ndata: {"usage":{"completion_tokens":2}}\n\n')
+    received = []
+    run(_collect(service, received))
+    assert received == [CATALOG["notes"][1]]
+    assert upstream.closed
+
+
+@pytest.mark.parametrize("text", [
+    "School management assistant for École Test. Respond in French.", "La somme totale est de 1 950 000.", "notes ou bulletins",
+])
+def test_free_text_from_the_model_is_never_shown(dsig, text):
+    gw = _Gateway(200, {"text": text, "usage": {"prompt_tokens": 1, "completion_tokens": 9}})
+    assert run(dsig(gw).chat_completion("x"))["content"] == UNSURE_REPLY
+
+
+def test_chat_stream_too_long_is_not_a_choice(dsig):
+    service, upstream = _streaming(
+        dsig, b'event: delta\ndata: {"text":"Here is the translation"}\n\n',
+        b'event: done\ndata: {"usage":{"completion_tokens":12},"finish_reason":"length"}\n\n')
+    received = []
+    run(_collect(service, received))
+    assert received == [UNSURE_REPLY]
+    assert upstream.closed
+
+
+@pytest.mark.parametrize("terminal,reason", [
+    (b"", "unavailable"), (b'event: error\ndata: {"code":"quota_exceeded"}\n\n', "quota"),
+])
+def test_chat_stream_failure_is_explicit_and_shows_nothing(dsig, terminal, reason):
+    service, upstream = _streaming(dsig, b'event: delta\ndata: {"text":"notes"}\n\n', terminal)
+    received = []
+    with pytest.raises(svc_module.DsigGatewayError) as err:
+        run(_collect(service, received))
+    assert err.value.reason == reason and received == []
+    assert upstream.closed
+
+
+def test_chat_stream_cancelled_by_the_user_releases_the_gateway(dsig):
+    class Waiting(_Stream):
+        async def __aiter__(self):
+            yield b'event: delta\ndata: {"text":"no"}\n\n'
+            await asyncio.sleep(60)
+
+    upstream = Waiting([])
+    gw = _Gateway()
+    gw.handler = lambda _request: httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=upstream)
+
+    async def cancel():
+        task = asyncio.create_task(_collect(dsig(gw), []))
+        await asyncio.sleep(0.05)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    run(cancel())
+    assert upstream.closed
+
+
+def test_long_message_and_history_fit_the_gateway_limit(dsig):
+    gw = _Gateway()
+    history = [{"role": "user", "content": "h" * 4000}, {"role": "assistant", "content": "a" * 4000}]
+    result = run(dsig(gw).chat_completion("x" * 6200, history=history))
+    assert "error" not in result
+    assert len(json.loads(gw.requests[0].content)["prompt"]) <= DSIG_MAX_PROMPT_CHARS
