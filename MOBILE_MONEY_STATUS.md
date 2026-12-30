@@ -138,9 +138,10 @@ exactement ce que les tests ont montré, deux exécutions à l'appui.
    (recette terrain) avant toute ouverture aux parents en production :
    aucun test automatisé ne remplace un paiement réel supervisé.
 5. **Alerting opérationnel** sur les initiations restées `UNCERTAIN` au-delà
-   de `ACTIVE_TTL` (30 min) — le code les expire proprement, mais il n'y a
-   pas encore d'alerte visible pour qu'un humain vérifie manuellement chez
-   l'opérateur en cas de doute prolongé.
+   de 30 min. **Mise à jour 2026-12-30 (#676)** : le délai seul ne libère plus
+   la facture (risque de double débit). L'écran Finances liste ces paiements ;
+   l'établissement vérifie chez l'opérateur puis débloque avec un motif.
+   Aucune alerte par e-mail pour l'instant.
 
 ## Conclusion
 

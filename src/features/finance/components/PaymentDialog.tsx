@@ -22,7 +22,9 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { apiClient } from "@/api/client";
 import { useTenant } from "@/contexts/TenantContext";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { isPaymentToVerify } from "../utils/onlinePaymentError";
 import { Invoice } from "../types";
 import { paymentSchema, PaymentFormValues } from "@/lib/validations/financeSchemas";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -51,6 +53,7 @@ export const PaymentDialog = ({
     isSaving,
     nextReference,
 }: PaymentDialogProps) => {
+    const { t } = useTranslation();
     const { formatCurrency } = useCurrency();
     const { StudentLabel } = useStudentLabel();
     const [isInitiating, setIsInitiating] = useState(false);
@@ -116,6 +119,10 @@ export const PaymentDialog = ({
                 window.open(paymentUrl.toString(), "_blank", "noopener,noreferrer");
                 return;
             } catch (error: unknown) {
+                if (isPaymentToVerify(error)) {
+                    toast.error(t("finance.paymentToVerify"));
+                    return;
+                }
                 const gatewayError = error as {
                     message?: string;
                     response?: { data?: { detail?: string } };

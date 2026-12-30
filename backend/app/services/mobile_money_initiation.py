@@ -11,14 +11,16 @@ Invariants (docs/readiness/2026-12-26/P0-MOBILE-MONEY-IDEMPOTENCY-APPROVAL-PLAN.
    par l'opérateur, même si la réponse HTTP a été perdue.
 3. Aucun verrou SQL n'est tenu pendant l'appel à l'opérateur.
 4. Délai dépassé, coupure ou réponse illisible : UNCERTAIN, jamais FAILED ;
-   aucune nouvelle initiation n'est permise tant que l'état n'est pas résolu
-   ou expiré.
+   aucune nouvelle initiation n'est permise tant que l'état n'est pas résolu.
+   Le temps seul ne libère jamais une facture (#676) : la famille a peut-être
+   été débitée. Il faut un règlement confirmé, un refus de l'opérateur ou une
+   décision motivée de l'établissement (``release_initiation``).
 5. Une même clé d'idempotence rejouée renvoie l'état existant ; avec un autre
    contenu, elle est refusée (409).
 
 Le crédit de la facture reste du seul ressort du webhook signé ou de la
 relance CinetPay (``_confirm_gateway_payment``), qui refuse tout dépassement
-du reste à payer : une initiation expirée puis payée ne peut pas créditer
+du reste à payer : une initiation libérée puis payée ne peut pas créditer
 deux fois.
 """
 from __future__ import annotations
@@ -47,10 +49,17 @@ logger = logging.getLogger(__name__)
 # l'écriture en base : l'appel HTTP a peut-être eu lieu. Au-delà de ce délai,
 # supérieur au délai HTTP de l'opérateur (15 s), elle devient UNCERTAIN.
 RESERVATION_LEASE = timedelta(seconds=60)
-# Une initiation abandonnée (page de paiement fermée) ou incertaine bloque la
-# facture pendant ce délai, puis expire. Son paiement PENDING est conservé :
-# une confirmation tardive reste rapprochée, sans double crédit.
-ACTIVE_TTL = timedelta(minutes=30)
+# Délai minimal avant qu'une initiation sans confirmation (page abandonnée ou
+# issue incertaine) soit à vérifier et puisse être libérée par l'établissement.
+# Passé ce délai, elle reste active : l'ancienne page a pu être payée. Le
+# paiement PENDING est toujours conservé : une confirmation tardive reste
+# rapprochée, sans double crédit.
+VERIFY_AFTER = timedelta(minutes=30)
+TO_VERIFY = "TO_VERIFY"  # état annoncé à l'appelant, jamais enregistré
+_TO_VERIFY_MESSAGE = (
+    "Un paiement en ligne sans confirmation existe déjà pour cette facture. Ne payez pas de nouveau : "
+    "l'établissement doit d'abord vérifier s'il a été débité."
+)
 
 IDEMPOTENCY_HEADERS = ("idempotency-key", "x-idempotency-key")
 
@@ -106,17 +115,17 @@ def _conflict(row: PaymentInitiation) -> HTTPException:
     messages = {
         "RESERVED": "Un paiement en ligne est déjà en cours d'initiation pour cette facture.",
         "INITIATED": "Un paiement en ligne est déjà ouvert pour cette facture.",
-        "UNCERTAIN": ("Le résultat du précédent paiement en ligne est en cours de vérification "
-                      "auprès de l'opérateur. Ne relancez pas le paiement ; réessayez plus tard."),
+        "UNCERTAIN": ("Le résultat du précédent paiement en ligne doit être vérifié "
+                      "auprès de l'opérateur. Ne payez pas de nouveau ; contactez l'établissement."),
     }
     return _http(409, messages.get(row.status, "Paiement en ligne déjà traité pour cette demande."),
                  row.status, row.transaction_id)
 
 
-def _expire_stale(db: Session, row: PaymentInitiation) -> None:
+def _refresh_state(db: Session, row: PaymentInitiation) -> None:
     # Paiement déjà réglé (confirmé par l'opérateur) ou refusé : l'initiation
     # est close, une nouvelle demande sur la facture (reste à payer) est
-    # permise. Sans cela, elle restait « active » jusqu'à ACTIVE_TTL et une
+    # permise. Sans cela, elle resterait « active » et une
     # seconde demande du même montant recevait l'ancien lien, déjà payé.
     if row.status in ACTIVE_STATUSES and row.payment_id is not None:
         payment_status = db.execute(text("SELECT status FROM payments WHERE id = :id"),
@@ -127,16 +136,11 @@ def _expire_stale(db: Session, row: PaymentInitiation) -> None:
             logger.info("Payment initiation %s closed: payment %s", row.transaction_id, payment_status)
             db.flush()
             return
-    age = _age(row)
-    if row.status == "RESERVED" and age > RESERVATION_LEASE:
+    if row.status == "RESERVED" and _age(row) > RESERVATION_LEASE:
         row.status = "UNCERTAIN"
         row.error = "réservation interrompue avant l'enregistrement de la réponse de l'opérateur"
         row.updated_at = _now()
         logger.warning("Payment initiation %s lease expired: now UNCERTAIN", row.transaction_id)
-    if row.status in ("INITIATED", "UNCERTAIN") and age > ACTIVE_TTL:
-        row.status = "EXPIRED"
-        row.updated_at = _now()
-        logger.info("Payment initiation %s expired", row.transaction_id)
     db.flush()
 
 
@@ -163,6 +167,9 @@ def _active(db: Session, tenant_id: str, invoice_id: str) -> Optional[PaymentIni
 
 def _existing_answer(row: PaymentInitiation, request_hash: str) -> InitiationResult:
     """Réponse à une demande qui retrouve une initiation existante."""
+    if _age(row) > VERIFY_AFTER:
+        # Page ancienne : ni nouveau paiement, ni ancien lien (peut-être mort).
+        raise _http(409, _TO_VERIFY_MESSAGE, TO_VERIFY, row.transaction_id)
     if row.request_hash != request_hash:
         raise _http(409, "Une autre demande de paiement en ligne (montant ou opérateur différent) "
                          "est en cours pour cette facture.", row.status)
@@ -182,7 +189,7 @@ def _reserve(
         keyed = _by_key(db, tenant_id, idempotency_key)
         if keyed is not None:
             if keyed.status in ACTIVE_STATUSES:
-                _expire_stale(db, keyed)
+                _refresh_state(db, keyed)
             result = _existing_answer(keyed, request_hash) if keyed.status in ACTIVE_STATUSES else None
             if result is None:
                 db.commit()
@@ -193,7 +200,7 @@ def _reserve(
 
     active = _active(db, tenant_id, invoice_id)
     if active is not None:
-        _expire_stale(db, active)
+        _refresh_state(db, active)
         if active.status in ACTIVE_STATUSES:
             db.commit()
             return _existing_answer(active, request_hash)
@@ -296,6 +303,43 @@ def initiate_mobile_money(
     if row.status == "INITIATED":
         return InitiationResult(row, replayed=False)
     if row.status in ("UNCERTAIN", "RESERVED"):
-        raise _http(504, "L'opérateur n'a pas confirmé la demande. Ne relancez pas le paiement : "
-                         "son état est vérifié automatiquement.", "UNCERTAIN", transaction_id)
+        raise _http(504, "L'opérateur n'a pas confirmé la demande. Ne payez pas de nouveau : "
+                         "l'établissement doit d'abord vérifier s'il y a eu un débit.",
+                    "UNCERTAIN", transaction_id)
     raise _http(502, row.error or "Erreur passerelle de paiement", row.status, transaction_id)
+
+
+def verification_cutoff() -> datetime:
+    """Une initiation active créée avant cette date est à vérifier."""
+    return _now() - VERIFY_AFTER
+
+
+def release_initiation(db: Session, *, tenant_id: str, initiation_id: str) -> tuple[PaymentInitiation, bool]:
+    """Décision de l'établissement : l'opérateur n'a pas débité, la facture
+    redevient payable en ligne. L'appelant a vérifié la permission, le périmètre
+    et le motif ; il journalise puis valide la transaction.
+
+    Retourne (initiation, libérée). « False » : elle était déjà close (double
+    clic, paiement confirmé entre-temps), rien n'a été décidé. Le paiement reste
+    PENDING : une confirmation tardive est créditée ou signalée, jamais perdue.
+    """
+    query = db.query(PaymentInitiation).filter(
+        PaymentInitiation.id == initiation_id, PaymentInitiation.tenant_id == tenant_id)
+    row = query.first()
+    if row is None:
+        raise _http(404, "Paiement en ligne introuvable")
+    # Même ordre de verrouillage que _reserve : facture, puis initiation.
+    _lock_invoice(db, tenant_id, str(row.invoice_id))
+    if not settings.is_sqlite:
+        row = query.populate_existing().with_for_update().one()
+    _refresh_state(db, row)
+    if row.status not in ACTIVE_STATUSES:
+        return row, False
+    if _age(row) <= VERIFY_AFTER:
+        raise _http(409, "Ce paiement en ligne est trop récent : attendez 30 minutes avant de le débloquer.",
+                    row.status, row.transaction_id)
+    row.status = "EXPIRED"
+    row.error = "libérée par l'établissement après vérification"
+    row.updated_at = _now()
+    db.flush()
+    return row, True

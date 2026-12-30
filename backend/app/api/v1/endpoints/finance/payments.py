@@ -36,7 +36,10 @@ from app.services.payment_gateways import get_gateway
 from app.utils.audit import log_audit
 from app.utils.money import Money, to_cents
 from app.core.idempotency import get_idempotent_response_or_lock, new_idempotency_record
-from app.services.mobile_money_initiation import idempotency_key_from, initiate_mobile_money
+from app.services.mobile_money_initiation import (
+    idempotency_key_from, initiate_mobile_money, release_initiation, verification_cutoff,
+)
+from app.models.payment_initiation import PaymentInitiation
 
 limiter = Limiter(key_func=get_client_ip)
 from app.crud import payment as crud_payment
@@ -1636,3 +1639,84 @@ def create_payment_intent(
         "replayed": outcome.replayed,
         "message": "Paiement initié. La facture sera mise à jour après confirmation de l'opérateur.",
     }
+
+
+# ─── Paiements en ligne à vérifier (#676) ────────────────────────────────────
+
+class ReleaseInitiationRequest(BaseModel):
+    reason: str = Field(..., max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_required(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 5:
+            raise ValueError("Un motif d'au moins 5 caractères est requis")
+        return value
+
+
+@router.get("/initiations/")
+def list_initiations_to_verify(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("payments:write")),
+):
+    """Paiements en ligne restés sans confirmation : leur facture est bloquée
+    en ligne jusqu'à un règlement confirmé ou une décision de l'établissement."""
+    tenant_id = _get_tenant_id(request, current_user, db)
+    scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "i.student_id", tag="fini")
+    rows = db.execute(text(f"""
+        SELECT pi.id, pi.invoice_id, pi.provider, pi.transaction_id, pi.amount, pi.currency, pi.created_at,
+               i.invoice_number, s.first_name, s.last_name, COUNT(*) OVER () AS total
+          FROM payment_initiations pi
+          JOIN invoices i ON i.id = pi.invoice_id AND i.tenant_id = pi.tenant_id
+          JOIN students s ON s.id = i.student_id AND s.tenant_id = i.tenant_id
+          LEFT JOIN payments p ON p.id = pi.payment_id AND p.tenant_id = pi.tenant_id
+         WHERE pi.tenant_id = :tenant_id AND pi.status IN ('RESERVED', 'INITIATED', 'UNCERTAIN')
+           AND pi.created_at < :cutoff AND (p.id IS NULL OR p.status = 'PENDING'){scope_sql}
+         ORDER BY pi.created_at, pi.id LIMIT 200
+    """).bindparams(*scope_binds), {"tenant_id": tenant_id, "cutoff": verification_cutoff()}).mappings().all()
+    return {
+        "total": rows[0]["total"] if rows else 0,
+        "items": [{
+            "id": str(r["id"]), "invoice_id": str(r["invoice_id"]), "invoice_number": r["invoice_number"],
+            "student_name": f"{r['first_name'] or ''} {r['last_name'] or ''}".strip(),
+            "provider": r["provider"], "reference": r["transaction_id"], "amount": float(r["amount"]),
+            "currency": r["currency"],
+            # Colonne sans fuseau, en UTC.
+            "created_at": f"{r['created_at'].isoformat()}Z" if hasattr(r["created_at"], "isoformat") else r["created_at"],
+        } for r in rows],
+    }
+
+
+@router.post("/initiations/{initiation_id}/release/")
+@limiter.limit("20/minute")
+def release_payment_initiation(
+    request: Request,
+    initiation_id: UUID,
+    body: ReleaseInitiationRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("payments:write")),
+):
+    """Débloque une facture après vérification auprès de l'opérateur (aucun débit).
+    Ne crédite rien et n'annule aucun paiement."""
+    tenant_id = _get_tenant_id(request, current_user, db)
+    not_found = "Paiement en ligne introuvable"
+    invoice_id = db.query(PaymentInitiation.invoice_id).filter(
+        PaymentInitiation.id == str(initiation_id), PaymentInitiation.tenant_id == tenant_id).scalar()
+    if invoice_id is None:
+        raise HTTPException(status_code=404, detail=not_found)
+    require_invoice_in_scope(db, tenant_id, current_user, invoice_id, detail=not_found)
+
+    row, released = release_initiation(db, tenant_id=tenant_id, initiation_id=str(initiation_id))
+    result = {"id": str(row.id), "status": row.status, "released": released}
+    if released:
+        log_audit(
+            db, user_id=current_user.get("id"), tenant_id=tenant_id, action="RELEASE_PAYMENT_INITIATION",
+            resource_type="PAYMENT", resource_id=str(row.payment_id or row.id),
+            details={"invoice_id": str(row.invoice_id), "gateway": row.provider, "reference": row.transaction_id,
+                     "amount": float(row.amount), "reason": body.reason},
+            severity="WARNING",
+        )
+    db.commit()
+    return result

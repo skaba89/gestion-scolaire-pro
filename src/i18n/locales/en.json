@@ -507,6 +507,7 @@
     "colDescription": "Description",
     "colQty": "Qty",
     "paymentUrlMissing": "Payment link not received from the server",
+    "paymentToVerify": "An unconfirmed online payment already exists for this invoice. Do not pay again: contact the school.",
     "cinetpayMethods": "Wave · Orange Money · MTN · Card",
     "cinetpayCountries": "CI · SN · ML · BF · TG · CM and more",
     "paytechCountry": "Senegal",
@@ -2339,7 +2340,23 @@
   "finances": {
     "tabInvoices": "Invoices",
     "tabFees": "Fees",
-    "tabPayments": "Payments"
+    "tabPayments": "Payments",
+    "toVerify": {
+      "title": "Online payments to check",
+      "help": "These payments were never confirmed. Their invoices stay blocked online to prevent a double charge. Check each reference with the operator.",
+      "release": "Unblock",
+      "released": "Invoice unblocked: it can be paid online again.",
+      "alreadyClosed": "This payment was already closed. Nothing was changed.",
+      "releaseError": "Unblocking failed. Try again.",
+      "loadError": "The online payments to check could not be loaded.",
+      "retry": "Try again",
+      "confirmTitle": "Unblock this invoice?",
+      "confirmText": "Confirm only if the operator says the family was not charged. Otherwise they could pay twice.",
+      "reason": "Reason (required)",
+      "reasonPlaceholder": "Example: checked with the operator, no charge",
+      "cancel": "Cancel",
+      "confirm": "No charge, unblock"
+    }
   },
   "library": {
     "typeDocument": "Document",
