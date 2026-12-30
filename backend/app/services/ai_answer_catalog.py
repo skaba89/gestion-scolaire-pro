@@ -33,8 +33,8 @@ _PERSON = (
 RETRY = " Ce n'est pas ce que vous cherchez ? Reformulez votre question."
 
 
-def _menu(name: str, before: str = "") -> str:
-    return f"{before}Ouvrez le menu « {name} », {IF_VISIBLE}{RETRY}"
+def _menu(name: str, opening: str = "Ouvrez") -> str:
+    return f"{opening} le menu « {name} », {IF_VISIBLE}{RETRY}"
 
 
 # étiquette -> (ce que le modèle lit pour choisir, texte affiché)
@@ -47,7 +47,7 @@ CATALOG: dict[str, tuple[str, str]] = {
     "devoirs": ("donner ou suivre un exercice, un travail à la maison", _menu("Devoirs")),
     "messages": ("écrire à un parent, un élève ou un collègue", _menu("Messages")),
     "rendez_vous": ("proposer des créneaux, rencontrer des parents",
-                    _menu("Créneaux de rendez-vous", "Pour proposer des horaires de rencontre aux parents : ")),
+                    _menu("Créneaux de rendez-vous", "Pour proposer des horaires de rencontre aux parents, ouvrez")),
     "emploi_du_temps": ("horaires et cours d'une classe ou d'un enseignant, planning, remplacement", _menu("Emploi du temps")),
     "classes": ("voir, créer ou modifier une classe",
                 "Ouvrez le menu « Classes », ou « Mes Classes » dans l'espace enseignant, " + IF_VISIBLE + RETRY),
