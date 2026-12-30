@@ -46,7 +46,7 @@ En `dsig_only`, `POST /ai/chat` n'affiche plus aucun texte du modèle. Ordre de 
 2. sinon, le modèle reçoit la question et rend **une étiquette** (12 jetons au plus) ;
 3. l'application affiche le texte de cette étiquette dans `ai_answer_catalog.CATALOG`. Toute autre sortie donne « Je ne suis pas sûr d'avoir compris ».
 
-Motif : sur 50 questions inédites, le modèle qui rédigeait échouait 9 fois (menus inventés, avis juridiques, calcul, consignes traduites en anglais). Un mauvais choix reste possible, mais il affiche un texte vérifié.
+Motif : sur 50 questions inédites, le modèle qui rédigeait échouait 9 fois (menus inventés, avis juridiques, calcul, consignes traduites en anglais). Un mauvais choix reste possible, mais il affiche un texte vérifié. Mesure sur 50 autres questions inédites (2026-12-29) : 43 bons choix, aucune réponse dangereuse. Les réponses qui citent un menu invitent donc à reformuler la question.
 
 Mesure de réglage avec le vrai modèle (qwen3:8b, 93 questions fictives **déjà connues**) : 90 étiquettes attendues, environ 4 s à chaud. Ce n'est pas une qualification : elle exige des questions inédites et une relecture humaine.
 

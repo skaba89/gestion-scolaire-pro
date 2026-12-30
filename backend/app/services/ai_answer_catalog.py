@@ -29,8 +29,12 @@ _PERSON = (
 )
 
 
-def _menu(name: str, before: str = "") -> str:
-    return f"{before}Ouvrez le menu « {name} », {IF_VISIBLE}"
+# Le modèle se trompe d'écran environ une fois sur dix : la personne doit savoir quoi faire.
+RETRY = " Ce n'est pas ce que vous cherchez ? Reformulez votre question."
+
+
+def _menu(name: str, opening: str = "Ouvrez") -> str:
+    return f"{opening} le menu « {name} », {IF_VISIBLE}{RETRY}"
 
 
 # étiquette -> (ce que le modèle lit pour choisir, texte affiché)
@@ -43,10 +47,10 @@ CATALOG: dict[str, tuple[str, str]] = {
     "devoirs": ("donner ou suivre un exercice, un travail à la maison", _menu("Devoirs")),
     "messages": ("écrire à un parent, un élève ou un collègue", _menu("Messages")),
     "rendez_vous": ("proposer des créneaux, rencontrer des parents",
-                    _menu("Créneaux de rendez-vous", "Pour proposer des horaires de rencontre aux parents : ")),
+                    _menu("Créneaux de rendez-vous", "Pour proposer des horaires de rencontre aux parents, ouvrez")),
     "emploi_du_temps": ("horaires et cours d'une classe ou d'un enseignant, planning, remplacement", _menu("Emploi du temps")),
     "classes": ("voir, créer ou modifier une classe",
-                "Ouvrez le menu « Classes », ou « Mes Classes » dans l'espace enseignant, " + IF_VISIBLE),
+                "Ouvrez le menu « Classes », ou « Mes Classes » dans l'espace enseignant, " + IF_VISIBLE + RETRY),
     "eleves": ("ajouter, chercher ou modifier une fiche d'élève", _menu("Élèves")),
     "enseignants": ("ajouter ou voir des enseignants", _menu("Enseignants")),
     "inscriptions": ("inscrire ou réinscrire un élève", _menu("Inscriptions")),
@@ -54,11 +58,11 @@ CATALOG: dict[str, tuple[str, str]] = {
     "certificats": ("attestation ou certificat de scolarité", _menu("Certificats")),
     "paiements": ("payer, facture, reçu, frais de scolarité, impayés, solde d'une famille",
                   "Je ne donne aucun montant. Les paiements et les factures se trouvent dans le menu « Finances » de "
-                  "l'administration et dans le menu « Factures » de l'espace parent, selon vos droits."),
+                  "l'administration et dans le menu « Factures » de l'espace parent, selon vos droits." + RETRY),
     "annonces": ("informer toute l'école ou tous les parents : fermeture, fête, réunion, jour sans cours", _menu("Annonces")),
     "comptes": ("compte, mot de passe, identifiant, droits d'un utilisateur",
                 "Je ne donne ni identifiant ni mot de passe. Les comptes se gèrent dans le menu « Utilisateurs » de "
-                "l'administration. Si vous ne pouvez pas vous connecter, adressez-vous à votre administrateur."),
+                "l'administration. Si vous ne pouvez pas vous connecter, adressez-vous à votre administrateur." + RETRY),
     "parametres": ("réglages de l'établissement, logo, trimestres, année scolaire", _menu("Paramètres")),
     "calcul": ("faire un calcul, un total, un pourcentage, une conversion",
                "Je n'effectue aucun calcul : un résultat faux pourrait être pris pour un chiffre de l'école. "

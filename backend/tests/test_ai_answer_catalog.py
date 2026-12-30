@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.services.ai_answer_catalog import (
-    CATALOG, CHOICE_PROMPT, EXAMPLES, UNSURE, UNSURE_REPLY, choice_messages, chosen_label, chosen_reply,
+    CATALOG, CHOICE_PROMPT, EXAMPLES, RETRY, UNSURE, UNSURE_REPLY, choice_messages, chosen_label, chosen_reply,
 )
 from app.services.ai_business_assistant import answer_local
 from app.services.ai_guardrails import DISTRESS_REPLY, INSTRUCTIONS_REPLY, LEGAL_REPLY
@@ -43,6 +43,12 @@ def test_replies_contain_no_figure_and_only_real_menus():
     for _hint, reply in CATALOG.values():
         assert not re.search(r"[0-9]", reply)
         assert set(re.findall(r"« ([^»]+) »", reply)) <= labels
+
+
+def test_every_reply_naming_a_menu_offers_to_rephrase_and_no_other():
+    for _hint, reply in CATALOG.values():
+        assert reply.endswith(RETRY) == ("«" in reply)
+        assert reply.count(RETRY) <= 1
 
 
 def test_labels_are_simple_words_listed_in_the_prompt():
