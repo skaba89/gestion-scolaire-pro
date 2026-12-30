@@ -13,8 +13,8 @@ Invariants (docs/readiness/2026-12-26/P0-MOBILE-MONEY-IDEMPOTENCY-APPROVAL-PLAN.
 4. Délai dépassé, coupure ou réponse illisible : UNCERTAIN, jamais FAILED ;
    aucune nouvelle initiation n'est permise tant que l'état n'est pas résolu.
    Le temps seul ne libère jamais une facture (#676) : la famille a peut-être
-   été débitée. Il faut un règlement confirmé, un refus de l'opérateur ou une
-   décision motivée de l'établissement (``release_initiation``).
+   été débitée. Il faut un règlement confirmé, un refus de l'opérateur
+   (``mobile_money_verification``) ou une décision motivée de l'établissement (``release_initiation``).
 5. Une même clé d'idempotence rejouée renvoie l'état existant ; avec un autre
    contenu, elle est refusée (409).
 
@@ -42,6 +42,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.payment_initiation import ACTIVE_STATUSES, PaymentInitiation
 from app.services.payment_gateways import GatewayResult, PaymentGateway, new_transaction_id
+from app.utils.money import to_cents
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +56,9 @@ RESERVATION_LEASE = timedelta(seconds=60)
 # paiement PENDING est toujours conservé : une confirmation tardive reste
 # rapprochée, sans double crédit.
 VERIFY_AFTER = timedelta(minutes=30)
-TO_VERIFY = "TO_VERIFY"  # état annoncé à l'appelant, jamais enregistré
+# États annoncés à l'appelant, jamais enregistrés.
+TO_VERIFY = "TO_VERIFY"
+CONFIRMED = "CONFIRMED"
 _TO_VERIFY_MESSAGE = (
     "Un paiement en ligne sans confirmation existe déjà pour cette facture. Ne payez pas de nouveau : "
     "l'établissement doit d'abord vérifier s'il a été débité."
@@ -98,6 +101,10 @@ def _age(row: PaymentInitiation) -> timedelta:
     if created.tzinfo is not None:
         created = created.astimezone(timezone.utc).replace(tzinfo=None)
     return _now() - created
+
+
+def is_to_verify(row: PaymentInitiation) -> bool:
+    return _age(row) > VERIFY_AFTER
 
 
 def _http(code: int, message: str, state: Optional[str] = None,
@@ -144,11 +151,21 @@ def _refresh_state(db: Session, row: PaymentInitiation) -> None:
     db.flush()
 
 
-def _lock_invoice(db: Session, tenant_id: str, invoice_id: str) -> None:
+def lock_invoice(db: Session, tenant_id: str, invoice_id: str) -> None:
     if settings.is_sqlite:
         return
     db.execute(text("SELECT id FROM invoices WHERE id = :iid AND tenant_id = :tid FOR UPDATE"),
                {"iid": invoice_id, "tid": tenant_id})
+
+
+def _require_outstanding(db: Session, tenant_id: str, invoice_id: str, amount: float) -> None:
+    """Reste à payer relu sous le verrou de la facture : l'appelant l'a lu avant,
+    et une confirmation a pu créditer la facture entre-temps."""
+    inv = db.execute(text("SELECT total_amount, paid_amount FROM invoices WHERE id = :iid AND tenant_id = :tid"),
+                     {"iid": invoice_id, "tid": tenant_id}).first()
+    if inv is not None and to_cents(amount) > to_cents(inv[0]) - to_cents(inv[1]):
+        db.commit()
+        raise _http(409, "Un paiement vient d'être confirmé pour cette facture. Actualisez la page.", CONFIRMED)
 
 
 def _by_key(db: Session, tenant_id: str, key: str) -> Optional[PaymentInitiation]:
@@ -157,7 +174,7 @@ def _by_key(db: Session, tenant_id: str, key: str) -> Optional[PaymentInitiation
     ).first()
 
 
-def _active(db: Session, tenant_id: str, invoice_id: str) -> Optional[PaymentInitiation]:
+def active_initiation(db: Session, tenant_id: str, invoice_id: str) -> Optional[PaymentInitiation]:
     return db.query(PaymentInitiation).filter(
         PaymentInitiation.tenant_id == tenant_id,
         PaymentInitiation.invoice_id == invoice_id,
@@ -167,7 +184,7 @@ def _active(db: Session, tenant_id: str, invoice_id: str) -> Optional[PaymentIni
 
 def _existing_answer(row: PaymentInitiation, request_hash: str) -> InitiationResult:
     """Réponse à une demande qui retrouve une initiation existante."""
-    if _age(row) > VERIFY_AFTER:
+    if is_to_verify(row):
         # Page ancienne : ni nouveau paiement, ni ancien lien (peut-être mort).
         raise _http(409, _TO_VERIFY_MESSAGE, TO_VERIFY, row.transaction_id)
     if row.request_hash != request_hash:
@@ -184,7 +201,7 @@ def _reserve(
     notes: str,
 ) -> InitiationResult:
     """Transaction 1 : réservation + paiement PENDING, validés avant tout HTTP."""
-    _lock_invoice(db, tenant_id, invoice_id)
+    lock_invoice(db, tenant_id, invoice_id)
     if idempotency_key:
         keyed = _by_key(db, tenant_id, idempotency_key)
         if keyed is not None:
@@ -198,13 +215,14 @@ def _reserve(
             db.commit()
             return result
 
-    active = _active(db, tenant_id, invoice_id)
+    active = active_initiation(db, tenant_id, invoice_id)
     if active is not None:
         _refresh_state(db, active)
         if active.status in ACTIVE_STATUSES:
             db.commit()
             return _existing_answer(active, request_hash)
 
+    _require_outstanding(db, tenant_id, invoice_id, amount)
     transaction_id = new_transaction_id(provider)
     payment_id = str(uuid.uuid4())
     db.execute(text("""
@@ -231,7 +249,7 @@ def _reserve(
         # Une demande concurrente a réservé la facture (ou la clé) entre-temps.
         db.rollback()
         winner = (_by_key(db, tenant_id, idempotency_key) if idempotency_key else None) \
-            or _active(db, tenant_id, invoice_id)
+            or active_initiation(db, tenant_id, invoice_id)
         if winner is None:
             raise _http(409, "Un paiement en ligne est déjà en cours pour cette facture.")
         return _existing_answer(winner, request_hash)
@@ -280,6 +298,12 @@ def initiate_mobile_money(
     Lève HTTPException 409 (initiation déjà active), 502 (refus explicite) ou
     504 (issue inconnue). Retourne l'initiation INITIATED (nouvelle ou rejouée).
     """
+    from app.services import mobile_money_verification as verification
+
+    # Une ancienne initiation bloque la facture : demander son état à l'opérateur.
+    if verification.verify_blocked_invoice(db, tenant_id=tenant_id, invoice_id=invoice_id) == verification.CONFIRMED:
+        raise _http(409, "Le paiement précédent est confirmé. Actualisez la page avant de payer de nouveau.", CONFIRMED)
+
     request_hash = _request_hash(invoice_id=invoice_id, provider=provider, amount=amount, currency=currency)
     reserved = _reserve(
         db, tenant_id=tenant_id, user_id=user_id, invoice_id=invoice_id, student_id=student_id,
@@ -329,13 +353,13 @@ def release_initiation(db: Session, *, tenant_id: str, initiation_id: str) -> tu
     if row is None:
         raise _http(404, "Paiement en ligne introuvable")
     # Même ordre de verrouillage que _reserve : facture, puis initiation.
-    _lock_invoice(db, tenant_id, str(row.invoice_id))
+    lock_invoice(db, tenant_id, str(row.invoice_id))
     if not settings.is_sqlite:
         row = query.populate_existing().with_for_update().one()
     _refresh_state(db, row)
     if row.status not in ACTIVE_STATUSES:
         return row, False
-    if _age(row) <= VERIFY_AFTER:
+    if not is_to_verify(row):
         raise _http(409, "Ce paiement en ligne est trop récent : attendez 30 minutes avant de le débloquer.",
                     row.status, row.transaction_id)
     row.status = "EXPIRED"

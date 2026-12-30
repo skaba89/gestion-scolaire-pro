@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTenant } from "@/contexts/TenantContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { initiationState } from "../utils/onlinePaymentError";
 
 interface InitiationToVerify {
     id: string;
@@ -24,6 +25,7 @@ interface InitiationToVerify {
     amount: number;
     currency: string;
     created_at: string;
+    collected: boolean;
 }
 
 const PROVIDERS: Record<string, string> = {
@@ -59,13 +61,20 @@ export const PaymentsToVerify = () => {
     const release = useMutation({
         mutationFn: async (id: string) =>
             (await apiClient.post(`/payments/initiations/${id}/release/`, { reason: reason.trim() })).data,
-        onSuccess: (result: { released: boolean }) => {
-            if (result.released) toast.success(t("finances.toVerify.released"));
+        onSuccess: (result: { released: boolean; status: string }) => {
+            if (result.status === "CONFIRMED") toast.success(t("finance.paymentConfirmed"));
+            else if (result.released) toast.success(t("finances.toVerify.released"));
             else toast.info(t("finances.toVerify.alreadyClosed"));
             close();
-            void queryClient.invalidateQueries({ queryKey });
+            // Un paiement retrouvé change aussi factures et totaux.
+            void queryClient.invalidateQueries();
         },
         onError: (err: { response?: { data?: { detail?: unknown } } }) => {
+            if (initiationState(err) === "COLLECTED") {
+                toast.error(t("finances.toVerify.collected"));
+                void queryClient.invalidateQueries({ queryKey });
+                return;
+            }
             const detail = err.response?.data?.detail;
             toast.error(typeof detail === "string" ? detail : t("finances.toVerify.releaseError"));
         },
@@ -105,6 +114,9 @@ export const PaymentsToVerify = () => {
                                     {" · "}<bdi>{item.reference}</bdi>
                                     {" · "}{new Date(item.created_at).toLocaleString(i18n.language)}
                                 </p>
+                                {item.collected && (
+                                    <p className="font-medium text-destructive">{t("finances.toVerify.collected")}</p>
+                                )}
                             </div>
                             <Button size="sm" variant="outline" onClick={() => setSelected(item)}>
                                 {t("finances.toVerify.release")}

@@ -1346,16 +1346,20 @@ async def reconcile_pending_payments(ctx: dict) -> dict:
     établissements qui l'ont activé. Voir app/services/payment_reconciliation.py."""
     from fastapi import BackgroundTasks
 
+    from app.services import mobile_money_verification as verification
     from app.services import payment_reconciliation as recon
 
     tenants = await asyncio.to_thread(recon.enabled_tenants)
-    if not tenants:
+    to_verify = await asyncio.to_thread(verification.enabled_tenants)
+    if not tenants and not to_verify:
         return {"tenants": 0}
     job_id = _job_started("reconcile_pending_payments", None, {"tenants": len(tenants)})
     alerts = BackgroundTasks()
     try:
         # Appels HTTP synchrones : hors de la boucle, sinon le heartbeat s'arrête.
         result = await asyncio.to_thread(recon.reconcile_tenants, tenants, alerts)
+        if to_verify:  # initiations anciennes qui bloquent une facture (#676)
+            result["initiations"] = await asyncio.to_thread(verification.verify_tenants, to_verify)
     except Exception as exc:
         logger.error("reconcile_pending_payments crashed: %s", type(exc).__name__)
         _job_finished(job_id, success=False, error=type(exc).__name__)

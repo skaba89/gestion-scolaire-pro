@@ -43,7 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { isPaymentToVerify } from "@/features/finance/utils/onlinePaymentError";
+import { initiationState, isPaymentToVerify } from "@/features/finance/utils/onlinePaymentError";
 import { useSearchParams } from "react-router-dom";
 import { useStudentLabel } from "@/hooks/useStudentLabel";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
@@ -164,6 +164,12 @@ const Invoices = () => {
       }
     } catch (error: any) {
       const detail = error?.response?.data?.detail;
+      if (initiationState(error) === "CONFIRMED") {
+        // Le paiement précédent vient d'être retrouvé chez l'opérateur.
+        toast.success(t("finance.paymentConfirmed"));
+        void refetch();
+        return;
+      }
       toast.error(isPaymentToVerify(error)
         ? t("finance.paymentToVerify")
         : detail || error.message || t("finance.paymentError"));

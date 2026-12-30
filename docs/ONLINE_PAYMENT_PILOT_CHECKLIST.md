@@ -50,6 +50,20 @@ dont `tenant.settings.cinetPayReconciliation` vaut `true`. **À n'activer qu'apr
 - Non couverts : PayTech, paiements de plus de 7 jours, et annulation des paiements refusés.
 - Bilan de chaque passe dans `jobs` (`reconcile_pending_payments`).
 
+**Double débit (#676, 2026-12-30, non déployé)** — une page de paiement sans confirmation ne libère plus
+la facture après 30 minutes. Une nouvelle demande, ou un déblocage par l'établissement, interroge d'abord
+l'opérateur (`mobile_money_verification.py`) :
+
+- payé : la facture est créditée ; refusé ou expiré : la facture est libérée ; tout le reste : elle reste
+  bloquée jusqu'à une décision motivée dans l'écran Finances ;
+- PayTech n'est pas vérifiable, Orange Money ne l'est pas si sa première réponse a été perdue ;
+- `tenant.settings.onlinePaymentReconciliation` = `true` ajoute une vérification horaire (CinetPay, Wave,
+  Orange Money). Désactivée par défaut, **à n'activer qu'après la sandbox**.
+
+**À vérifier en sandbox** : `REFUSED` et `CANCELLED` définitifs chez CinetPay ; chez Wave, `payment_status`
+d'une session expirée jamais payée (non documenté : si c'est `processing`, la facture reste bloquée) ;
+`EXPIRED` et `FAILED` définitifs chez Orange Money.
+
 ## 1. Variables et compte marchand nécessaires
 
 | Élément | Où | Détail |

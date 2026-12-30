@@ -95,6 +95,11 @@ class Operators:
             return httpx.Response(200, json={"status": self.orange_status, "order_id": json["order_id"]})
         raise AssertionError(f"unexpected outbound call to {url}")
 
+    def get(self, url, **kwargs):
+        """Vérification Wave (#676) : opérateur injoignable, aucune requête ne sort."""
+        assert url.startswith(gateways.WaveGateway.API_URL), url
+        raise httpx.ConnectError("simulated outage")
+
 
 @pytest.fixture
 def operators(monkeypatch):
@@ -102,6 +107,7 @@ def operators(monkeypatch):
 
     ops = Operators()
     monkeypatch.setattr(gateways.httpx, "post", ops.post)
+    monkeypatch.setattr(gateways.httpx, "get", ops.get)
     monkeypatch.setattr(settings, "WAVE_ENABLED", True)
     monkeypatch.setattr(settings, "ORANGE_MONEY_ENV", "test")
     gateways.OrangeMoneyGateway._token_cache.clear()

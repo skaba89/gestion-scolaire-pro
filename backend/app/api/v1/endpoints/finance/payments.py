@@ -39,6 +39,7 @@ from app.core.idempotency import get_idempotent_response_or_lock, new_idempotenc
 from app.services.mobile_money_initiation import (
     idempotency_key_from, initiate_mobile_money, release_initiation, verification_cutoff,
 )
+from app.services import mobile_money_verification as verification
 from app.models.payment_initiation import PaymentInitiation
 
 limiter = Limiter(key_func=get_client_ip)
@@ -1667,7 +1668,8 @@ def list_initiations_to_verify(
     scope_sql, scope_binds = student_scope_and(db, tenant_id, current_user, "i.student_id", tag="fini")
     rows = db.execute(text(f"""
         SELECT pi.id, pi.invoice_id, pi.provider, pi.transaction_id, pi.amount, pi.currency, pi.created_at,
-               i.invoice_number, s.first_name, s.last_name, COUNT(*) OVER () AS total
+               i.invoice_number, s.first_name, s.last_name, COUNT(*) OVER () AS total,
+               {verification.FLAGGED_SQL} AS collected
           FROM payment_initiations pi
           JOIN invoices i ON i.id = pi.invoice_id AND i.tenant_id = pi.tenant_id
           JOIN students s ON s.id = i.student_id AND s.tenant_id = i.tenant_id
@@ -1683,6 +1685,8 @@ def list_initiations_to_verify(
             "student_name": f"{r['first_name'] or ''} {r['last_name'] or ''}".strip(),
             "provider": r["provider"], "reference": r["transaction_id"], "amount": float(r["amount"]),
             "currency": r["currency"],
+            # L'opérateur a encaissé, mais la facture n'a pas pu être créditée.
+            "collected": bool(r["collected"]),
             # Colonne sans fuseau, en UTC.
             "created_at": f"{r['created_at'].isoformat()}Z" if hasattr(r["created_at"], "isoformat") else r["created_at"],
         } for r in rows],
@@ -1707,6 +1711,19 @@ def release_payment_initiation(
     if invoice_id is None:
         raise HTTPException(status_code=404, detail=not_found)
     require_invoice_in_scope(db, tenant_id, current_user, invoice_id, detail=not_found)
+
+    # Dernière question à l'opérateur : on ne débloque pas une facture payée.
+    already_flagged = db.execute(text(
+        f"SELECT {verification.FLAGGED_SQL} FROM payment_initiations pi WHERE pi.id = :id"
+    ), {"id": str(initiation_id)}).scalar()
+    outcome = verification.verify_initiation(db, tenant_id=tenant_id, initiation_id=str(initiation_id))
+    if outcome == verification.CONFIRMED:
+        return {"id": str(initiation_id), "status": "CONFIRMED", "released": False}
+    if outcome == verification.REVIEW and not already_flagged:
+        # Une seule fois : ensuite l'établissement, averti, garde la décision.
+        raise HTTPException(status_code=409, headers={"X-Payment-Initiation-Status": "COLLECTED"}, detail=(
+            "L'opérateur a encaissé ce paiement, mais la facture n'a pas pu être créditée. "
+            "Régularisez-le avant de débloquer la facture."))
 
     row, released = release_initiation(db, tenant_id=tenant_id, initiation_id=str(initiation_id))
     result = {"id": str(row.id), "status": row.status, "released": released}
