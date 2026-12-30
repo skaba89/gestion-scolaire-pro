@@ -27,6 +27,7 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -580,6 +581,70 @@ class WaveGateway(PaymentGateway):
         return GatewayResult(success=False, payment_url=None, transaction_id=transaction_id,
                              gateway_ref=None, error=str(data.get("message") or "Erreur Wave inconnue"),
                              uncertain=response.status_code >= 500)
+
+    # Vérification — documentation Wave Checkout (docs.wave.com/checkout, lue le
+    # 2026-12-30) : lecture d'une session, recherche par `client_reference`,
+    # fermeture d'une session ouverte. Non essayée en sandbox.
+    def _session_call(self, method, url: str, **kwargs):
+        try:
+            response = method(url, timeout=8.0, headers={"Authorization": f"Bearer {self.api_key}"}, **kwargs)
+        except httpx.HTTPError as exc:
+            raise GatewayUnavailable(f"check failed: {type(exc).__name__}") from exc
+        return response
+
+    def _sessions(self, reference: str, session_id: str) -> list[dict]:
+        if session_id:
+            response = self._session_call(httpx.get, f"{self.API_URL}/{quote(session_id, safe='')}")
+        else:
+            response = self._session_call(httpx.get, f"{self.API_URL}/search", params={"client_reference": reference})
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise GatewayUnavailable("unreadable check response") from exc
+        if response.status_code != 200 or not isinstance(body, dict):
+            raise GatewayUnavailable(f"unexpected check response (HTTP {response.status_code})")
+        sessions = [body] if session_id else body.get("result")
+        # Introuvable ou réponse d'une autre commande : l'état reste inconnu.
+        if not isinstance(sessions, list) or not sessions or any(
+                not isinstance(s, dict) or s.get("client_reference") != reference for s in sessions):
+            raise GatewayUnavailable("no matching checkout session")
+        return sessions
+
+    @staticmethod
+    def _sessions_state(sessions: list[dict]) -> GatewayCheck:
+        paid = [s for s in sessions if s.get("payment_status") == "succeeded"]
+        if len(paid) > 1:
+            raise GatewayUnavailable("several paid sessions for one reference")
+        if paid:
+            try:
+                amount = float(paid[0].get("amount"))
+            except (TypeError, ValueError):
+                amount = None
+            if amount is not None and not math.isfinite(amount):
+                amount = None
+            return GatewayCheck("COMPLETED", amount, str(paid[0].get("currency") or "").upper() or None)
+        # Expirée sans paiement en cours : plus personne ne peut la payer. Wave ne
+        # documente pas « expirée » avec « processing » : traité comme en attente.
+        if all(s.get("checkout_status") == "expired" and s.get("payment_status") in (None, "cancelled")
+               for s in sessions):
+            return GatewayCheck("FAILED", None, None)
+        return GatewayCheck("PENDING", None, None)
+
+    def close_or_check(self, reference: str, session_id: str = "") -> GatewayCheck:
+        """État de la commande, après fermeture des pages encore ouvertes. L'état est toujours relu après une fermeture : un
+        paiement a pu aboutir juste avant (409 « already completed »)."""
+        sessions = self._sessions(reference, session_id)
+        state = self._sessions_state(sessions)
+        if state.status != "PENDING":
+            return state
+        to_close = [s for s in sessions if s.get("checkout_status") == "open" and s.get("id")]
+        if not to_close:
+            return state
+        for session in to_close:
+            response = self._session_call(httpx.post, f"{self.API_URL}/{quote(str(session['id']), safe='')}/expire")
+            if response.status_code not in (200, 409):
+                raise GatewayUnavailable(f"session not closed (HTTP {response.status_code})")
+        return self._sessions_state(self._sessions(reference, session_id))
 
     def verify_signature(self, raw_body: bytes, signature_header: Optional[str],
                          now: Optional[float] = None) -> bool:

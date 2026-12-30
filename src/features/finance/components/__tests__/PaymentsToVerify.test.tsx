@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@/api/client';
-import { isPaymentToVerify } from '../../utils/onlinePaymentError';
+import { initiationState, isPaymentToVerify } from '../../utils/onlinePaymentError';
 import { PaymentsToVerify } from '../PaymentsToVerify';
 
 vi.mock('@/api/client', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }));
@@ -17,7 +17,7 @@ vi.mock('react-i18next', () => ({
 
 const item = {
   id: 'i1', invoice_number: 'FAC-1', student_name: 'Élève Fictif', provider: 'paytech',
-  reference: 'PT-0123456789ABCDEF', amount: 150000, currency: 'GNF', created_at: '2026-12-30T08:00:00Z',
+  reference: 'PT-0123456789ABCDEF', amount: 150000, currency: 'GNF', created_at: '2026-12-30T08:00:00Z', collected: false,
 };
 
 function renderPanel() {
@@ -60,11 +60,18 @@ describe('PaymentsToVerify', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('avertit quand l’opérateur a déjà encaissé', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { total: 1, items: [{ ...item, collected: true }] } });
+    renderPanel();
+    expect(await screen.findByText('finances.toVerify.collected')).toBeInTheDocument();
+  });
+
   it('reconnaît les états où la famille ne doit pas repayer', () => {
     const error = (state: string) => ({ response: { headers: { 'x-payment-initiation-status': state } } });
     expect(isPaymentToVerify(error('TO_VERIFY'))).toBe(true);
     expect(isPaymentToVerify(error('UNCERTAIN'))).toBe(true);
     expect(isPaymentToVerify(error('INITIATED'))).toBe(false);
+    expect(initiationState(error('CONFIRMED'))).toBe('CONFIRMED');
     expect(isPaymentToVerify(new Error('réseau'))).toBe(false);
   });
 });
