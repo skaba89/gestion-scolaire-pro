@@ -21,6 +21,7 @@ from app.core.database import SessionLocal, engine  # noqa: E402
 from app.core.security import get_current_user  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.payment import PaymentStatus  # noqa: E402
+from app.models.tenant import Tenant  # noqa: E402
 from app.services import mobile_money_verification as verification  # noqa: E402
 from app.services import payment_gateways as gateways  # noqa: E402
 from app.workers import tasks  # noqa: E402
@@ -327,6 +328,12 @@ class TestHourlyRun:
         real = verification.enabled_tenants
         monkeypatch.setattr(verification, "enabled_tenants", lambda: [t for t in real() if t in self.schools])
         monkeypatch.setattr(recon, "enabled_tenants", lambda: [])
+        yield
+        # Les autres tests de la relance comptent les établissements qui l'ont activée.
+        with SessionLocal() as db:
+            for tenant in db.query(Tenant).filter(Tenant.id.in_(self.schools)):
+                tenant.settings = {}
+            db.commit()
 
     def _run(self, *schools):
         self.schools.update(s["tid"] for s in schools)
