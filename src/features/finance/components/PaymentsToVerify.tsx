@@ -13,6 +13,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTenant } from "@/contexts/TenantContext";
+import { usePermissions } from "@/hooks/usePermissions";
 
 interface InitiationToVerify {
     id: string;
@@ -35,6 +36,9 @@ const MIN_REASON = 5;
 export const PaymentsToVerify = () => {
     const { t, i18n } = useTranslation();
     const { tenant } = useTenant();
+    // Mêmes comptes que `payments:write` côté serveur : la direction consulte
+    // les finances sans pouvoir débloquer, la demande serait refusée (403).
+    const canDecide = usePermissions().can("payments:create");
     const queryClient = useQueryClient();
     const [selected, setSelected] = useState<InitiationToVerify | null>(null);
     const [reason, setReason] = useState("");
@@ -47,7 +51,7 @@ export const PaymentsToVerify = () => {
             if (!Array.isArray(response.data?.items)) throw new Error("invalid response");
             return response.data as { total: number; items: InitiationToVerify[] };
         },
-        enabled: !!tenant?.id,
+        enabled: !!tenant?.id && canDecide,
         retry: false,
     });
 
@@ -67,8 +71,9 @@ export const PaymentsToVerify = () => {
         },
     });
 
+    if (!canDecide) return null;
     if (error) {
-        // Lecture seule : ce compte ne peut pas décider, rien à lui montrer.
+        // Droit retiré entre-temps côté serveur : rien à montrer.
         if ((error as { response?: { status?: number } }).response?.status === 403) return null;
         return (
             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm">

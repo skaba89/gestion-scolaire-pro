@@ -9,6 +9,8 @@ import { PaymentsToVerify } from '../PaymentsToVerify';
 
 vi.mock('@/api/client', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('@/contexts/TenantContext', () => ({ useTenant: () => ({ tenant: { id: 't1' } }) }));
+const auth = { roles: ['ACCOUNTANT'] };
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'fr' } }),
 }));
@@ -24,7 +26,14 @@ function renderPanel() {
 }
 
 describe('PaymentsToVerify', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => { vi.resetAllMocks(); auth.roles = ['ACCOUNTANT']; });
+
+  it('ne demande rien au serveur pour un compte qui ne peut pas décider', () => {
+    auth.roles = ['DIRECTOR'];
+    const { container } = renderPanel();
+    expect(container).toBeEmptyDOMElement();
+    expect(apiClient.get).not.toHaveBeenCalled();
+  });
 
   it('exige un motif avant de débloquer', async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { total: 1, items: [item] } });
