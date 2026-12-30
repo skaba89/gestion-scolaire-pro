@@ -255,8 +255,8 @@ class TestWaveFlow:
         assert float(invoice.paid_amount) == TOTAL and invoice.status == InvoiceStatus.PAID
 
     def test_late_confirmation_after_another_wave_payment_is_credited(self, operators):
-        """Paiement Wave abandonné puis expiré, second paiement Wave confirmé,
-        puis confirmation tardive du premier : le second (référence WV-…) n'est
+        """Paiement Wave abandonné puis débloqué par l'établissement (le délai
+        seul ne suffit pas, #676), second paiement Wave confirmé, puis confirmation tardive du premier : le second (référence WV-…) n'est
         pas pris pour une saisie manuelle, le premier est crédité."""
         from datetime import datetime, timezone
 
@@ -269,7 +269,12 @@ class TestWaveFlow:
             db.query(PaymentInitiation).filter(PaymentInitiation.transaction_id == first).update(
                 {"created_at": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=1)})
             db.commit()
-        second = client.post(PARENT_URL, headers=headers, json=body).json()["reference"]
+        blocked = client.post(PARENT_URL, headers=headers, json=body)
+        assert blocked.status_code == 409 and len(operators.wave_calls) == 1
+        released = client.post(f"/api/v1/payments/initiations/{_initiations(school)[0].id}/release/",
+                               headers=_as(school, "ACCOUNTANT"), json={"reason": "vérifié, aucun débit"})
+        assert released.json()["released"] is True, released.text
+        second = client.post(PARENT_URL, headers=_as(school), json=body).json()["reference"]
         assert second != first
         half = str(int(TOTAL / 2))
         assert _wave_post(_wave_event(second, amount=half), secret).json() == {"status": "ok"}
