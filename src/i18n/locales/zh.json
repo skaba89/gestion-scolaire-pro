@@ -526,6 +526,7 @@
     "total": "总计",
     "balance": "余额",
     "paymentUrlMissing": "未从服务器收到支付链接",
+    "paymentToVerify": "此账单已有一笔未确认的在线付款。请勿再次付款，请联系学校。",
     "cinetpayMethods": "Wave · Orange Money · MTN · 银行卡",
     "cinetpayCountries": "CI · SN · ML · BF · TG · CM 等",
     "paytechCountry": "塞内加尔",
@@ -2289,7 +2290,23 @@
   "finances": {
     "tabInvoices": "发票",
     "tabFees": "费用",
-    "tabPayments": "付款"
+    "tabPayments": "付款",
+    "toVerify": {
+      "title": "待核实的在线付款",
+      "help": "这些付款未收到任何确认。为避免重复扣款，相关账单暂时无法在线支付。请向运营商核实每个参考号。",
+      "release": "解除锁定",
+      "released": "账单已解除锁定，可再次在线支付。",
+      "alreadyClosed": "该付款已关闭，未作任何更改。",
+      "releaseError": "解除锁定失败，请重试。",
+      "loadError": "无法加载待核实的在线付款。",
+      "retry": "重试",
+      "confirmTitle": "解除锁定此账单？",
+      "confirmText": "仅当运营商表示家庭未被扣款时才确认，否则可能会重复付款。",
+      "reason": "原因（必填）",
+      "reasonPlaceholder": "例如：已向运营商核实，未扣款",
+      "cancel": "取消",
+      "confirm": "未扣款，解除锁定"
+    }
   },
   "library": {
     "typeDocument": "文档",

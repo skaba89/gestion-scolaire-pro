@@ -507,6 +507,7 @@
         "colDescription": "Description",
         "colQty": "Qté",
         "paymentUrlMissing": "URL de paiement non reçue du serveur",
+        "paymentToVerify": "Un paiement en ligne sans confirmation existe déjà pour cette facture. Ne payez pas de nouveau : contactez l'établissement.",
         "cinetpayMethods": "Wave · Orange Money · MTN · Carte",
         "cinetpayCountries": "CI · SN · ML · BF · TG · CM et +",
         "paytechCountry": "Sénégal",
@@ -2339,7 +2340,23 @@
     "finances": {
         "tabInvoices": "Factures",
         "tabFees": "Frais",
-        "tabPayments": "Paiements"
+        "tabPayments": "Paiements",
+        "toVerify": {
+            "title": "Paiements en ligne à vérifier",
+            "help": "Ces paiements n'ont reçu aucune confirmation. Leur facture reste bloquée en ligne pour éviter un double débit. Vérifiez chaque référence auprès de l'opérateur.",
+            "release": "Débloquer",
+            "released": "Facture débloquée : elle peut de nouveau être payée en ligne.",
+            "alreadyClosed": "Ce paiement était déjà clos. Rien n'a été modifié.",
+            "releaseError": "Le déblocage a échoué. Réessayez.",
+            "loadError": "Impossible de charger les paiements en ligne à vérifier.",
+            "retry": "Réessayer",
+            "confirmTitle": "Débloquer cette facture ?",
+            "confirmText": "Confirmez seulement si l'opérateur indique que la famille n'a pas été débitée. Sinon, elle pourrait payer deux fois.",
+            "reason": "Motif (obligatoire)",
+            "reasonPlaceholder": "Exemple : vérifié auprès de l'opérateur, aucun débit",
+            "cancel": "Annuler",
+            "confirm": "Aucun débit, débloquer"
+        }
     },
     "library": {
         "typeDocument": "Document",

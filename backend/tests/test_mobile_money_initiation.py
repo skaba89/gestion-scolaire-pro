@@ -8,7 +8,8 @@ Invariants vérifiés en base après chaque scénario :
 - au plus une initiation active et un seul appel opérateur par facture ;
 - la référence est réservée (paiement PENDING) avant l'appel HTTP ;
 - délai dépassé / crash : UNCERTAIN, jamais FAILED, aucune nouvelle initiation ;
-- aucune facture créditée deux fois.
+- aucune facture créditée deux fois ;
+- le temps seul ne libère jamais une facture (#676).
 """
 import hashlib
 import hmac
@@ -165,6 +166,17 @@ def _age(school, **delta):
         db.query(PaymentInitiation).filter(PaymentInitiation.invoice_id == school["iid"]).update(
             {"created_at": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(**delta)})
         db.commit()
+
+
+def _release(school, headers, reason="vérifié auprès de l'opérateur, aucun débit", initiation=None):
+    initiation = initiation or next(r.id for r in _initiations(school) if r.status in mmi.ACTIVE_STATUSES)
+    return client.post(f"/api/v1/payments/initiations/{initiation}/release/", json={"reason": reason}, headers=headers)
+
+
+def _release_audits(school) -> list:
+    with SessionLocal() as db:
+        return db.execute(text_("SELECT user_id, details FROM audit_logs WHERE tenant_id = :t "
+                                "AND action = 'RELEASE_PAYMENT_INITIATION'"), {"t": school["tid"]}).all()
 
 
 def _paytech_ipn(ref: str, amount: int) -> dict:
@@ -420,12 +432,15 @@ class TestUncertainOutcome:
         assert float(_invoice(school).paid_amount) == TOTAL
         assert [p.status for p in _payments(school)] == [PaymentStatus.COMPLETED]
 
-    def test_expired_initiation_allows_new_attempt_without_double_credit(self, operator):
+    def test_released_initiation_allows_new_attempt_without_double_credit(self, operator):
         school = _school(PAYTECH)
         headers = _as(school)
         assert _intent(school, headers).status_code == 200
         old_ref = _initiations(school)[0].transaction_id
-        _age(school, seconds=mmi.ACTIVE_TTL.total_seconds() + 60)
+        _age(school, seconds=mmi.VERIFY_AFTER.total_seconds() + 60)
+        # Le délai seul ne suffit plus : l'établissement doit décider (#676).
+        assert _intent(school, headers).status_code == 409
+        assert _release(school, headers).json()["released"] is True
         assert _intent(school, headers).status_code == 200
         statuses = sorted(r.status for r in _initiations(school))
         assert statuses == ["EXPIRED", "INITIATED"]
@@ -436,6 +451,95 @@ class TestUncertainOutcome:
         assert float(_invoice(school).paid_amount) == TOTAL
         completed = [p for p in _payments(school) if p.status == PaymentStatus.COMPLETED]
         assert len(completed) == 1
+
+
+class TestTimeNeverReleasesAnInvoice:
+    """#676 : une page ancienne a pu être payée ; seule une décision motivée libère."""
+
+    @pytest.mark.parametrize("age", [{"minutes": 31}, {"days": 8}])
+    @pytest.mark.parametrize("behaviour, state", [("accept", "INITIATED"), ("timeout", "UNCERTAIN")])
+    def test_old_initiation_still_blocks(self, operator, behaviour, state, age):
+        school = _school(PAYTECH)
+        headers = _as(school)
+        operator.behaviour = behaviour
+        _intent(school, headers, key="first")
+        operator.behaviour = "accept"
+        _age(school, **age)
+        body = {"invoice_id": school["iid"], "amount": TOTAL, "method": "MOBILE_MONEY"}
+        attempts = [_intent(school, headers), _intent(school, headers, key="first"), _intent(school, headers, key="new"),
+                    _intent(school, headers, amount=1000), client.post(PARENT_URL, json=body, headers=_as(school, "PARENT"))]
+        assert [r.status_code for r in attempts] == [409] * 5, [r.text for r in attempts]
+        assert {r.headers["X-Payment-Initiation-Status"] for r in attempts} == {"TO_VERIFY"}
+        assert len(operator.calls) == 1 and [r.status for r in _initiations(school)] == [state]
+
+    def test_settled_payment_frees_the_remaining_balance_without_decision(self, operator):
+        school = _school(PAYTECH)
+        headers = _as(school)
+        assert _intent(school, headers, amount=50_000).status_code == 200
+        client.post(PAYTECH_WEBHOOK, json=_paytech_ipn(_initiations(school)[0].transaction_id, 50_000))
+        _age(school, days=1)
+        assert _intent(school, headers, amount=100_000).status_code == 200
+
+    def test_list_then_release_is_traced_once(self, operator):
+        school = _school(PAYTECH)
+        headers = _as(school)
+        assert _intent(school, headers).status_code == 200
+        url = "/api/v1/payments/initiations/"
+        assert client.get(url, headers=headers).json() == {"total": 0, "items": []}  # récente
+        assert _release(school, headers).status_code == 409
+        _age(school, minutes=31)
+        [row] = _initiations(school)
+        listed = client.get(url, headers=headers).json()
+        assert listed["total"] == 1 and listed["items"][0]["reference"] == row.transaction_id
+        for reason in ("", "    ", "ok"):
+            assert _release(school, headers, reason=reason).status_code == 422
+        assert _release_audits(school) == []
+        results = _concurrently(lambda i: _release(school, headers, initiation=row.id), 5)  # clics multiples
+        assert [r.status_code for r in results] == [200] * 5
+        assert sorted(r.json()["released"] for r in results) == [False] * 4 + [True]
+        [audit] = _release_audits(school)
+        assert audit.user_id == school["uid"] and "aucun débit" in str(audit.details)
+        assert client.get(url, headers=headers).json()["total"] == 0
+        # Rien n'est crédité ni annulé : le paiement reste rapprochable.
+        assert [p.status for p in _payments(school)] == [PaymentStatus.PENDING]
+        assert float(_invoice(school).paid_amount) == 0
+
+    def test_release_after_confirmation_decides_nothing(self, operator):
+        school = _school(PAYTECH)
+        headers = _as(school)
+        assert _intent(school, headers).status_code == 200
+        [row] = _initiations(school)
+        _age(school, minutes=31)
+        client.post(PAYTECH_WEBHOOK, json=_paytech_ipn(row.transaction_id, int(TOTAL)))
+        r = _release(school, headers, initiation=row.id)
+        assert r.status_code == 200 and r.json()["released"] is False
+        assert _release_audits(school) == [] and float(_invoice(school).paid_amount) == TOTAL
+
+    def test_release_racing_a_webhook_credits_once(self, operator):
+        school = _school(PAYTECH)
+        headers = _as(school)
+        assert _intent(school, headers).status_code == 200
+        [row] = _initiations(school)
+        _age(school, minutes=31)
+        ipn = _paytech_ipn(row.transaction_id, int(TOTAL))
+        results = _concurrently(lambda i: client.post(PAYTECH_WEBHOOK, json=ipn) if i % 2
+                                else _release(school, headers, initiation=row.id), 6)
+        assert {r.status_code for r in results} == {200}
+        assert float(_invoice(school).paid_amount) == TOTAL
+        assert [p.status for p in _payments(school)] == [PaymentStatus.COMPLETED]
+
+    def test_only_authorized_staff_of_the_school_can_list_or_release(self, operator):
+        a, b = _school(PAYTECH), _school(PAYTECH)
+        assert _intent(a, _as(a)).status_code == 200
+        _age(a, minutes=31)
+        for role in ("TEACHER", "PARENT"):
+            headers = _as(a, role)
+            assert client.get("/api/v1/payments/initiations/", headers=headers).status_code == 403
+            assert _release(a, headers).status_code == 403
+        headers = _as(b)
+        assert client.get("/api/v1/payments/initiations/", headers=headers).json()["total"] == 0
+        assert _release(a, headers).status_code == 404
+        assert [r.status for r in _initiations(a)] == ["INITIATED"] and _release_audits(a) == []
 
 
 class TestTenantAndRoles:

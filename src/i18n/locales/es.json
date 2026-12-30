@@ -492,6 +492,7 @@
     "total": "Total",
     "balance": "Saldo",
     "paymentUrlMissing": "No se recibió el enlace de pago del servidor",
+    "paymentToVerify": "Ya existe un pago en línea sin confirmar para esta factura. No pague de nuevo: contacte con el centro.",
     "cinetpayMethods": "Wave · Orange Money · MTN · Tarjeta",
     "cinetpayCountries": "CI · SN · ML · BF · TG · CM y más",
     "paytechCountry": "Senegal",
@@ -2255,7 +2256,23 @@
   "finances": {
     "tabInvoices": "Facturas",
     "tabFees": "Tasas",
-    "tabPayments": "Pagos"
+    "tabPayments": "Pagos",
+    "toVerify": {
+      "title": "Pagos en línea por verificar",
+      "help": "Estos pagos no recibieron confirmación. Sus facturas siguen bloqueadas en línea para evitar un doble cobro. Verifique cada referencia con el operador.",
+      "release": "Desbloquear",
+      "released": "Factura desbloqueada: se puede volver a pagar en línea.",
+      "alreadyClosed": "Este pago ya estaba cerrado. No se modificó nada.",
+      "releaseError": "No se pudo desbloquear. Inténtelo de nuevo.",
+      "loadError": "No se pudieron cargar los pagos en línea por verificar.",
+      "retry": "Reintentar",
+      "confirmTitle": "¿Desbloquear esta factura?",
+      "confirmText": "Confirme solo si el operador indica que no se cobró a la familia. De lo contrario, podría pagar dos veces.",
+      "reason": "Motivo (obligatorio)",
+      "reasonPlaceholder": "Ejemplo: verificado con el operador, sin cobro",
+      "cancel": "Cancelar",
+      "confirm": "Sin cobro, desbloquear"
+    }
   },
   "library": {
     "typeDocument": "Documento",

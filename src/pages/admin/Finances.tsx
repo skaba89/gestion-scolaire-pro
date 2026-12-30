@@ -15,6 +15,7 @@ import { FinanceDashboard } from "@/features/finance/components/FinanceDashboard
 import { InvoiceList } from "@/features/finance/components/InvoiceList";
 import { FeeList } from "@/features/finance/components/FeeList";
 import { PaymentHistory } from "@/features/finance/components/PaymentHistory";
+import { PaymentsToVerify } from "@/features/finance/components/PaymentsToVerify";
 import { InvoiceDialog } from "@/features/finance/components/InvoiceDialog";
 import { PaymentDialog } from "@/features/finance/components/PaymentDialog";
 import { FeeDialog } from "@/features/finance/components/FeeDialog";
@@ -123,6 +124,7 @@ const Finances = () => {
   return (
     <div className="space-y-6">
       <FinanceHeader />
+      <PaymentsToVerify />
 
       {overviewQuery.isLoading && <p role="status">Calcul des statistiques financières globales…</p>}
       <Tabs defaultValue="dashboard" className="space-y-4">

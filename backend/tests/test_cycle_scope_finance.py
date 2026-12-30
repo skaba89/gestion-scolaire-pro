@@ -16,7 +16,7 @@ Les comptes non restreints, administrateurs, comptables non restreints et parent
 comportement. Ces routes utilisent du SQL brut sur UUID en texte : PostgreSQL uniquement (les briques
 de filtrage, elles, sont testées sur les deux moteurs).
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -56,7 +56,7 @@ def _no_rate_limit():
     limiter.enabled = previous
 
 
-# --- Registre : les 27 routes FILTERED du lot --------------------------------------------------------
+# --- Registre : les 33 routes FILTERED du lot --------------------------------------------------------
 
 FILTERED = [
     ("GET", "/payments/invoices/"), ("POST", "/payments/invoices/"),
@@ -67,6 +67,7 @@ FILTERED = [
     ("GET", "/payments/reminders/preview/"), ("GET", "/payments/families/"), ("GET", "/payments/families/{parent_id}/"),
     ("POST", "/payments/families/{parent_id}/register/"),
     ("GET", "/payments/{payment_id}/receipt/"),
+    ("GET", "/payments/initiations/"), ("POST", "/payments/initiations/{initiation_id}/release/"),
     ("POST", "/payments/register/"), ("POST", "/payments/{payment_id}/reverse/"), ("POST", "/payments/intent/"),
     ("POST", "/payments/send-invoice-email/"), ("POST", "/payments/send-reminders/"),
     ("GET", "/payment-schedules/"), ("POST", "/payment-schedules/"), ("DELETE", "/payment-schedules/"),
@@ -88,7 +89,7 @@ DENIED = [
 
 
 def test_the_routes_of_the_lot_are_classified_as_decided():
-    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (31, 3, 13)
+    assert (len(FILTERED), len(INDEPENDENT), len(DENIED)) == (33, 3, 13)
     for routes, expected in ((FILTERED, Policy.FILTERED), (INDEPENDENT, Policy.INDEPENDENT), (DENIED, Policy.DENY)):
         for method, path in routes:
             assert policy_for(method, f"/api/v1{path}") is expected, (method, path)
@@ -586,6 +587,42 @@ def test_payment_intent_needs_the_invoice_in_scope_before_the_gateway(school, fi
 
 
 @needs_postgres
+def test_initiations_to_verify_stay_within_the_scope(school, finance):
+    """#676 : liste et déblocage limités aux élèves du périmètre, 404 identique ailleurs."""
+    from app.models.payment_initiation import PaymentInitiation
+
+    old = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=1)
+    rows = {key: uuid4() for key in ("inv_cp1", "inv_6e", "inv_foreign")}
+    with SessionLocal() as db:
+        for key, row_id in rows.items():
+            tenant = school["other"] if key == "inv_foreign" else school["tenant"]
+            switch_tenant_context(db, str(tenant))
+            db.add(PaymentInitiation(
+                id=row_id, tenant_id=tenant, invoice_id=finance[key], provider="paytech",
+                transaction_id=f"PT-{uuid4().hex[:16].upper()}", amount=1000, currency="GNF", status="INITIATED",
+                request_hash="x", created_at=old, updated_at=old))
+            db.flush()
+        db.commit()
+
+    def listed(who):
+        body = call(school, who, "GET", "/payments/initiations/").json()
+        assert body["total"] == len(body["items"])
+        return {item["id"] for item in body["items"]}
+
+    assert listed("accountant") == {str(rows["inv_cp1"])}
+    assert listed("accountant_free") == {str(rows["inv_cp1"]), str(rows["inv_6e"])}
+    reason = {"json": {"reason": "vérifié, aucun débit"}}
+    refused = [call(school, "accountant", "POST", f"/payments/initiations/{target}/release/", **reason)
+               for target in (rows["inv_6e"], rows["inv_foreign"], uuid4())]
+    assert [r.status_code for r in refused] == [404] * 3
+    assert len({str(_error_body(r)) for r in refused}) == 1
+    assert listed("accountant_free") == {str(rows["inv_cp1"]), str(rows["inv_6e"])}
+    done = call(school, "accountant", "POST", f"/payments/initiations/{rows['inv_cp1']}/release/", **reason)
+    assert done.status_code == 200 and done.json()["released"] is True, done.text
+    assert listed("accountant") == set()
+
+
+@needs_postgres
 def test_send_invoice_email_needs_the_invoice_in_scope_without_trace(school, finance):
     t = school["tenant"]
     before = audit_count(t, "EMAIL_INVOICE")
@@ -946,6 +983,8 @@ FINANCE_ROUTE_TESTS = {
     ("POST", "/payments/register/"): "test_register_payment_needs_the_invoice_in_scope_without_effect",
     ("POST", "/payments/{payment_id}/reverse/"): "test_reverse_payment_needs_payment_and_invoice_in_scope_without_effect",
     ("POST", "/payments/intent/"): "test_payment_intent_needs_the_invoice_in_scope_before_the_gateway",
+    ("GET", "/payments/initiations/"): "test_initiations_to_verify_stay_within_the_scope",
+    ("POST", "/payments/initiations/{initiation_id}/release/"): "test_initiations_to_verify_stay_within_the_scope",
     ("POST", "/payments/send-invoice-email/"): "test_send_invoice_email_needs_the_invoice_in_scope_without_trace",
     ("POST", "/payments/send-reminders/"): "test_bulk_reminders_are_refused_entirely_when_one_invoice_is_out_of_scope",
     ("GET", "/payment-schedules/"): "test_schedule_list_is_limited_to_the_cycle_with_exact_total",
