@@ -1,0 +1,29 @@
+name: QA 677 restauration
+# Branche d'essai, jamais fusionnée. Données entièrement fictives, machine jetable.
+on:
+  push:
+    branches: ["qa/677-restauration-*"]
+permissions:
+  contents: read
+jobs:
+  reprise:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Outils
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone >/dev/null
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pyotp requests
+          docker compose version && rclone version | head -1
+      - name: Images (mêmes Dockerfiles que la production)
+        run: |
+          SHA=$(git rev-parse --short=8 HEAD)
+          docker build -q --build-arg RELEASE_SHA=$SHA -t gsp-api:essai backend
+          docker build -q --build-arg VITE_API_URL=/api --build-arg RELEASE_SHA=$SHA -t gsp-front:essai .
+      - name: Exercice complet
+        run: sudo /tmp/v/bin/python qa/exercice.py "$GITHUB_WORKSPACE"
+      - name: Bilan
+        if: always()
+        run: sudo cat /srv/bilan.md >> "$GITHUB_STEP_SUMMARY"; sudo cat /srv/bilan.md
