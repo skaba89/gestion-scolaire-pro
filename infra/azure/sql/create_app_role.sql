@@ -111,3 +111,16 @@ SELECT format(
     :'admin_role_name', :'app_role_name'
 )
 \gexec
+
+-- Tables en lecture seule ou en ajout seul pour l'application. Les GRANT ci-dessus (et les
+-- DEFAULT PRIVILEGES, quand un dump recrée les tables) rendraient les droits que les migrations
+-- 20261008_0002 et 20261011_0001 ont retirés : l'application pourrait alors réécrire ou effacer le
+-- journal d'audit de la plateforme (constaté par l'exercice de reprise #677). Toute migration qui
+-- retire un droit sur une table doit ajouter sa ligne ici.
+SELECT format('REVOKE %s ON public.%I FROM %I', droits, nom, :'app_role_name')
+FROM (VALUES
+    ('schema_migration_compat', 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'),
+    ('platform_audit_logs', 'UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+) AS protegees(nom, droits)
+WHERE to_regclass('public.' || nom) IS NOT NULL
+\gexec

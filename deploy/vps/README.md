@@ -98,10 +98,19 @@ manquent : `git checkout <sha>` puis les étapes build / up du script.
    la section ci-dessus) ; `chmod 600 .env.docker`.
 3. Faire pointer le DNS du domaine (A/AAAA) vers le VPS.
 4. Démarrer les données : `sudo docker compose --env-file .env.docker -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml up -d --wait postgres redis minio`.
-5. **Restaurer la base** (sinon passer à 6) — voir ci-dessous.
-6. Rôle restreint `schoolflow_app` : procédure de `docs/POSTGRES_APP_ROLE.md`
-   (« Procédure »), si la base est neuve.
-7. `./deploy/vps/deploy.sh` (applique les migrations manquantes).
+5. Rôle restreint `schoolflow_app`, **avant** la base (le dump lui donne des droits : sans lui,
+   la restauration s'arrête). Mot de passe : celui de `DATABASE_URL` dans `.env.docker`. Le
+   mettre dans la variable `APP_PW` avec `read -rs APP_PW` (rien dans l'historique), puis :
+   ```bash
+   sudo docker compose --env-file .env.docker -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml \
+     exec -T postgres psql -v ON_ERROR_STOP=1 -U schoolflow -d schoolflow -v admin_role_name=schoolflow \
+     -v app_role_password="$APP_PW" < infra/azure/sql/create_app_role.sql
+   ```
+6. **Restaurer la base** — voir ci-dessous —, puis **relancer la commande de l'étape 5** : elle retire
+   les droits d'écriture que la restauration rend sur les tables protégées (journal d'audit de la plateforme).
+7. `./deploy/vps/deploy.sh` (applique les migrations manquantes), puis **restaurer les fichiers
+   déposés** — voir ci-dessous : la commande passe par l'API, qui doit être lancée. À faire avant de
+   rouvrir le site : elle refuse un stockage qui contient déjà un fichier.
 8. Sauvegardes distantes : `sudo ./deploy/vps/scripts/configurer-sauvegarde-b2.sh`
    (en réutilisant les **mêmes** clés de chiffrement si l'on veut relire
    les anciennes sauvegardes, voir ci-dessous), puis
@@ -127,10 +136,10 @@ sudo rclone config create distant-crypt crypt remote="distant:<bucket>/schoolflo
 sudo rclone ls distant-crypt:daily            # choisir le dump le plus récent
 sudo rclone copy distant-crypt:daily/schoolflow-AAAAMMJJ.sql.gz /tmp/restore/
 zcat /tmp/restore/schoolflow-AAAAMMJJ.sql.gz | sudo docker compose --env-file .env.docker \
-  -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml exec -T postgres psql -U schoolflow -d schoolflow
+  -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U schoolflow -d schoolflow
 ```
 
-Puis les fichiers déposés, sauvegardés à part (`distant-crypt:documents`, une archive par jour, 35 jours). Prendre celle
+Puis, une fois l'API lancée (étape 7), les fichiers déposés, sauvegardés à part (`distant-crypt:documents`, une archive par jour, 35 jours). Prendre celle
 du même jour que la base. La commande contrôle toute l'archive avant d'écrire et refuse un stockage qui contient déjà des fichiers :
 
 ```bash
@@ -151,6 +160,11 @@ nouvelles données ; vérifier ensuite `/api/health/ready` (`schema: up_to_date`
 > d'abord le rôle `schoolflow_app` (`docs/POSTGRES_APP_ROLE.md`), puis
 > restaurer avec `-v ON_ERROR_STOP=1`. Jamais pour un simple test : utiliser
 > l'exercice ci-dessous.
+
+Le jour de la reprise, la sauvegarde distante peut finir en « ÉCHEC » avec `immutable file modified` :
+une copie du même jour existe déjà et n'est jamais écrasée. C'est voulu ; la sauvegarde du lendemain
+porte un autre nom. L'alerte cesse quand le fichier local de ce jour est supprimé par la rotation (7 jours),
+ou si on le retire à la main **après** avoir vérifié la copie distante.
 
 ### Exercice de restauration (sans toucher la production)
 
