@@ -1,7 +1,7 @@
 """#677 : mises à jour puis retours arrière avec deploy.sh et images-rollback.sh, images réellement publiées."""
 import hashlib, os, secrets, sys, threading, time, traceback
 from pathlib import Path
-from commun import BASE, Pile, bilan, fin, note, ok, sh
+from commun import BASE, REG, Pile, bilan, fin, note, ok, sh
 SRC = Path(sys.argv[1]); V = sys.argv[2:5]; W = "https://essai.example"
 D = BASE / "serveur-a"; P = Pile(D, W); sonde, stop = [], threading.Event()
 def sonder():
@@ -22,7 +22,9 @@ def main():
     (BASE / "Caddyfile").write_text("essai.example {\n tls internal\n reverse_proxy gsp-frontend:80\n}\n")
     sh(f"docker run -d --name proxy --network edge -p 127.0.0.1:443:443 -v {BASE}/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2-alpine; echo '127.0.0.1 essai.example' >> /etc/hosts; sleep 5")
     sh("docker cp proxy:/data/caddy/pki/authorities/local/root.crt /usr/local/share/ca-certificates/essai.crt && update-ca-certificates")
-    P.dc("up -d --wait postgres redis minio"); P.role(); deployer(V[0]); etab = P.graine(); c1, c2 = etab[0]["comptes"], etab[1]["comptes"]
+    P.dc("up -d --wait postgres redis minio"); P.role()
+    for i, k in (("api", "api"), ("worker", "api"), ("frontend", "frontend")): sh(f"docker pull -q {REG}-{k}:{V[0]} && docker tag {REG}-{k}:{V[0]} serveur-a-{i}:latest")
+    P.dc("run --rm --no-deps -T api alembic upgrade head"); etab = P.graine(); deployer(V[0]); c1, c2 = etab[0]["comptes"], etab[1]["comptes"]
     threading.Thread(target=sonder, daemon=True).start()
     rev = lambda: P.sql("SELECT version_num FROM alembic_version")
     ecrits, docs = [], []

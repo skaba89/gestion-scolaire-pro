@@ -2,7 +2,7 @@ name: QA 677 charge et retour arriere
 # Branche d'essai, jamais fusionnée. Données fictives, machines jetables, images publiques.
 on:
   push:
-    branches: ["qa/677-charge-*"]
+    branches: ["qa/677-retour-*"]
 permissions:
   contents: read
 env:
@@ -19,19 +19,5 @@ jobs:
       - run: python3 -m venv /tmp/v && /tmp/v/bin/pip -q install requests
       - name: Essai
         run: sudo /tmp/v/bin/python qa/retour.py "$GITHUB_WORKSPACE" $V0 $V1 $V2
-      - if: always()
-        run: sudo cat /srv/bilan.md >> "$GITHUB_STEP_SUMMARY"
-  charge:
-    strategy:
-      fail-fast: false
-      matrix: { workers: [2, 4] }
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip -q install requests; nproc; free -m
-      - name: Essai
-        run: sudo /tmp/v/bin/python qa/charge.py "$GITHUB_WORKSPACE" $V2 ${{ matrix.workers }}
       - if: always()
         run: sudo cat /srv/bilan.md >> "$GITHUB_STEP_SUMMARY"
