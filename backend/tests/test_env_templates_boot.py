@@ -2,7 +2,6 @@
 from pathlib import Path
 
 import pytest
-
 from app.core.config import Settings
 
 ROOT = Path(__file__).resolve().parents[2]
