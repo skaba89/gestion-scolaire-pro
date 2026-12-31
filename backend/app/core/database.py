@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import time
@@ -5,6 +6,8 @@ import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Callable, Optional, TypeVar
+from weakref import WeakKeyDictionary
+from fastapi import Depends, HTTPException
 from sqlalchemy import create_engine, text, event
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import Session, sessionmaker
@@ -126,7 +129,39 @@ def _reapply_rls_context_on_begin(session, transaction, connection):
     connection.execute(_SET_LOCAL_TENANT_SQL, {"tid": session.info.get(_RLS_TENANT_KEY, "")})
 
 
-def get_db():
+# DB-POOL-DEADLOCK-02 (essai de charge #677, 2026-12-31) : get_db est
+# synchrone, donc l'attente d'une connexion occupe un thread du pool AnyIO
+# (40 par processus). À 200 utilisateurs, ces attentes prenaient tous les
+# threads ; les requêtes qui tenaient déjà une connexion n'en trouvaient plus
+# pour finir et la rendre : 30 s d'attente puis 500, processeur et base au
+# repos. L'attente se fait désormais ici, dans la boucle d'événements, AVANT
+# d'occuper un thread : jamais plus de requêtes admises que de connexions.
+_POOL_RESERVE = 2  # connexions laissées aux lectures hors get_db (quotas, santé)
+DB_SLOT_TIMEOUT = 30.0  # secondes, comme pool_timeout de SQLAlchemy
+_db_slots: "WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = WeakKeyDictionary()
+
+
+async def _db_slot():
+    """Admet une requête quand une connexion du pool principal lui est assurée."""
+    loop = asyncio.get_running_loop()
+    slots = _db_slots.get(loop)
+    if slots is None:
+        capacity = settings.DATABASE_POOL_SIZE + settings.DATABASE_MAX_OVERFLOW - _POOL_RESERVE
+        slots = _db_slots[loop] = asyncio.Semaphore(max(1, capacity))
+    try:
+        async with asyncio.timeout(DB_SLOT_TIMEOUT):
+            await slots.acquire()
+    except TimeoutError:
+        logger.error("get_db: aucune connexion libre après %s s — requête refusée (503)", DB_SLOT_TIMEOUT)
+        raise HTTPException(status_code=503, detail="Service momentanément surchargé, réessayez dans quelques instants.",
+                            headers={"Retry-After": "5"}) from None
+    try:
+        yield
+    finally:
+        slots.release()
+
+
+def get_db(_slot: None = Depends(_db_slot)):
     """Dependency to get a database session carrying the request's RLS tenant context.
 
     The context (TenantMiddleware's `tenant_context`, None = no tenant) is set
