@@ -8,6 +8,7 @@ from app.core.database import get_db
 from app.core.security import require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.crud import academic as crud_academic
+from app.api.v1.endpoints.academic._duplicate_name import duplicate_name_guard
 from app.api.v1.endpoints.academic._structure_delete import structure_delete_guard
 from app.schemas.academic import Level, LevelCreate, LevelUpdate, Subject
 import logging
@@ -15,6 +16,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+DUPLICATE_NAME = "Un niveau porte déjà ce nom"
 
 @router.get("/", response_model=List[Level])
 def list_levels(
@@ -55,7 +58,8 @@ def create_level(
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID required")
-    return crud_academic.create_level(db, level_in, tenant_id=tenant_id)
+    with duplicate_name_guard(db, "uq_levels_tenant_name", DUPLICATE_NAME):
+        return crud_academic.create_level(db, level_in, tenant_id=tenant_id)
 
 @router.put("/{level_id}/", response_model=Level)
 def update_level(
@@ -69,7 +73,8 @@ def update_level(
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID required")
-    level = crud_academic.update_level(db, level_id, level_in, tenant_id=tenant_id)
+    with duplicate_name_guard(db, "uq_levels_tenant_name", DUPLICATE_NAME):
+        level = crud_academic.update_level(db, level_id, level_in, tenant_id=tenant_id)
     if not level:
         raise HTTPException(status_code=404, detail="Level not found")
     return level

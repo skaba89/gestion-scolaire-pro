@@ -7,6 +7,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_permission, user_has_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.crud import academic as crud
+from app.api.v1.endpoints.academic._duplicate_name import duplicate_name_guard
 from app.api.v1.endpoints.academic._structure_delete import structure_delete_guard
 from app.schemas.academic import Department, DepartmentCreate, DepartmentUpdate
 import logging
@@ -14,6 +15,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+DUPLICATE_NAME = "Un département porte déjà ce nom"
 
 # SECURITY/FUNCTIONAL FIX (institutional-readiness audit, 2026-09): every
 # route here used to check settings:read/settings:write instead of the
@@ -51,7 +54,8 @@ def create_department(
     tenant_id = str(resolve_current_tenant_id(request, current_user, db))
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID required")
-    return crud.create_department(db, obj_in=obj_in, tenant_id=tenant_id)
+    with duplicate_name_guard(db, "uq_departments_tenant_name", DUPLICATE_NAME):
+        return crud.create_department(db, obj_in=obj_in, tenant_id=tenant_id)
 
 @router.get("/{dept_id}/", response_model=Department)
 def read_department(
@@ -95,7 +99,8 @@ def update_department(
     if not user_has_permission(current_user, "departments:write"):
         if str(dept.head_id) != str(current_user.get("id")):
             raise HTTPException(status_code=403, detail="Vous ne dirigez pas ce département")
-    dept = crud.update_department(db, dept_id=dept_id, obj_in=obj_in, tenant_id=tenant_id)
+    with duplicate_name_guard(db, "uq_departments_tenant_name", DUPLICATE_NAME):
+        dept = crud.update_department(db, dept_id=dept_id, obj_in=obj_in, tenant_id=tenant_id)
     return dept
 
 @router.delete("/{dept_id}/")
