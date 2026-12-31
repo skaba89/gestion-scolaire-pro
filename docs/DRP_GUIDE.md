@@ -97,6 +97,9 @@ Garde-fous du script : restauration en une seule transaction (`--single-transact
 
 ## 5. Sinistre majeur — perte totale du serveur (VPS Docker)
 
+> Production actuelle (VPS) : suivre `deploy/vps/README.md`, « Remise en route sur un nouveau VPS »
+> (rôle, base, rôle à nouveau, application, puis fichiers). La liste ci-dessous est générique.
+
 1. **Provisionner** un serveur Linux propre (Docker + Docker Compose).
 2. **Cloner** le dépôt : `git clone https://github.com/skaba89/gestion-scolaire-pro.git`
 3. **Restaurer les secrets** : recréer `.env.docker` depuis la copie chiffrée (§2).
