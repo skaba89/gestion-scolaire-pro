@@ -497,6 +497,12 @@ class Settings(BaseSettings):
             raise ValueError("AI_PROVIDER_MODE doit valoir « external » ou « dsig_only ».")
         return value
 
+    @field_validator("DSIG_AI_SYNTHETIC_DATA", mode="before")
+    @classmethod
+    def _empty_synthetic_data_means_no(cls, v):
+        """Ligne laissée vide, comme dans les modèles d'environnement : « non déclaré », pas un refus de démarrer (#677)."""
+        return False if isinstance(v, str) and not v.strip() else v
+
     @field_validator("DSIG_AI_TIMEOUT_SECONDS", mode="after")
     @classmethod
     def _bound_dsig_ai_timeout(cls, v: float) -> float:
