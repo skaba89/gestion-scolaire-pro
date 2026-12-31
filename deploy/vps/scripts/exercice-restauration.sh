@@ -257,6 +257,13 @@ elif [ "$(drill_sql -c "SELECT to_regclass('public.students') IS NOT NULL;")" = 
 else
   check "Rôle restreint avec contexte d'un établissement" ko "table students absente"
 fi
+# Tables protégées : l'application ne doit pouvoir ni réécrire ni effacer le journal d'audit de la
+# plateforme, ni toucher à la table de compatibilité des versions (#677).
+WRITABLE="$(drill_sql -c "SELECT string_agg(t || ' ' || p, ', ') FROM (VALUES
+    ('platform_audit_logs','UPDATE'), ('platform_audit_logs','DELETE'),
+    ('schema_migration_compat','INSERT'), ('schema_migration_compat','UPDATE'), ('schema_migration_compat','DELETE')) v(t,p)
+  WHERE to_regclass('public.' || t) IS NULL OR has_table_privilege('schoolflow_app', to_regclass('public.' || t), p);" 2>&1 || echo "contrôle impossible")"
+check "Tables protégées (audit plateforme, compatibilité)" "$([ -z "$WRITABLE" ] && echo ok || echo ko)" "${WRITABLE:-aucun droit en écriture au-delà du prévu}"
 T_CHECKS=$(( $(now) - T0 ))
 
 # ── 6. Comparaison avec la production (lecture seule, facultatif) ─────────
