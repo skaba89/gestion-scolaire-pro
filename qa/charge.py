@@ -8,11 +8,15 @@ D = BASE / "serveur-a"; P = Pile(D, "http://127.0.0.1:18080", f" -f {BASE}/plus.
 PARC = [n for n in L.JOURNEYS if n != "admissions_over_quota"]  # la graine n'a pas d'école au-dessus de son quota
 POIDS = {"parent_access": 40, "student_records": 20, "grades_attendance": 20, "manual_billing": 10, "admissions": 5, "exports_dashboards": 5}
 def main():
-    note(f"# Essai de charge (#677) — {SHA[:8]}, {WORKERS} processus API\n")
+    note(f"# Essai de charge (#677) avec correction — {SHA[:8]}, {WORKERS} processus API\n")
     sh(f"docker network create edge; git clone -q {SRC} {D}")
     (BASE / "plus.yml").write_text('services:\n  frontend:\n    ports: !override ["127.0.0.1:18080:80"]\n  postgres:\n    command: postgres -c shared_buffers=256MB -c effective_cache_size=1GB -c work_mem=4MB -c maintenance_work_mem=128MB -c max_connections=100 -c shared_preload_libraries=pg_stat_statements\n')
     P.env(D / ".env.docker.example", ENFORCE_MFA="false", WORKERS=WORKERS, LOG_LEVEL="WARNING")
     for s, i in (("api", "api"), ("worker", "api"), ("frontend", "frontend")): sh(f"docker pull -q {REG}-{i}:{SHA} && docker tag {REG}-{i}:{SHA} serveur-a-{s}:latest")
+    # Version à l'essai : image publiée + le seul fichier corrigé
+    (BASE / "img").mkdir(); shutil.copy(SRC / "qa/database.py", BASE / "img/database.py")
+    (BASE / "img/Dockerfile").write_text(f"FROM {REG}-api:{SHA}\nCOPY --chmod=644 database.py /app/app/core/database.py\n")
+    sh(f"docker build -q -t serveur-a-api:latest -t serveur-a-worker:latest {BASE}/img")
     P.dc("up -d --wait postgres redis minio"); P.role(); P.dc("run --rm --no-deps -T api alembic upgrade head"); etab = P.graine()
     P.sql("INSERT INTO attendance SELECT (jsonb_populate_record(a, jsonb_build_object('id',gen_random_uuid(),'date',a.date-50*k))).* FROM attendance a, generate_series(1,6) k; CREATE EXTENSION pg_stat_statements; ANALYZE;")
     note("- Après ajout d'historique : " + P.sql("SELECT (SELECT count(*) FROM students)||' élèves, '||(SELECT count(*) FROM grades)||' notes, '||(SELECT count(*) FROM attendance)||' présences, '||(SELECT count(*) FROM invoices)||' factures'"))
@@ -50,11 +54,11 @@ def main():
     ent = "| Parcours | Utilisateurs | Verdict | Requêtes | Erreurs % | p50 | p95 | p99 | req/s | CPU machine % | CPU API % (100 = 1 cœur) | CPU base % | Codes |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|"
     melange(10, 20)  # échauffement, hors mesure
     note("\n## Mélange réaliste (tous les rôles à la fois, 2 à 5 s entre écrans)\n" + ent); pires = []
-    for u in PALIERS + [200]:
+    for u in [50, 100, 200, 300]:
         jetons(); m = melange(u, 60); ligne("mélange", m["users"], m["v"], m["o"], m["h"], m["rps"]); pires.append(f"- {m['users']} : base (actives, ouvertes, en attente de verrou) {m['pg']} ; plus lents (p95) {m['pires']} {'; '.join(m['why'])}"); time.sleep(5)
     [note(x) for x in [""] + pires]
     note("\n## Par parcours, en rafale (0,2 à 0,6 s entre écrans, outil du dépôt)\n" + ent); P.sql("SELECT pg_stat_statements_reset()"); det = []
-    for u in PALIERS:
+    for u in [50, 100]:
         for n in PARC:
             jetons(); r = L.run_journey(n, u, 25, base, tokens, eleves, "serveur-a-"); ligne(n, u, r["verdict"], r["overall"], r["host"], r["throughput_rps"])
             if u == 100: det.append(f"- {n} : " + ", ".join(f"{s} {v['p95_ms']} ms" for s, v in r["steps"].items()) + f" {'; '.join(r['reasons'])}")
