@@ -89,6 +89,8 @@ def main():
     env = env.replace("CHANGE_ME_strong_password_here", pg).replace("CHANGE_ME_redis_password_here", redis)
     env = re.sub(r"CHANGE_ME\w*", lambda m: secrets.token_hex(32), env)
     env = env.replace("ENFORCE_MFA=false", "ENFORCE_MFA=true")
+    env = env.replace("DSIG_AI_SYNTHETIC_DATA=\n", "")  # défaut constaté au 1er essai : valeur vide = API qui ne démarre pas
+    note("- ℹ️ Modèle .env.docker.example : ligne DSIG_AI_SYNTHETIC_DATA vide retirée (elle empêche le démarrage)")
     env += f"\nVPS_DOMAIN=essai.example\nDATABASE_URL_MIGRATIONS=postgresql+psycopg://schoolflow:{pg}@postgres:5432/schoolflow\n"
     coffre_env = BASE / "copie-hors-serveur.env"; coffre_env.write_text(env)
     shutil.copy(coffre_env, A / ".env.docker"); images(A)
