@@ -8,12 +8,15 @@ from app.core.database import get_db
 from app.core.security import require_permission
 from app.core.tenant_resolution import resolve_current_tenant_id
 from app.crud import academic as crud_academic
+from app.api.v1.endpoints.academic._duplicate_name import duplicate_name_guard
 from app.schemas.academic import Subject, SubjectCreate, SubjectUpdate
 import logging
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+DUPLICATE_NAME = "Une matière porte déjà ce nom"
 
 # PERMISSIONS (institutional-readiness audit, 2026-09): write endpoints below
 # check "subjects:write", not "settings:write" — DEPARTMENT_HEAD is granted
@@ -64,7 +67,8 @@ def create_subject(
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID required")
     try:
-        return crud_academic.create_subject(db, subject_in, tenant_id=tenant_id)
+        with duplicate_name_guard(db, "uq_subjects_tenant_name", DUPLICATE_NAME):
+            return crud_academic.create_subject(db, subject_in, tenant_id=tenant_id)
     except crud_academic.InvalidSubjectCurriculumError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except ValueError as exc:
@@ -83,7 +87,8 @@ def update_subject(
     if not tenant_id:
         raise HTTPException(status_code=400, detail="Tenant ID required")
     try:
-        subject = crud_academic.update_subject(db, subject_id, subject_in, tenant_id=tenant_id)
+        with duplicate_name_guard(db, "uq_subjects_tenant_name", DUPLICATE_NAME):
+            subject = crud_academic.update_subject(db, subject_id, subject_in, tenant_id=tenant_id)
     except crud_academic.InvalidSubjectCurriculumError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except ValueError as exc:
