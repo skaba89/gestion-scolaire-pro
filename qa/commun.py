@@ -40,10 +40,15 @@ class Pile:
     def sante(self):
         try: return self.s.get(f"{self.web}/api/health/ready", timeout=10).json()
         except (requests.RequestException, ValueError): return {}
-    s = requests.Session()
+    s, jetons = requests.Session(), {}
     def login(self, c):
-        r = self.s.post(f"{self.web}/api/v1/auth/login/", data={"username": c["email"], "password": c["mot_de_passe"]}, timeout=30); r.raise_for_status()
-        return {"Authorization": "Bearer " + r.json()["access_token"]}
+        if (vu := self.jetons.get(c["email"])) and time.time() - vu[0] < 1200: return vu[1]
+        for _ in range(9):  # limite normale : 5 connexions par minute
+            r = self.s.post(f"{self.web}/api/v1/auth/login/", data={"username": c["email"], "password": c["mot_de_passe"]}, timeout=30)
+            if r.status_code != 429: break
+            time.sleep(10)
+        r.raise_for_status(); self.jetons[c["email"]] = (time.time(), {"Authorization": "Bearer " + r.json()["access_token"]})
+        return self.jetons[c["email"]][1]
 def fin():
     note(f"\n**{'RÉUSSI' if not bilan['echecs'] else str(bilan['echecs']) + ' ÉCHEC(S)'}**"); Path("/srv/bilan.md").write_text("\n".join(lignes))
     raise SystemExit(bool(bilan["echecs"]))

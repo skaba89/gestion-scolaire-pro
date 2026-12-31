@@ -45,12 +45,12 @@ def main():
         for r, p in (("direction", "/api/v1/analytics/dashboard-kpis/"), ("enseignant", "/api/v1/grades/?page_size=20"), ("parent", "/api/v1/parents/children/")):
             s = P.s.get(W + p, headers=P.login(c1[r]), timeout=30).status_code; ok(f"{nom} : écran {r}", s == 200, s)
         ecart = P.sql("SELECT count(*) FROM invoices i LEFT JOIN (SELECT invoice_id, sum(amount) s FROM payments WHERE status='COMPLETED' GROUP BY 1) p ON p.invoice_id=i.id WHERE abs(coalesce(paid_amount,0)-coalesce(s,0))>0.01")
-        ok(f"{nom} : soldes égaux aux encaissements", ecart == "0", ecart); time.sleep(20)  # limite de 5 connexions par minute et par compte
+        ok(f"{nom} : soldes égaux aux encaissements", ecart == "0", ecart)
     note(f"\n## Mises à jour\n- Départ {V[0][:8]}, base {rev()}"); ecrire(V[0][:8]); r0 = rev()
     deployer(V[1]); note(f"- Base {r0} → {rev()}"); ecrire(V[1][:8]); deployer(V[2]); ecrire(V[2][:8]); verifier(V[2][:8]); rf = rev()
     note("\n## Retours arrière, base inchangée")
     def restaurer(sha):
-        t0 = time.time(); p = sh([str(D / "deploy/vps/scripts/images-rollback.sh"), "restaurer", sha[:8]], check=False)
+        P.jetons.clear(); t0 = time.time(); p = sh([str(D / "deploy/vps/scripts/images-rollback.sh"), "restaurer", sha[:8]], check=False)
         if not ok(f"images-rollback.sh restaurer {sha[:8]}", p.returncode == 0 and P.sante().get("release_sha") == sha[:8], f"{time.time() - t0:.0f} s, {coupure(t0)}, schéma {P.sante().get('components', {}).get('schema')}"): note("```\n" + (p.stdout + p.stderr).decode()[-1500:] + "\n```")
     restaurer(V[1]); verifier(f"Retour à {V[1][:8]}"); ecrire(f"{V[1][:8]} après retour")
     restaurer(V[0]); verifier(f"Retour à {V[0][:8]}, base en avance"); ecrire(f"{V[0][:8]} après retour")
