@@ -89,8 +89,6 @@ def main():
     env = env.replace("CHANGE_ME_strong_password_here", pg).replace("CHANGE_ME_redis_password_here", redis)
     env = re.sub(r"CHANGE_ME\w*", lambda m: secrets.token_hex(32), env)
     env = env.replace("ENFORCE_MFA=false", "ENFORCE_MFA=true")
-    env = env.replace("DSIG_AI_SYNTHETIC_DATA=\n", "")  # défaut constaté au 1er essai : valeur vide = API qui ne démarre pas
-    note("- ℹ️ Modèle .env.docker.example : ligne DSIG_AI_SYNTHETIC_DATA vide retirée (elle empêche le démarrage)")
     env += f"\nVPS_DOMAIN=essai.example\nDATABASE_URL_MIGRATIONS=postgresql+psycopg://schoolflow:{pg}@postgres:5432/schoolflow\n"
     coffre_env = BASE / "copie-hors-serveur.env"; coffre_env.write_text(env)
     shutil.copy(coffre_env, A / ".env.docker"); images(A)
@@ -109,7 +107,7 @@ def main():
     png = b"\x89PNG\r\n\x1a\n" + bytes.fromhex("0000000d49484452000000010000000108060000001f15c489")
     for i, e in enumerate((e1, e2)):
         h = login(e["secretariat"])
-        for nom, data in (("acte.pdf", b"%PDF-1.4\n" + secrets.token_bytes(2_500_000)), ("photo.png", png + secrets.token_bytes(40_000)),
+        for nom, data in (("acte.pdf", b"%PDF-1.4\n" + secrets.token_bytes(9_500_000 - 4_000_000 * i)), ("photo.png", png + secrets.token_bytes(40_000)),
                           ("note élève.txt", f"Document fictif de l'école {i}\n".encode() * 50)):
             r = requests.post(f"{WEB}/api/v1/storage/upload/", headers=h, files={"file": (nom, data)}, timeout=60)
             if r.status_code != 200: raise RuntimeError(f"envoi {nom} : {r.status_code} {r.text[:200]}")
