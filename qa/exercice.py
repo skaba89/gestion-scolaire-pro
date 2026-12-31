@@ -126,7 +126,9 @@ def main():
     COFFRE.mkdir()
     sh("rclone config create distant local")
     sh(["rclone", "config", "create", "distant-crypt", "crypt", f"remote=distant:{COFFRE}", f"password={mdps[0]}", f"password2={mdps[1]}", "--no-obscure"])
-    dc(A, "exec -T db-backup /backup.sh")
+    avant = tables(A); t0 = time.time(); dc(A, "exec -T db-backup /backup.sh"); T["dump"] = time.time() - t0; apres = tables(A)
+    ref = dict(seq=sequences(A), fin=sql(A, FIN), droits=sql(A, DROITS), roles=sql(A, "SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname='schoolflow_app'"))
+    eq, cat_a = catalogue(A)
     # Panne simulée : API arrêtée, l'archive des documents est impossible
     dc(A, "stop api"); p = sh([str(off)], check=False)
     fin = Path("/var/log/schoolflow-offsite.log").read_text().strip().splitlines()[-1]
@@ -134,7 +136,6 @@ def main():
     ok("Panne pendant la sauvegarde : signalée, aucune archive partielle gardée", p.returncode != 0 and "ÉCHEC" in fin and not reste)
     dc(A, "up -d --wait api"); attendre_web()
     # L'état de référence encadre la sauvegarde
-    avant = tables(A); t0 = time.time(); dc(A, "exec -T db-backup /backup.sh"); T["dump"] = time.time() - t0; apres = tables(A)
     t0 = time.time(); p = sh([str(off)], check=False); T["distante"] = time.time() - t0
     log = Path("/var/log/schoolflow-offsite.log").read_text()
     if not ok("Copie distante chiffrée (base et documents)", p.returncode == 0, f"{T['distante']:.0f} s"): note("```\n" + log[-1500:] + "\n```")
@@ -143,8 +144,6 @@ def main():
     ok("Coffre distant illisible sans la clé", fs and not clair, f"{len(fs)} objets")
     mouvantes = [t for t in avant if avant[t] != apres.get(t)]
     note(f"- Tables modifiées pendant la sauvegarde (exclues de la comparaison exacte) : {', '.join(mouvantes) or 'aucune'}")
-    ref = dict(seq=sequences(A), fin=sql(A, FIN), droits=sql(A, DROITS), roles=sql(A, "SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname='schoolflow_app'"))
-    eq, cat_a = catalogue(A)
     env_ex = {**os.environ, "RESTORE_DRILL_REPORT_DIR": str(BASE / "rapports")}
     ex = A / "deploy/vps/scripts/exercice-restauration.sh"
     p = sh([str(ex), "--comparer-prod"], check=False, env=env_ex)
@@ -177,7 +176,7 @@ def main():
     sh(f"docker exec -i lettre psql -X -v ON_ERROR_STOP=1 -U schoolflow -d schoolflow -v admin_role_name=schoolflow -v app_role_password=x < {B}/infra/azure/sql/create_app_role.sql")
     dl = sh("docker exec -i lettre psql -X -U schoolflow -d schoolflow -At", input=DROITS.encode()).stdout.decode().strip()
     ecarts = sorted(set(dl.splitlines()) - set(ref["droits"].splitlines()))
-    note(f"- ℹ️ Ordre du README pris à la lettre (base puis rôle) : {len(err_l)} erreurs SQL, {len(ecarts)} droits différents de l'original : {', '.join(ecarts[:12]) or 'aucun'}")
+    note(f"- ℹ️ Témoin, ancien ordre (base puis rôle), script corrigé : {len(err_l)} erreurs SQL, {len(ecarts)} droits différents de l'original : {', '.join(ecarts[:12]) or 'aucun'}")
     sh("docker rm -f -v lettre")
 
     # Ordre recommandé par l'avertissement : rôle, puis base en arrêt sur erreur
@@ -186,6 +185,7 @@ def main():
            "exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U schoolflow -d schoolflow", check=False)
     T["base"] = time.time() - t0
     if not ok("Base restaurée sans erreur", p.returncode == 0, f"{T['base']:.0f} s"): note("```\n" + p.stderr.decode()[-800:] + "\n```")
+    role(B, app)  # étape 6 du guide corrigé : le script est relancé après la base
     b = tables(B)
     diff = [t for t in sorted(set(apres) | set(b)) if t not in mouvantes and apres.get(t) != b.get(t)]
     ok("Contenu identique, ligne par ligne", not diff, f"{len(b)} tables, {sum(int(v[0]) for v in b.values())} lignes" + (f", écarts : {diff}" if diff else ""))
@@ -199,13 +199,11 @@ def main():
     ok("Témoin : une seule ligne modifiée est bien détectée", (lambda: (sql(B, "BEGIN; UPDATE invoices SET paid_amount=paid_amount+1 WHERE id=(SELECT id FROM invoices LIMIT 1); COMMIT;"), tables(B)["invoices"] != b["invoices"])[1])())
     # remise en état : la restauration est rejouée depuis zéro
     sql(B, "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"); role(B, app)
-    sh(f"set -o pipefail; zcat {dump} | docker compose --project-directory {B} --env-file {B}/.env.docker -f {B}/docker-compose.yml -f {B}/deploy/vps/docker-compose.vps.yml exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U schoolflow -d schoolflow")
+    sh(f"set -o pipefail; zcat {dump} | docker compose --project-directory {B} --env-file {B}/.env.docker -f {B}/docker-compose.yml -f {B}/deploy/vps/docker-compose.vps.yml exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U schoolflow -d schoolflow"); role(B, app)
     ok("Seconde restauration identique", tables(B) == b)
 
     images(B)
     cmd_doc = "exec -T api python -m scripts.documents_archive restore"
-    p = dc(B, cmd_doc, input=tar.read_bytes(), check=False)
-    note(f"- ℹ️ Documents restaurés au moment indiqué par le README (étape 5, API pas encore lancée) : {'possible' if p.returncode == 0 else 'IMPOSSIBLE — ' + p.stderr.decode().strip()[-120:]}")
     dc(B, "run --rm --no-deps -T api alembic upgrade head"); dc(B, "up -d --wait"); attendre_web()
     # Archives abîmées d'abord : rien ne doit être écrit
     data = tar.read_bytes(); i = data.find(b"Document fictif"); mauvais = data[:i] + b"X" + data[i + 1:]
