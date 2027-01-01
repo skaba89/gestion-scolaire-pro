@@ -1,4 +1,5 @@
 import { InvoiceReminders } from "@/components/invoices/InvoiceReminders";
+import { AccountingExportDialog } from "@/features/finance/components/AccountingExportDialog";
 import { FamilyAccountDialog } from "@/features/finance/components/FamilyAccountDialog";
 
 export const FinanceHeader = () => {
@@ -10,6 +11,7 @@ export const FinanceHeader = () => {
             </div>
             <div className="flex flex-wrap gap-2">
                 <FamilyAccountDialog />
+                <AccountingExportDialog />
                 <InvoiceReminders />
             </div>
         </div>

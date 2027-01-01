@@ -2255,6 +2255,62 @@
     "statusUpdateSuccess": "Estado actualizado"
   },
   "finances": {
+    "export": {
+      "title": "Exportación contable",
+      "help": "Prepare un lote, haga que otra persona lo apruebe e importe el archivo en su programa de contabilidad.",
+      "pending": "Por exportar",
+      "until": "Hasta el",
+      "prepare": "Preparar un lote",
+      "prepared": "Lote {{number}} preparado.",
+      "nothing": "No hay movimientos que exportar hasta esta fecha.",
+      "net": "Total neto:",
+      "day": "Día",
+      "movement": "Movimiento",
+      "method": "Modo",
+      "count": "Número",
+      "amount": "Importe",
+      "mismatches": "{{total}} movimiento(s) ya exportado(s) no coinciden con los pagos. Revíselos con su contable.",
+      "excluded": "Pagos excluidos: {{total}}",
+      "batches": "Lotes",
+      "noBatch": "Todavía no hay lotes.",
+      "loadError": "No se pudieron cargar los lotes.",
+      "by": "Preparado por {{name}}",
+      "downloaded": "archivo descargado",
+      "details": "Detalle",
+      "approve": "Aprobar",
+      "cancel": "Anular el lote",
+      "download": "Descargar",
+      "downloadError": "No se pudo descargar el archivo.",
+      "needsOther": "Otra persona debe aprobar este lote: un administrador u otro contable.",
+      "settings": "Cuentas y fecha de inicio",
+      "settingsHelp": "Pida estas cuentas a su contable. La fecha de inicio no puede cambiar después del primer lote.",
+      "start": "Fecha de inicio",
+      "journal": "Código del diario",
+      "credit": "Cuenta acreditada",
+      "save": "Guardar",
+      "saved": "Ajustes guardados.",
+      "kinds": {
+        "RECORDED": "Cobro",
+        "REVERSED": "Anulación"
+      },
+      "methods": {
+        "CASH": "Efectivo",
+        "BANK_TRANSFER": "Transferencia",
+        "MOBILE_MONEY": "Mobile Money",
+        "CARD": "Tarjeta",
+        "CHECK": "Cheque"
+      },
+      "statuses": {
+        "PREPARED": "preparado",
+        "APPROVED": "aprobado",
+        "CANCELLED": "anulado"
+      },
+      "reasons": {
+        "FRACTIONAL": "importe con céntimos",
+        "CURRENCY": "otra moneda",
+        "BEFORE_START": "cobro anterior a la fecha de inicio"
+      }
+    },
     "tabInvoices": "Facturas",
     "tabFees": "Tasas",
     "tabPayments": "Pagos",
