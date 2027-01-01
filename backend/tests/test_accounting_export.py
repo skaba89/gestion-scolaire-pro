@@ -181,7 +181,14 @@ def test_a_late_entry_goes_to_the_next_batch_with_its_real_day(school):
     assert [(g["day"], g["amount"]) for g in batch["groups"]] == [(YESTERDAY.isoformat(), "7000")]
 
 
-def test_simultaneous_preparations_make_one_batch(school):
+def test_simultaneous_preparations_make_one_batch(school, monkeypatch):
+    render = accounting_export.export.render
+
+    def slow(*args):  # entre la lecture des paiements et l'enregistrement : sans verrou, tous liraient les mêmes
+        time.sleep(0.5)
+        return render(*args)
+
+    monkeypatch.setattr(accounting_export.export, "render", slow)
     for _ in range(10):
         school.pay()
     with ThreadPoolExecutor(4) as pool:
