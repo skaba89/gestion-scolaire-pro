@@ -17,7 +17,7 @@ from sqlalchemy.exc import ArgumentError, IntegrityError, ProgrammingError
 
 from test_debt_reminders import HEADERS, School, client, postgres_only
 
-from app.api.v1.endpoints.finance import family_account, payments
+from app.api.v1.endpoints.finance import accounting_export, family_account, payments
 from app.api.v1.endpoints.operational import parents
 from app.core.config import settings
 from app.core.database import SessionLocal, engine
@@ -286,10 +286,10 @@ def test_a_missing_account_blocks_the_whole_batch(school):
 
 
 def test_a_failure_halfway_leaves_nothing(school, monkeypatch):
-    from app.services import accounting_export
+    from app.services import accounting_export as service
 
     school.pay()
-    monkeypatch.setattr(accounting_export, "AccountingBatchLine", None)
+    monkeypatch.setattr(service, "AccountingBatchLine", None)
     try:  # panne simulée après l'écriture du lot : erreur 500 ou exception selon le client de test
         assert school.prepare().status_code == 500
     except ArgumentError:
@@ -330,10 +330,13 @@ def test_access_is_limited_to_the_finance_staff(school):
 
 
 def test_an_account_limited_to_cycles_is_refused():
-    from app.core.cycle_routes import Policy, policy_for
+    from app.core.cycle_routes import Policy, is_classified, policy_for
 
-    for method, path in (("GET", ""), ("POST", "batches/"), ("GET", "batches/{batch_id}/file/")):
-        assert policy_for(method, f"/payments/accounting-export/{path}") == Policy.DENY
+    routes = [(m, r.path) for r in accounting_export.router.routes for m in r.methods]
+    assert len(routes) == 6
+    for method, path in routes:
+        full = f"{URL.rstrip('/')}{path}"
+        assert is_classified(method, full) and policy_for(method, full) == Policy.DENY, full
 
 
 def test_disabled_by_default(school, monkeypatch):
