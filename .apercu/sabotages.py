@@ -24,6 +24,7 @@ CAS = [
  ("option ignorée", E, "    if not app_settings.ACCOUNTING_EXPORT_ENABLED:\n        raise", "    if False:\n        raise"),
  ("réglage non protégé", P, ",\n                 ACCOUNTING_KEY}", "}"),
 ]
+CAS += [(f"verrou retiré, essai {i}", *CAS[0][1:]) for i in range(2, 9)]
 part, parts = map(int, sys.argv[1].split("/"))
 def essais():
     return subprocess.run([sys.executable, "-m", "pytest", "tests/test_accounting_export.py", "tests/test_protected_settings.py", "-q", "-x", "--tb=line", "-p", "no:cacheprovider"], cwd=B, capture_output=True, text=True)

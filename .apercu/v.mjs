@@ -8,6 +8,6 @@ await Promise.all([["fr",1280,0,1],["ar",390,0,1],["fr",390,1,1],["en",1280,0,0]
  const p=await br.newPage({viewport:{width:w,height:1000}}); const err=[]; p.on("pageerror",e=>err.push(e.message));
  await p.route("**/accounting-export/**",r=>r.fulfill({contentType:"application/json",headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*"},body:JSON.stringify(r.request().url().includes("batches")?{items:[b("3","PREPARED",true,null),b("2","PREPARED",false,null),b("1","APPROVED",false,"2027-01-13T10:00:00Z")],total:3}:set?st:{...st,settings:null,pending:[]})}));
  await p.goto(`http://127.0.0.1:3977/.apercu/index.html?l=${l}${dark?"&dark=1":""}`); await p.getByRole("button").first().click(); await p.waitForTimeout(700);
- const o=await p.evaluate(()=>{const d=document.querySelector('[role=dialog]');return [d.scrollWidth,d.clientWidth,document.documentElement.scrollWidth]});
- await p.screenshot({path:`${S}v-${l}-${w}-${dark}.png`}); if(o[0]>o[1]||o[2]>w||err.length)process.exitCode=1; console.log(l,w,dark,set,"largeurs",o,"erreurs",err);
+ const o=await p.evaluate(()=>{const d=document.querySelector('[role=dialog]');return [d.scrollWidth,d.clientWidth,document.documentElement.scrollWidth,...[...d.querySelectorAll(".overflow-x-auto")].map(e=>e.scrollWidth-e.clientWidth)]});
+ await p.screenshot({path:`${S}v-${l}-${w}-${dark}.png`}); if(o[0]>o[1]||o.slice(3).some(x=>x>0)||o[2]>w||err.length)process.exitCode=1; console.log(l,w,dark,set,"largeurs",o,"erreurs",err);
 })); await br.close();
