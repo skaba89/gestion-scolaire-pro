@@ -20,6 +20,7 @@ STORED = {
     "quotas": {"max_students": 500, "max_storage_mb": 1024},
     "subscription_ended_at": "2026-01-01T00:00:00",
     "platform_capacity": {"limits": {"max_students": 700}, "ai_enabled": False},
+    "accountingExport": {"start_date": "2027-01-01", "credit_account": "411900"},
 }
 OTHER = {
     "academic_rules": {"default": {"passing_grade": 0}},
@@ -27,8 +28,9 @@ OTHER = {
     "quotas": {"max_students": None, "max_storage_mb": None},
     "subscription_ended_at": "2099-01-01T00:00:00",
     "platform_capacity": {"limits": {"max_students": None}, "ai_enabled": True},
+    "accountingExport": {"start_date": "2020-01-01", "credit_account": "000000"},
 }
-BILLING = ["quotas", "subscription_ended_at", "platform_capacity"]
+BILLING = ["quotas", "subscription_ended_at", "platform_capacity", "accountingExport"]
 # PATCH /settings/ refuse déjà (422) les règles académiques et LMD ; PATCH /{id}/ les acceptait.
 CASES = [("{id}/", key) for key in STORED] + [("settings/", key) for key in BILLING]
 

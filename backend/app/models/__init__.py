@@ -57,6 +57,7 @@ from app.models.payment_reminder import PaymentReminderLog, PaymentReminderSetti
 from app.models.notification_preference import NotificationPreference
 from app.models.kiosk_device import KioskDevice
 from app.models.id_badge import IdBadge
+from app.models.accounting_batch import AccountingBatch, AccountingBatchLine
 from app.models.notification_event import NotificationEvent
 from app.models.message_thread import MessageThread
 from app.models.message_item import MessageItem

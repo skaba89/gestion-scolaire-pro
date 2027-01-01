@@ -287,6 +287,9 @@ class Settings(BaseSettings):
     # pas explicitement vrai, aucune initiation Wave n'est possible, même si
     # un établissement a saisi ses clés.
     WAVE_ENABLED: bool = False
+    # Export des encaissements vers la comptabilité (lots préparés, approuvés à deux, téléchargés).
+    # Désactivé par défaut : les routes répondent 404 et l'écran n'apparaît pas.
+    ACCOUNTING_EXPORT_ENABLED: bool = False
 
     ADMIN_DEFAULT_EMAIL: str = get_secret("ADMIN_DEFAULT_EMAIL", "admin@schoolflow.local")
     ADMIN_DEFAULT_PASSWORD: str = get_secret("ADMIN_DEFAULT_PASSWORD", "")
