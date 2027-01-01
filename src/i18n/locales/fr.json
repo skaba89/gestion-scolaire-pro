@@ -2339,6 +2339,62 @@
         "statusUpdateSuccess": "Statut mis à jour"
     },
     "finances": {
+        "export": {
+            "title": "Export comptable",
+            "help": "Préparez un lot, faites-le approuver par une autre personne, puis importez le fichier dans votre logiciel de comptabilité.",
+            "pending": "À exporter",
+            "until": "Jusqu'au",
+            "prepare": "Préparer un lot",
+            "prepared": "Lot {{number}} préparé.",
+            "nothing": "Aucun mouvement à exporter jusqu'à cette date.",
+            "net": "Total net :",
+            "day": "Jour",
+            "movement": "Mouvement",
+            "method": "Mode",
+            "count": "Nombre",
+            "amount": "Montant",
+            "mismatches": "{{total}} mouvement(s) déjà exporté(s) ne correspondent plus aux paiements. Vérifiez-les avec votre comptable.",
+            "excluded": "Paiements écartés : {{total}}",
+            "batches": "Lots",
+            "noBatch": "Aucun lot pour le moment.",
+            "loadError": "Les lots n'ont pas pu être chargés.",
+            "by": "Préparé par {{name}}",
+            "downloaded": "fichier téléchargé",
+            "details": "Détail",
+            "approve": "Approuver",
+            "cancel": "Annuler le lot",
+            "download": "Télécharger",
+            "downloadError": "Le fichier n'a pas pu être téléchargé.",
+            "needsOther": "Une autre personne doit approuver ce lot : un administrateur ou un autre comptable.",
+            "settings": "Comptes et date de départ",
+            "settingsHelp": "Demandez ces comptes à votre comptable. La date de départ ne peut plus changer après le premier lot.",
+            "start": "Date de départ",
+            "journal": "Code du journal",
+            "credit": "Compte crédité",
+            "save": "Enregistrer",
+            "saved": "Réglages enregistrés.",
+            "kinds": {
+                "RECORDED": "Encaissement",
+                "REVERSED": "Annulation"
+            },
+            "methods": {
+                "CASH": "Espèces",
+                "BANK_TRANSFER": "Virement",
+                "MOBILE_MONEY": "Mobile Money",
+                "CARD": "Carte",
+                "CHECK": "Chèque"
+            },
+            "statuses": {
+                "PREPARED": "préparé",
+                "APPROVED": "approuvé",
+                "CANCELLED": "annulé"
+            },
+            "reasons": {
+                "FRACTIONAL": "montant avec centimes",
+                "CURRENCY": "autre devise",
+                "BEFORE_START": "encaissement antérieur à la date de départ"
+            }
+        },
         "tabInvoices": "Factures",
         "tabFees": "Frais",
         "tabPayments": "Paiements",

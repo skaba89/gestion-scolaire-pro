@@ -2339,6 +2339,62 @@
     "statusUpdateSuccess": "Status updated"
   },
   "finances": {
+    "export": {
+      "title": "Accounting export",
+      "help": "Prepare a batch, have another person approve it, then import the file into your accounting software.",
+      "pending": "To export",
+      "until": "Up to",
+      "prepare": "Prepare a batch",
+      "prepared": "Batch {{number}} prepared.",
+      "nothing": "No transactions to export up to this date.",
+      "net": "Net total:",
+      "day": "Day",
+      "movement": "Transaction",
+      "method": "Method",
+      "count": "Count",
+      "amount": "Amount",
+      "mismatches": "{{total}} exported transaction(s) no longer match the payments. Check them with your accountant.",
+      "excluded": "Payments left out: {{total}}",
+      "batches": "Batches",
+      "noBatch": "No batches yet.",
+      "loadError": "The batches could not be loaded.",
+      "by": "Prepared by {{name}}",
+      "downloaded": "file downloaded",
+      "details": "Details",
+      "approve": "Approve",
+      "cancel": "Cancel batch",
+      "download": "Download",
+      "downloadError": "The file could not be downloaded.",
+      "needsOther": "Another person must approve this batch: an administrator or another accountant.",
+      "settings": "Accounts and start date",
+      "settingsHelp": "Ask your accountant for these accounts. The start date cannot change after the first batch.",
+      "start": "Start date",
+      "journal": "Journal code",
+      "credit": "Credited account",
+      "save": "Save",
+      "saved": "Settings saved.",
+      "kinds": {
+        "RECORDED": "Payment",
+        "REVERSED": "Reversal"
+      },
+      "methods": {
+        "CASH": "Cash",
+        "BANK_TRANSFER": "Bank transfer",
+        "MOBILE_MONEY": "Mobile Money",
+        "CARD": "Card",
+        "CHECK": "Cheque"
+      },
+      "statuses": {
+        "PREPARED": "prepared",
+        "APPROVED": "approved",
+        "CANCELLED": "cancelled"
+      },
+      "reasons": {
+        "FRACTIONAL": "amount with cents",
+        "CURRENCY": "other currency",
+        "BEFORE_START": "payment made before the start date"
+      }
+    },
     "tabInvoices": "Invoices",
     "tabFees": "Fees",
     "tabPayments": "Payments",

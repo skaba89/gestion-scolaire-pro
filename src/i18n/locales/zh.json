@@ -2289,6 +2289,62 @@
     "statusUpdateSuccess": "状态已更新"
   },
   "finances": {
+    "export": {
+      "title": "会计导出",
+      "help": "准备一个批次，由另一人批准，然后将文件导入会计软件。",
+      "pending": "待导出",
+      "until": "截至",
+      "prepare": "准备批次",
+      "prepared": "批次 {{number}} 已准备。",
+      "nothing": "截至该日期没有可导出的记录。",
+      "net": "净额：",
+      "day": "日期",
+      "movement": "类型",
+      "method": "支付方式",
+      "count": "数量",
+      "amount": "金额",
+      "mismatches": "{{total}} 条已导出的记录与付款不再一致，请与会计核对。",
+      "excluded": "已排除的付款：{{total}}",
+      "batches": "批次",
+      "noBatch": "暂无批次。",
+      "loadError": "无法加载批次。",
+      "by": "由 {{name}} 准备",
+      "downloaded": "文件已下载",
+      "details": "详情",
+      "approve": "批准",
+      "cancel": "取消批次",
+      "download": "下载",
+      "downloadError": "无法下载文件。",
+      "needsOther": "该批次必须由另一人批准：管理员或另一位会计。",
+      "settings": "科目与起始日期",
+      "settingsHelp": "请向会计索取这些科目。首个批次之后，起始日期不能再更改。",
+      "start": "起始日期",
+      "journal": "日记账代码",
+      "credit": "贷方科目",
+      "save": "保存",
+      "saved": "设置已保存。",
+      "kinds": {
+        "RECORDED": "收款",
+        "REVERSED": "撤销"
+      },
+      "methods": {
+        "CASH": "现金",
+        "BANK_TRANSFER": "银行转账",
+        "MOBILE_MONEY": "Mobile Money",
+        "CARD": "银行卡",
+        "CHECK": "支票"
+      },
+      "statuses": {
+        "PREPARED": "已准备",
+        "APPROVED": "已批准",
+        "CANCELLED": "已取消"
+      },
+      "reasons": {
+        "FRACTIONAL": "金额含小数",
+        "CURRENCY": "其他货币",
+        "BEFORE_START": "收款早于起始日期"
+      }
+    },
     "tabInvoices": "发票",
     "tabFees": "费用",
     "tabPayments": "付款",
