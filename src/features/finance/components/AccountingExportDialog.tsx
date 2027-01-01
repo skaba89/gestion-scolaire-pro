@@ -69,7 +69,7 @@ export const AccountingExportDialog = () => {
                     <FileSpreadsheet className="me-2 h-4 w-4" aria-hidden="true" />{t("finances.export.title")}
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+            <DialogContent className="max-h-[85vh] max-w-3xl grid-cols-[minmax(0,1fr)] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>{t("finances.export.title")}</DialogTitle>
                     <DialogDescription>{t("finances.export.help")}</DialogDescription>
