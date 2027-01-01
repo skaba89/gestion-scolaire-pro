@@ -17,6 +17,9 @@ personne → télécharger le CSV → l'importer dans Kora, où il crée des bro
 - Un lot approuvé est figé ; un lot préparé peut être annulé et ses mouvements redeviennent exportables.
 - Un paiement modifié après son export est signalé, jamais corrigé automatiquement.
 
+**Qui.** `payments:write` : administrateur de l'établissement et comptable. La direction n'a qu'un accès en lecture
+aux finances : elle ne peut pas approuver. Une école avec un seul comptable a donc besoin de son administrateur.
+
 **Limites.** Pas de factures, pas de total par type de frais (GSP n'enregistre pas cette information), pas d'envoi
 automatique. GSP ne sait pas si le fichier a été importé. Les comptes doivent être fixés par un comptable.
 
