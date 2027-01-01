@@ -93,22 +93,22 @@ const Groups = ({ groups }: { groups: Group[] }) => {
     const { t, i18n } = useTranslation();
     return (
         <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs sm:text-sm">
                 <thead className="text-start text-muted-foreground">
                     <tr>
                         {["day", "movement", "method", "count", "amount"].map((column) => (
-                            <th key={column} scope="col" className="p-2 text-start font-medium">{t(`finances.export.${column}`)}</th>
+                            <th key={column} scope="col" className={`p-1 text-start font-medium sm:p-2 ${column === "count" ? "hidden sm:table-cell" : ""}`}>{t(`finances.export.${column}`)}</th>
                         ))}
                     </tr>
                 </thead>
                 <tbody className="divide-y">
                     {groups.map((g) => (
                         <tr key={`${g.day}-${g.kind}-${g.method}`}>
-                            <td className="p-2"><bdi>{g.day.split("-").reverse().join("/")}</bdi></td>
-                            <td className="p-2">{t(`finances.export.kinds.${g.kind}`)}</td>
-                            <td className="p-2">{t(`finances.export.methods.${g.method}`)}</td>
-                            <td className="p-2">{g.count}</td>
-                            <td className="whitespace-nowrap p-2">{BigInt(g.amount).toLocaleString(i18n.language)} GNF</td>
+                            <td className="p-1 sm:p-2"><bdi>{g.day.split("-").reverse().join("/")}</bdi></td>
+                            <td className="p-1 sm:p-2">{t(`finances.export.kinds.${g.kind}`)}</td>
+                            <td className="p-1 sm:p-2">{t(`finances.export.methods.${g.method}`)}</td>
+                            <td className="hidden p-1 sm:table-cell sm:p-2">{g.count}</td>
+                            <td className="whitespace-nowrap p-1 sm:p-2">{BigInt(g.amount).toLocaleString(i18n.language)} GNF</td>
                         </tr>
                     ))}
                 </tbody>
